@@ -9,3 +9,4 @@ spin-off = { path = "vendor/spinoff" }
 nokogiri = { path = "vendor/nokogiri" }
 bcrypt = { path = "vendor/bcrypt" }
 ruby-vips = { path = "vendor/ruby-vips" }
+rqrcode = { path = "vendor/rqrcode" }

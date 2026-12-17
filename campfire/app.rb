@@ -13,6 +13,8 @@ module Campfire
   class App < Road
     UNSAFE = %w[POST PUT PATCH DELETE].freeze
     PUBLIC = ["/up", "/first_run", "/session/new", "/session", "/service-worker", "/service-worker.js", "/webmanifest", "/account/logo"].freeze
+    # A bot posts with its key in the path and no session. Only this route takes a key.
+    BOT_MESSAGES = %r{\A/rooms/\d+/\d+-[A-Za-z0-9]+/messages\z}
     POLICY = "default-src 'self'; script-src 'self' #{UI::Assets::SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; " \
              "img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; " \
              "base-uri 'none'; form-action 'self'"
@@ -38,7 +40,8 @@ module Campfire
     end
 
     before do
-      next if PUBLIC.include?(path) || path.start_with?("/assets/") || path.start_with?("/join/")
+      next if PUBLIC.include?(path) || path.start_with?("/assets/") || path.start_with?("/join/") || path.start_with?("/session/transfers/")
+      next if request_method == "POST" && path.match?(BOT_MESSAGES)
       if current_user_id.zero?
         if request_method == "GET" && path != "/cable"
           redirect "/first_run" unless Store::Accounts.exists?
