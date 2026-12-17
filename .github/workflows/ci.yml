@@ -42,7 +42,7 @@ jobs:
           key: native-ubuntu-24.04-${{ hashFiles('deps.env') }}
       - run: bin/setup
       # spin recompiles sources newer than their objects, and a fresh checkout always is.
-      - run: find vendor/nokogiri/ vendor/bcrypt/ vendor/ruby-vips/ -type f -exec touch -d 2000-01-01 {} +
+      - run: find vendor/nokogiri/ vendor/bcrypt/ vendor/ruby-vips/ vendor/rqrcode/ -type f -exec touch -d 2000-01-01 {} +
       - run: bin/test cruby
       - run: bin/build
       - run: bin/test native

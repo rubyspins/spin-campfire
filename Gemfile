@@ -4,6 +4,7 @@ source "https://rubygems.org"
 gem "nokogiri", "~> 1.19"
 gem "bcrypt", "~> 3.1"
 gem "ruby-vips", "~> 2.2"
+gem "rqrcode", "~> 3.2"
 gem "sqlite3", "~> 2.9"
 gem "rack", "~> 3.2"
 
