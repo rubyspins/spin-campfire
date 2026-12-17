@@ -35,6 +35,9 @@ jobs:
           git -C "$SPINEL_ROOT" checkout --detach "$SPINEL_REV"
           make -C "$SPINEL_ROOT" deps
           make -C "$SPINEL_ROOT" -j4
+      - name: Use Clang on pull requests # it compiles faster; main keeps GCC
+        if: github.event_name == 'pull_request'
+        run: sudo ln -sf "$(command -v clang)" /usr/local/bin/cc
       # Native package C, which spin compiles once per revision.
       - uses: actions/cache@v4
         with:
