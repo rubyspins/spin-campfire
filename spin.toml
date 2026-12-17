@@ -6,6 +6,7 @@ version = "0.0.1"
 [dependencies]
 spin-road = { path = "vendor/road" }
 spin-off = { path = "vendor/spinoff" }
+spin-jobs = { path = "vendor/spin-jobs" }
 nokogiri = { path = "vendor/nokogiri" }
 bcrypt = { path = "vendor/bcrypt" }
 ruby-vips = { path = "vendor/ruby-vips" }

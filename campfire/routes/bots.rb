@@ -48,7 +48,7 @@ module Campfire
       name
     end
 
-    # Kept for outgoing webhooks, which this port doesn't send yet.
+    # Where jobs/webhooks.rb posts the messages this bot should hear.
     def webhook_url
       url = person_value("user[webhook_url]")
       halt 422, {error: "webhook_url"} unless url.empty? || (url.bytesize <= MAX_WEBHOOK_URL && url.match?(%r{\Ahttps?://[^\s]+\z}i))
