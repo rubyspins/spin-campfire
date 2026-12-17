@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Writes the Ruby that isn't in Git: campfire/views.rb from views/ and campfire/ui/assets.rb
+# from the asset manifest. Leaves current files alone, so nothing compiles again for them.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+views() { ruby -Ivendor/road/lib vendor/road/bin/road views "$@" --module Views views campfire/views.rb; }
+views --check >/dev/null 2>&1 || views
+bin/frontend --check
