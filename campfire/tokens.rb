@@ -131,10 +131,11 @@ module Campfire
       text[from, USER_GID.length] == USER_GID ? leading_id(text, from + USER_GID.length) : 0
     end
 
+    # 18 digits at most: anyone can write a mention, and a native Integer stops at 64 bits.
     def leading_id(text, from)
       stop = from
       stop += 1 while stop < text.length && text[stop] >= "0" && text[stop] <= "9"
-      stop > from ? text[from, stop - from].to_i : 0
+      (1..18).cover?(stop - from) ? text[from, stop - from].to_i : 0
     end
   end
 end

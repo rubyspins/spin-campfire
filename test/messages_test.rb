@@ -191,6 +191,9 @@ class MessagesTest < CampfireTest
     end
     room = say(2, %(<p>ask <action-text-attachment sgid="#{RAILS_ROOM}"></action-text-attachment></p>), as: @ada)
     assert_includes get("/messages/#{room}", as: @ada).body, "Missing attachment"
+    huge = [%({"_rails":{"data":"gid://campfire/User/#{2**63}","pur":"attachable"}})].pack("m0")
+    huge_id = say(2, %(<p>ask <action-text-attachment sgid="#{huge}--0"></action-text-attachment></p>), as: @ada)
+    assert_includes get("/messages/#{huge_id}", as: @ada).body, "Missing attachment"
   end
 
   def test_lists_people_to_mention
