@@ -315,7 +315,7 @@ class UploadsTest < CampfireTest
 
         # Sign in on the dedicated server and warm up the single worker.
         login = Net::HTTP.post_form(URI("http://127.0.0.1:#{port}/session"), {"email_address" => "ada@example.test", "password" => Server::PASSWORD})
-        assert_equal "303", login.code
+        assert_equal "302", login.code
         cookie = login["set-cookie"].split(";").first
 
         worker_pids = `pgrep -P #{pid}`.split.map(&:to_i)

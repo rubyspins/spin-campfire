@@ -55,7 +55,7 @@ module Campfire
 
       def attachment(node)
         return Views.action_text_opengraph_embed(embed: embed_from(node)) if node["content-type"].to_s == EMBED
-        id = Tokens.verify(node["sgid"].to_s, "mention").to_i
+        id = Tokens.mentioned_user(node["sgid"].to_s)
         person = id > 0 && !@finder.nil? ? @finder.find(id) : nil
         return %(<span class="attachment attachment--missing">Missing attachment</span>) if person.nil?
         Views.users_mention(user: person)

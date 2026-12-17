@@ -73,7 +73,7 @@ module Campfire
       def bot_key = "#{@id}-#{@bot_token}"
       def avatar_url = "/users/#{Tokens.generate(@id.to_s, "avatar")}/avatar?v=#{Clock.milliseconds(@updated_at)}"
       def transfer_token = Tokens.generate(@id.to_s, "transfer", Time.now.to_i + TRANSFER_SECONDS)
-      def mention_sgid = Tokens.generate(@id.to_s, "mention")
+      def mention_sgid = Tokens.mention(@id)
 
       # Administrators manage everything. Others manage what they created.
       def can_administer?(creator_id = 0) = administrator? || (present? && creator_id == @id)

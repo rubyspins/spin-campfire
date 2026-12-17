@@ -43,7 +43,8 @@ module Campfire
       Store::Users.forget_attempt(address)
       return_to = session.delete("return_to").to_s
       start_session user_id
-      redirect local_path?(return_to) ? return_to : "/", 303
+      # 302 like Rails' redirect_to, which clients of the Rails app expect after signing in.
+      redirect local_path?(return_to) ? return_to : "/", 302
     end
 
     delete "/session" do

@@ -175,6 +175,24 @@ class MessagesTest < CampfireTest
     assert_includes get("/messages/#{forged}", as: @ada).body, "Missing attachment"
   end
 
+  # Signed by Rails 8 for user 2 (Eve) with SECRET_KEY_BASE "s" * 64, as a Rails database keeps them.
+  RAILS_MENTION = "eyJfcmFpbHMiOnsiZGF0YSI6ImdpZDovL2NhbXBmaXJlL1VzZXIvMj9leHBpcmVzX2luIiwicHVyIjoiYXR0YWNoYWJsZSJ9fQ==--0b11a326dc309fab019a19b8539c2ea35cc3a6b9"
+  # The same key's sgid for a room, which names no one to mention.
+  RAILS_ROOM = "eyJfcmFpbHMiOnsiZGF0YSI6ImdpZDovL2NhbXBmaXJlL1Jvb20vMj9leHBpcmVzX2luIiwicHVyIjoiYXR0YWNoYWJsZSJ9fQ==--2ec8bb93a39c875f832119d7f336bbf14634d00a"
+
+  def test_mentions_read_and_write_the_rails_form
+    prompt = get("/autocompletable/users?room_id=2&filter=ev", as: @ada).body
+    assert_equal RAILS_MENTION, prompt[/search="Eve" sgid="([^"]+)"/, 1]
+    # Rails shows a person's mention whatever its signature, and reads the Marshal form Rails 7 wrote.
+    marshaled = [{"_rails" => {"message" => [Marshal.dump("gid://campfire/User/2")].pack("m0"), "exp" => nil, "pur" => "attachable"}}.to_json].pack("m0")
+    [RAILS_MENTION, RAILS_MENTION.sub("--0", "--1"), "#{marshaled}--#{"0" * 40}"].each do |sgid|
+      id = say(2, %(<p>ask <action-text-attachment sgid="#{sgid}" content-type="application/vnd.campfire.mention"></action-text-attachment></p>), as: @ada)
+      assert_match(/class="mention".*Eve/m, get("/messages/#{id}", as: @ada).body, sgid)
+    end
+    room = say(2, %(<p>ask <action-text-attachment sgid="#{RAILS_ROOM}"></action-text-attachment></p>), as: @ada)
+    assert_includes get("/messages/#{room}", as: @ada).body, "Missing attachment"
+  end
+
   def test_lists_people_to_mention
     people = JSON.parse(get("/autocompletable/users?query=AD&room_id=1", as: @ada, accept: "application/json").body)
     assert_equal [["Ada", 1]], people.map { |found| found.values_at("name", "value") }

@@ -69,7 +69,7 @@ class AccountsTest < CampfireTest
     open_rooms = Server.db.execute("SELECT id FROM rooms WHERE type = 'Rooms::Open' ORDER BY id").flatten
     assert_equal open_rooms, Server.db.execute("SELECT room_id FROM memberships WHERE user_id = ? ORDER BY room_id", [id]).flatten
     assert_equal "/rooms/#{open_rooms.first}", get("/", as: res["set-cookie"].split(";").first)["location"]
-    assert_equal "303", post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD}).code
+    assert_equal "302", post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD}).code
   end
 
   private
