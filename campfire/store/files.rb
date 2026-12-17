@@ -145,7 +145,7 @@ module Campfire
       end
 
       def insert_blob(staged, metadata_json)
-        Store.db[:active_storage_blobs].insert(
+        Store[:active_storage_blobs].insert(
           key: staged.key,
           filename: staged.filename,
           content_type: staged.content_type,
@@ -158,7 +158,7 @@ module Campfire
       end
 
       def attach(record_type, record_id, name, blob_id)
-        Store.db[:active_storage_attachments].insert(
+        Store[:active_storage_attachments].insert(
           name: name,
           record_type: record_type,
           record_id: record_id,
@@ -168,18 +168,16 @@ module Campfire
       end
 
       def update_metadata(blob_id, metadata_json)
-        Store.db[:active_storage_blobs].where(id: blob_id).update(metadata: metadata_json)
+        Store[:active_storage_blobs].where(id: blob_id).update(metadata: metadata_json)
       end
 
       def replace_attachment(record_type, record_id, name, staged, metadata_json)
         old_blob_ids = []
         blob_id = 0
         Store.db.transaction(immediate: true) do
-          old_blob_ids = Store.rows(
-            "SELECT blob_id FROM active_storage_attachments WHERE record_type = ? AND record_id = ? AND name = ?",
-            [record_type, record_id, name]
-          ).map { |row| row["blob_id"].to_i }
-          Store.db[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name).delete
+          attached = Store[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name)
+          old_blob_ids = Store.ids(attached, :blob_id)
+          attached.delete
           blob_id = insert_blob(staged, metadata_json)
           attach(record_type, record_id, name, blob_id)
         end
@@ -233,9 +231,9 @@ module Campfire
         Store.db.transaction(immediate: true) do
           existing = find_variant_blob(blob_id, digest)
           next unless existing.nil?
-          Store.db[:active_storage_variant_records].where(blob_id: blob_id, variation_digest: digest).delete
+          Store[:active_storage_variant_records].where(blob_id: blob_id, variation_digest: digest).delete
           created_id = insert_blob(staged, metadata_json)
-          variant_id = Store.db[:active_storage_variant_records].insert(blob_id: blob_id, variation_digest: digest)
+          variant_id = Store[:active_storage_variant_records].insert(blob_id: blob_id, variation_digest: digest)
           attach("ActiveStorage::VariantRecord", variant_id, "image", created_id)
         end
         if existing
@@ -265,9 +263,7 @@ module Campfire
 
       def blob_ids_for_messages(message_ids)
         return [] if message_ids.empty?
-        ids = message_ids.map(&:to_i).join(",")
-        Store.rows("SELECT DISTINCT blob_id FROM active_storage_attachments WHERE record_type = 'Message' AND record_id IN (#{ids})", [])
-          .map { |row| row["blob_id"].to_i }
+        Store.ids(Store[:active_storage_attachments].where(record_type: "Message", record_id: message_ids).distinct, :blob_id)
       end
 
       # Deletes blobs that no attachment references anymore, along with their variants and
@@ -277,28 +273,26 @@ module Campfire
         return if ids.empty?
         keys_to_delete = []
         Store.db.transaction(immediate: true) do
-          unreferenced = ids.select { |id| Store.row("SELECT 1 AS found FROM active_storage_attachments WHERE blob_id = ? LIMIT 1", [id]).nil? }
+          unreferenced = unattached(ids)
           next if unreferenced.empty?
-          variant_rows = Store.rows("SELECT id FROM active_storage_variant_records WHERE blob_id IN (#{unreferenced.join(",")})", [])
-          variant_ids = variant_rows.map { |row| row["id"].to_i }
+          variant_ids = Store.ids(Store[:active_storage_variant_records].where(blob_id: unreferenced))
           variant_blob_ids = []
           unless variant_ids.empty?
-            vlist = variant_ids.join(",")
-            variant_blob_ids = Store.rows(
-              "SELECT DISTINCT blob_id FROM active_storage_attachments WHERE record_type = 'ActiveStorage::VariantRecord' AND record_id IN (#{vlist})", []
-            ).map { |row| row["blob_id"].to_i }
-            Store.db[:active_storage_attachments].where(record_type: "ActiveStorage::VariantRecord", record_id: variant_ids).delete
-            Store.db[:active_storage_variant_records].where(id: variant_ids).delete
+            images = Store[:active_storage_attachments].where(record_type: "ActiveStorage::VariantRecord", record_id: variant_ids)
+            variant_blob_ids = Store.ids(images.distinct, :blob_id)
+            images.delete
+            Store[:active_storage_variant_records].where(id: variant_ids).delete
           end
-          extra = variant_blob_ids.select { |id| Store.row("SELECT 1 AS found FROM active_storage_attachments WHERE blob_id = ? LIMIT 1", [id]).nil? }
-          all_ids = (unreferenced + extra).uniq
-          keys_to_delete = Store.rows("SELECT key FROM active_storage_blobs WHERE id IN (#{all_ids.join(",")})", []).map { |row| row["key"].to_s }
-          Store.db[:active_storage_blobs].where(id: all_ids).delete
+          blobs = Store[:active_storage_blobs].where(id: (unreferenced + unattached(variant_blob_ids)).uniq)
+          keys_to_delete = blobs.select_map(:key).map(&:to_s)
+          blobs.delete
         end
         keys_to_delete.each do |key|
           delete_file(path_for(key)) if key.match?(VALID_KEY)
         end
       end
+
+      def unattached(blob_ids) = blob_ids - Store.ids(Store[:active_storage_attachments].where(blob_id: blob_ids), :blob_id)
 
       def parse_metadata(raw)
         text = raw.to_s

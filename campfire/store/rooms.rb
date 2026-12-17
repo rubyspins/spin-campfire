@@ -30,7 +30,7 @@ module Campfire
       end
 
       def member?(user_id, room_id)
-        !Store.row("SELECT 1 AS found FROM memberships WHERE user_id = ? AND room_id = ?", [user_id, room_id]).nil?
+        Store[:memberships].where(user_id: user_id, room_id: room_id).any?
       end
 
       # Whether a session's person is still in the room. Sockets ask before every delivery.
@@ -50,12 +50,11 @@ module Campfire
       # first. 0 when they are in none.
       def landing_id(user_id, last_id)
         return last_id if last_id > 0 && member?(user_id, last_id)
-        row = Store.row("SELECT room_id FROM memberships WHERE user_id = ? ORDER BY id LIMIT 1", [user_id])
-        row.nil? ? 0 : row["room_id"].to_i
+        Store[:memberships].where(user_id: user_id).order(:id).get(:room_id).to_i
       end
 
       # The first room ever made, which shows the welcome message. 0 when there is none.
-      def original_id = Store.row("SELECT COALESCE(MIN(id), 0) AS id FROM rooms", [])["id"].to_i
+      def original_id = Store[:rooms].min(:id).to_i
 
       # The shared rooms in a user's sidebar, by name.
       def shared(user_id)
@@ -88,7 +87,7 @@ module Campfire
       end
 
       def member_ids(room_id)
-        Store.rows("SELECT user_id FROM memberships WHERE room_id = ? ORDER BY user_id", [room_id]).map { |row| row["user_id"].to_i }
+        Store.ids(Store[:memberships].where(room_id: room_id).order(:user_id), :user_id)
       end
 
       def load_all(rows)
@@ -128,7 +127,7 @@ module Campfire
       def update(room_id, type, name, actor_id, user_ids)
         change = Change.new(room_id, [], [])
         Store.db.transaction(immediate: true) do
-          Store.db[:rooms].where(id: room_id).update(type: type, name: name, updated_at: Store.now)
+          Store[:rooms].where(id: room_id).update(type: type, name: name, updated_at: Store.now)
           wanted = type == OPEN ? active_ids : active_ids & user_ids
           wanted = [actor_id] if wanted.empty?
           current = member_ids(room_id)
@@ -148,12 +147,12 @@ module Campfire
           lost = member_ids(room_id)
           revoke(room_id, lost - [actor_id])
         end
-        messages = Store.db[:messages]
+        messages = Store[:messages]
         loop do
           ids = []
           blob_ids = []
           Store.db.transaction(immediate: true) do
-            ids = Store.rows("SELECT id FROM messages WHERE room_id = ? LIMIT ?", [room_id, BATCH]).map { |row| row["id"].to_i }
+            ids = Store.ids(messages.where(room_id: room_id).limit(BATCH))
             next if ids.empty?
             blob_ids = Files.blob_ids_for_messages(ids)
             messages.where(id: ids).delete
@@ -161,22 +160,22 @@ module Campfire
           break if ids.empty?
           Files.purge_blobs(blob_ids) unless blob_ids.empty?
         end
-        Store.db[:rooms].where(id: room_id).delete
+        Store[:rooms].where(id: room_id).delete
         Change.new(room_id, [], lost)
       end
 
       # For a new person. Returns the ids of the rooms they joined.
       def join_open(user_id)
-        ids = Store.rows("SELECT id FROM rooms WHERE type = ? AND id NOT IN (SELECT room_id FROM memberships WHERE user_id = ?) ORDER BY id", [OPEN, user_id]).map { |row| row["id"].to_i }
+        ids = Store.ids(Store[:rooms].where(type: OPEN).exclude(id: Store[:memberships].where(user_id: user_id).select(:room_id)).order(:id))
         ids.each { |id| grant(id, [user_id], "mentions") }
         ids
       end
 
       def set_involvement(user_id, room_id, value)
-        Store.db[:memberships].where(user_id: user_id, room_id: room_id).update(involvement: value, updated_at: Store.now)
+        Store[:memberships].where(user_id: user_id, room_id: room_id).update(involvement: value, updated_at: Store.now)
       end
 
-      def active_ids = Store.rows("SELECT id FROM users WHERE status = 0 ORDER BY id", []).map { |row| row["id"].to_i }
+      def active_ids = Store.ids(Store[:users].where(status: 0).order(:id))
 
       def direct_id(user_ids)
         row = Store.row("SELECT r.id FROM rooms r JOIN memberships m ON m.room_id = r.id WHERE r.type = 'Rooms::Direct' GROUP BY r.id " \
@@ -186,7 +185,7 @@ module Campfire
 
       def add(type, name, creator_id, user_ids)
         now = Store.now
-        id = Store.db[:rooms].insert(name: type == DIRECT ? nil : name, type: type, creator_id: creator_id, created_at: now, updated_at: now)
+        id = Store[:rooms].insert(name: type == DIRECT ? nil : name, type: type, creator_id: creator_id, created_at: now, updated_at: now)
         grant(id, user_ids, type == DIRECT ? "everything" : "mentions")
         Change.new(id, user_ids, [])
       end
@@ -195,11 +194,11 @@ module Campfire
         return if user_ids.empty?
         now = Store.now
         rows = user_ids.map { |id| [room_id, id, involvement, now, now] }
-        Store.db[:memberships].import(%i[room_id user_id involvement created_at updated_at], rows)
+        Store[:memberships].import(%i[room_id user_id involvement created_at updated_at], rows)
       end
 
       def revoke(room_id, user_ids)
-        Store.db[:memberships].where(room_id: room_id, user_id: user_ids).delete unless user_ids.empty?
+        Store[:memberships].where(room_id: room_id, user_id: user_ids).delete unless user_ids.empty?
       end
     end
   end

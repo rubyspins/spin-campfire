@@ -47,6 +47,11 @@ module Campfire
     # Timestamps as Rails writes them: UTC, microseconds.
     def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
 
+    # A table, for Spinoff's queries. Joins and hot paths are SQL, through row and rows.
+    def [](table) = db[table]
+
+    def ids(dataset, column = :id) = dataset.select_map(column).map(&:to_i)
+
     def row(sql, binds) = db.fetch_all(sql, binds).first
     def rows(sql, binds) = db.fetch_all(sql, binds)
   end

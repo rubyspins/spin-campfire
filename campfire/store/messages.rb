@@ -104,13 +104,13 @@ module Campfire
         created = false
         Store.db.transaction(immediate: true) do
           now = Store.now
-          row = Store.row("SELECT id FROM messages WHERE room_id = ? AND creator_id = ? AND client_message_id = ?", [room_id, creator_id, client_message_id])
+          row = Store[:messages].where(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id).select(:id).first
           id = row["id"].to_i unless row.nil?
           next unless row.nil?
           created = true
-          id = Store.db[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id, created_at: now, updated_at: now)
-          Store.db[:action_text_rich_texts].insert(name: "body", body: html, record_type: "Message", record_id: id, created_at: now, updated_at: now)
-          Store.db[:message_search_index].insert(rowid: id, body: text)
+          id = Store[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id, created_at: now, updated_at: now)
+          Store[:action_text_rich_texts].insert(name: "body", body: html, record_type: "Message", record_id: id, created_at: now, updated_at: now)
+          Store[:message_search_index].insert(rowid: id, body: text)
         end
         Posted.new(id, created)
       end
@@ -124,13 +124,13 @@ module Campfire
         metadata_json = JSON.generate(metadata)
         Store.db.transaction(immediate: true) do
           now = Store.now
-          row = Store.row("SELECT id FROM messages WHERE room_id = ? AND creator_id = ? AND client_message_id = ?", [room_id, creator_id, client_message_id])
+          row = Store[:messages].where(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id).select(:id).first
           id = row["id"].to_i unless row.nil?
           next unless row.nil?
           created = true
-          id = Store.db[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id, created_at: now, updated_at: now)
-          Store.db[:action_text_rich_texts].insert(name: "body", body: "", record_type: "Message", record_id: id, created_at: now, updated_at: now)
-          Store.db[:message_search_index].insert(rowid: id, body: staged.filename)
+          id = Store[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id, created_at: now, updated_at: now)
+          Store[:action_text_rich_texts].insert(name: "body", body: "", record_type: "Message", record_id: id, created_at: now, updated_at: now)
+          Store[:message_search_index].insert(rowid: id, body: staged.filename)
           blob_id = Files.insert_blob(staged, metadata_json)
           Files.attach("Message", id, "attachment", blob_id)
         end
@@ -148,9 +148,9 @@ module Campfire
       def update(id, html, text)
         now = Store.now
         Store.db.transaction(immediate: true) do
-          Store.db[:messages].where(id: id).update(updated_at: now)
-          Store.db[:action_text_rich_texts].where(record_type: "Message", record_id: id, name: "body").update(body: html, updated_at: now)
-          Store.db[:message_search_index].where(rowid: id).update(body: text)
+          Store[:messages].where(id: id).update(updated_at: now)
+          Store[:action_text_rich_texts].where(record_type: "Message", record_id: id, name: "body").update(body: html, updated_at: now)
+          Store[:message_search_index].where(rowid: id).update(body: text)
         end
       end
 
@@ -160,8 +160,8 @@ module Campfire
         blob_ids = []
         Store.db.transaction(immediate: true) do
           blob_ids = Files.blob_ids_for_messages([id])
-          Store.db[:messages].where(id: id).delete
-          Store.db[:rooms].where(id: room_id).update(updated_at: Store.now)
+          Store[:messages].where(id: id).delete
+          Store[:rooms].where(id: room_id).update(updated_at: Store.now)
         end
         Files.purge_blobs(blob_ids) unless blob_ids.empty?
       end
@@ -169,13 +169,13 @@ module Campfire
       # A trigger touches the message when a boost is added.
       def boost(message_id, booster_id, content)
         now = Store.now
-        Store.db[:boosts].insert(message_id: message_id, booster_id: booster_id, content: content, created_at: now, updated_at: now)
+        Store[:boosts].insert(message_id: message_id, booster_id: booster_id, content: content, created_at: now, updated_at: now)
       end
 
       def unboost(message_id, id)
         Store.db.transaction(immediate: true) do
-          Store.db[:boosts].where(id: id, message_id: message_id).delete
-          Store.db[:messages].where(id: message_id).update(updated_at: Store.now)
+          Store[:boosts].where(id: id, message_id: message_id).delete
+          Store[:messages].where(id: message_id).update(updated_at: Store.now)
         end
       end
 
@@ -199,16 +199,16 @@ module Campfire
       def record_search(user_id, query)
         now = Store.now
         Store.db.transaction(immediate: true) do
-          touched = Store.db[:searches].where(user_id: user_id, query: query).update(updated_at: now)
-          Store.db[:searches].insert(user_id: user_id, query: query, created_at: now, updated_at: now) if touched == 0
+          touched = Store[:searches].where(user_id: user_id, query: query).update(updated_at: now)
+          Store[:searches].insert(user_id: user_id, query: query, created_at: now, updated_at: now) if touched == 0
         end
       end
 
       def recent_searches(user_id)
-        Store.rows("SELECT query FROM searches WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 10", [user_id]).map { |row| row["query"].to_s }
+        Store[:searches].where(user_id: user_id).reverse_order(:updated_at, :id).limit(10).select_map(:query).map(&:to_s)
       end
 
-      def clear_searches(user_id) = Store.db[:searches].where(user_id: user_id).delete
+      def clear_searches(user_id) = Store[:searches].where(user_id: user_id).delete
     end
   end
 end

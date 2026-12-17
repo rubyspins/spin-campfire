@@ -27,41 +27,33 @@ module Campfire
       SETTING = "restrict_room_creation_to_administrators"
 
       def account_id
-        row = Store.row("SELECT id FROM accounts LIMIT 1", [])
-        row.nil? ? 0 : row["id"].to_i
+        Store[:accounts].get(:id).to_i
       end
 
-      def rename_account(name) = touch_account("name", name)
-      def save_custom_styles(css) = touch_account("custom_styles", css)
-      def new_join_code = touch_account("join_code", Accounts.new_join_code)
+      def rename_account(name) = touch_account({name: name})
+      def save_custom_styles(css) = touch_account({custom_styles: css})
+      def new_join_code = touch_account({join_code: Accounts.new_join_code})
 
       # Keeps any other settings Rails stored beside this one.
       def restrict_room_creation(on)
-        row = Store.row("SELECT settings FROM accounts LIMIT 1", [])
-        settings = Files.parse_metadata(row.nil? ? "" : row["settings"])
+        settings = Files.parse_metadata(Store[:accounts].get(:settings).to_s)
         settings[SETTING] = on
-        touch_account("settings", JSON.generate(settings))
+        touch_account({settings: JSON.generate(settings)})
       end
 
       # The logo's ?v= changes with updated_at, so a new logo shows at once.
-      def touch_account(column = "", value = "")
-        now = Store.now
-        if column.empty?
-          Store.rows("UPDATE accounts SET updated_at = ?", [now])
-        else
-          Store.rows("UPDATE accounts SET #{column} = ?, updated_at = ?", [value, now])
-        end
-      end
+      def touch_account(changes = {}) = Store[:accounts].update(changes.merge({updated_at: Store.now}))
+      def touch_user(id) = person(id).update(updated_at: Store.now)
 
-      def touch_user(id) = Store.rows("UPDATE users SET updated_at = ? WHERE id = ?", [Store.now, id])
+      def person(id) = Store[:users].where(id: id)
 
       # Deletes an avatar or logo and its files.
       def remove_attachment(record_type, record_id, name)
         blob_ids = []
         Store.db.transaction(immediate: true) do
-          blob_ids = Store.rows("SELECT blob_id FROM active_storage_attachments WHERE record_type = ? AND record_id = ? AND name = ?",
-            [record_type, record_id, name]).map { |row| row["blob_id"].to_i }
-          Store.db[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name).delete
+          attached = Store[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name)
+          blob_ids = Store.ids(attached, :blob_id)
+          attached.delete
         end
         Files.purge_blobs(blob_ids) unless blob_ids.empty?
       end
@@ -71,17 +63,16 @@ module Campfire
       # The people the account page lists: administrators, then one page of members.
       # Administrators also see who is banned, to lift it.
       def administrators(include_banned)
-        people("role = 1", include_banned, PAGE + 1, 0)
+        people(ADMINISTRATOR, include_banned, 0)
       end
 
       def members(include_banned, page)
-        people("role = 0", include_banned, PAGE + 1, (page - 1) * PAGE)
+        people(MEMBER, include_banned, (page - 1) * PAGE)
       end
 
-      def people(condition, include_banned, limit, offset)
-        statuses = include_banned ? "status IN (0, 2)" : "status = 0"
-        Store.rows("SELECT * FROM users WHERE #{condition} AND #{statuses} ORDER BY LOWER(name), id LIMIT ? OFFSET ?", [limit, offset])
-          .map { |row| UI::Person.from(row) }
+      def people(role, include_banned, offset)
+        Store[:users].where(role: role, status: include_banned ? [ACTIVE, BANNED] : [ACTIVE])
+          .order(Spinoff.function(:lower, :name), :id).limit(PAGE + 1, offset).all.map { |row| UI::Person.from(row) }
       end
 
       # A person's rooms for their profile, the hidden ones too, so they can show them again.
@@ -91,27 +82,24 @@ module Campfire
       end
 
       def email_taken?(email, user_id)
-        !Store.row("SELECT 1 AS found FROM users WHERE email_address = ? AND id != ?", [email, user_id]).nil?
+        Store[:users].where(email_address: email).exclude(id: user_id).any?
       end
 
       # Only the columns given change. A new password ends every session but keep_token's.
       def update_profile(user_id, changes, digest, keep_token)
         Store.db.transaction(immediate: true) do
-          now = Store.now
-          changes.each { |column, value| Store.rows("UPDATE users SET #{column} = ? WHERE id = ?", [value, user_id]) }
-          Store.rows("UPDATE users SET updated_at = ? WHERE id = ?", [now, user_id])
+          person(user_id).update(changes.merge({"updated_at" => Store.now}))
           unless digest.empty?
-            Store.rows("UPDATE users SET password_digest = ? WHERE id = ?", [digest, user_id])
-            Store.rows("DELETE FROM sessions WHERE user_id = ? AND token != ?", [user_id, keep_token])
+            person(user_id).update(password_digest: digest)
+            Store[:sessions].where(user_id: user_id).exclude(token: keep_token).delete
           end
         end
       end
 
       # Whether taking user_id off the administrators would leave none who can sign in.
       def last_administrator?(user_id)
-        row = Store.row("SELECT role, status FROM users WHERE id = ?", [user_id])
-        return false if row.nil? || row["role"].to_i != ADMINISTRATOR || row["status"].to_i != ACTIVE
-        Store.row("SELECT COUNT(*) AS total FROM users WHERE role = ? AND status = ?", [ADMINISTRATOR, ACTIVE])["total"].to_i <= 1
+        administrators = Store[:users].where(role: ADMINISTRATOR, status: ACTIVE)
+        administrators.where(id: user_id).any? && administrators.exclude(id: user_id).empty?
       end
 
       # false when the change would leave no administrator. The checks share the write lock,
@@ -120,7 +108,7 @@ module Campfire
         done = false
         Store.db.transaction(immediate: true) do
           unless role == MEMBER && last_administrator?(user_id)
-            Store.rows("UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND role != ?", [role, Store.now, user_id, BOT])
+            person(user_id).exclude(role: BOT).update(role: role, updated_at: Store.now)
             done = true
           end
         end
@@ -132,10 +120,10 @@ module Campfire
         done = false
         Store.db.transaction(immediate: true) do
           unless last_administrator?(user_id)
-            Store.rows("DELETE FROM memberships WHERE user_id = ? AND room_id IN (SELECT id FROM rooms WHERE type != 'Rooms::Direct')", [user_id])
-            %w[push_subscriptions searches sessions].each { |table| Store.rows("DELETE FROM #{table} WHERE user_id = ?", [user_id]) }
-            Store.rows("UPDATE users SET status = ?, email_address = REPLACE(email_address, '@', ?), updated_at = ? WHERE id = ?",
-              [DEACTIVATED, "-deactivated-#{SecureRandom.uuid}@", Store.now, user_id])
+            Store[:memberships].where(user_id: user_id, room_id: Store[:rooms].exclude(type: Rooms::DIRECT).select(:id)).delete
+            %i[push_subscriptions searches sessions].each { |table| Store[table].where(user_id: user_id).delete }
+            freed = Spinoff.lit("REPLACE(email_address, '@', ?)", "-deactivated-#{SecureRandom.uuid}@")
+            person(user_id).update(status: DEACTIVATED, email_address: freed, updated_at: Store.now)
             done = true
           end
         end
@@ -150,14 +138,15 @@ module Campfire
         Store.db.transaction(immediate: true) do
           unless last_administrator?(user_id)
             now = Store.now
-            Store.rows("SELECT DISTINCT ip_address FROM sessions WHERE user_id = ?", [user_id]).each do |row|
-              address = row["ip_address"].to_s.strip
+            sessions = Store[:sessions].where(user_id: user_id)
+            sessions.distinct.select_map(:ip_address).each do |ip|
+              address = ip.to_s.strip
               next if address.empty? || Road.proxy_address?(address)
-              next unless Store.row("SELECT 1 AS found FROM bans WHERE user_id = ? AND ip_address = ?", [user_id, address]).nil?
-              Store.db[:bans].insert(user_id: user_id, ip_address: address, created_at: now, updated_at: now)
+              next if Store[:bans].where(user_id: user_id, ip_address: address).any?
+              Store[:bans].insert(user_id: user_id, ip_address: address, created_at: now, updated_at: now)
             end
-            Store.rows("DELETE FROM sessions WHERE user_id = ?", [user_id])
-            Store.rows("UPDATE users SET status = ?, updated_at = ? WHERE id = ?", [BANNED, now, user_id])
+            sessions.delete
+            person(user_id).update(status: BANNED, updated_at: now)
             allowed = true
           end
         end
@@ -172,35 +161,31 @@ module Campfire
         until ids.empty?
           blob_ids = []
           Store.db.transaction(immediate: true) do
-            list = ids.join(",")
+            messages = Store[:messages].where(id: ids)
             blob_ids = Files.blob_ids_for_messages(ids)
-            Store.rows("SELECT DISTINCT room_id FROM messages WHERE id IN (#{list})", []).each do |row|
-              room_ids << row["room_id"].to_i unless room_ids.include?(row["room_id"].to_i)
-            end
-            Store.rows("DELETE FROM messages WHERE id IN (#{list})", [])
+            room_ids |= Store.ids(messages.distinct, :room_id)
+            messages.delete
           end
           Files.purge_blobs(blob_ids) unless blob_ids.empty?
           ids = message_ids(user_id)
         end
-        now = Store.now
-        room_ids.each { |id| Store.rows("UPDATE rooms SET updated_at = ? WHERE id = ?", [now, id]) }
+        Store[:rooms].where(id: room_ids).update(updated_at: Store.now)
       end
 
       def message_ids(user_id)
-        Store.rows("SELECT id FROM messages WHERE creator_id = ? ORDER BY id LIMIT ?", [user_id, Rooms::BATCH]).map { |row| row["id"].to_i }
+        Store.ids(Store[:messages].where(creator_id: user_id).order(:id).limit(Rooms::BATCH))
       end
 
       def unban(user_id)
         Store.db.transaction(immediate: true) do
-          Store.rows("DELETE FROM bans WHERE user_id = ?", [user_id])
-          Store.rows("UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND status = ?", [ACTIVE, Store.now, user_id, BANNED])
+          Store[:bans].where(user_id: user_id).delete
+          person(user_id).where(status: BANNED).update(status: ACTIVE, updated_at: Store.now)
         end
       end
 
       # Who a session transfer link signs in: someone active who isn't a bot, or 0.
       def transferable(user_id)
-        row = Store.row("SELECT id FROM users WHERE id = ? AND status = ? AND role != ?", [user_id, ACTIVE, BOT])
-        row.nil? ? 0 : row["id"].to_i
+        person(user_id).where(status: ACTIVE).exclude(role: BOT).get(:id).to_i
       end
     end
   end

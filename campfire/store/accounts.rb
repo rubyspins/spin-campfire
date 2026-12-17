@@ -14,7 +14,7 @@ module Campfire
 
       ADMINISTRATOR = 1
 
-      def exists? = !Store.row("SELECT 1 AS found FROM accounts LIMIT 1", []).nil?
+      def exists? = Store[:accounts].any?
 
       # Makes the account, its administrator and the first room, and returns the administrator's
       # id. 0 when an account already exists. The write lock taken at the start makes a second
@@ -24,7 +24,7 @@ module Campfire
         Store.db.transaction(immediate: true) do
           unless exists?
             now = Store.now
-            Store.db[:accounts].insert(name: "Campfire", join_code: new_join_code, created_at: now, updated_at: now)
+            Store[:accounts].insert(name: "Campfire", join_code: new_join_code, created_at: now, updated_at: now)
             user_id = Users.create(name, email, digest, ADMINISTRATOR)
             Rooms.create(Rooms::OPEN, "All Talk", user_id, [])
           end
@@ -34,9 +34,8 @@ module Campfire
 
       # Whether code is the account's join code.
       def join_code?(code)
-        row = Store.row("SELECT join_code FROM accounts LIMIT 1", [])
-        return false if row.nil? || code.empty?
-        expected = row["join_code"].to_s
+        expected = Store[:accounts].get(:join_code).to_s
+        return false if expected.empty?
         expected.bytesize == code.bytesize && OpenSSL.fixed_length_secure_compare(expected, code)
       end
 
@@ -63,7 +62,7 @@ module Campfire
         settings = row["settings"].to_s
         # Forms store this as a word; Rails stores a JSON boolean.
         account.admins_create_rooms = settings.match?(/"restrict_room_creation_to_administrators"\s*:\s*"?(true|1)\b/)
-        owner = Store.row("SELECT name, email_address FROM users WHERE role = 1 ORDER BY id LIMIT 1", [])
+        owner = Store[:users].where(role: ADMINISTRATOR).order(:id).select(:name, :email_address).first
         unless owner.nil?
           account.owner_name = owner["name"].to_s
           account.owner_email = owner["email_address"].to_s
