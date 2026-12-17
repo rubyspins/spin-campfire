@@ -31,6 +31,19 @@ module Campfire
         !Store.row("SELECT 1 AS found FROM memberships WHERE user_id = ? AND room_id = ?", [user_id, room_id]).nil?
       end
 
+      # Whether a session's person is still in the room. Sockets ask before every delivery.
+      def self.reaches?(token, room_id) = !involvement(token, room_id).empty?
+
+      # The same, for a room they keep in their sidebar.
+      def self.listed?(token, room_id) = !["", "invisible"].include?(involvement(token, room_id))
+
+      # "" when the session ended or the person isn't in the room.
+      def self.involvement(token, room_id)
+        row = Store.row("SELECT COALESCE(m.involvement, 'mentions') AS involvement FROM sessions s JOIN users u ON u.id = s.user_id AND u.status = 0 " \
+                        "JOIN memberships m ON m.user_id = u.id WHERE s.token = ? AND m.room_id = ?", [token, room_id])
+        row.nil? ? "" : row["involvement"].to_s
+      end
+
       # The room to open: the last one visited while the user is still in it, else their
       # first. 0 when they are in none.
       def self.landing_id(user_id, last_id)

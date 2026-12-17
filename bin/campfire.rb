@@ -12,4 +12,7 @@ require_relative "../campfire/routes/frontend"
 
 Campfire::Store.prepare
 Campfire::UI::RichText.people = Campfire::Store::People.new
-Road::Server.from_env(Campfire::App.handler).run unless ARGV.first == "migrate"
+exit if ARGV.first == "migrate"
+Campfire::Store::Presence.reset
+Campfire::Store.close
+Road::Server.from_env(Campfire::App.handler).run

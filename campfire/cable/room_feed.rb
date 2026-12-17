@@ -1,25 +1,15 @@
 # frozen_string_literal: true
 
-require "json"
 require_relative "../store/messages"
 require_relative "../ui/helpers"
 require_relative "../views"
 
 module Campfire
   module Cable
-    # Turns a broadcast message id into this subscription's Turbo frame. Road.broadcast
-    # carries at most 2,000 bytes and the same text for everyone, so each worker renders.
+    # Turns what Live says about a message into the Turbo stream that shows it.
     class RoomFeed
-      def initialize(socket, identifier, base_url)
-        @socket = socket
-        @identifier = identifier
+      def initialize(base_url)
         @base_url = base_url
-      end
-
-      def deliver(message)
-        stream = stream_for(message)
-        return false if stream.empty?
-        @socket.send_text(JSON.generate({"identifier" => @identifier, "message" => stream}))
       end
 
       # message: "create:ID", "update:ID", "delete:ID", "boost:ID:BOOST" or "unboost:ID:BOOST".
