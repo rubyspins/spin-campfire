@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../app"
+require_relative "../cable/live"
 require_relative "../store/rooms"
 require_relative "../store/messages"
 
@@ -38,6 +39,7 @@ module Campfire
       room = member_room(id)
       halt 403, {error: "forbidden"} unless room.direct? || new_page("").user.can_administer?(room.creator_id)
       Store::Rooms.delete(id, current_user_id)
+      Cable::Live.room_changed(id)
       redirect "/", 303
     end
 
@@ -51,6 +53,7 @@ module Campfire
       value = (query["involvement"] || form["involvement"]).to_s
       halt 422, {error: "involvement"} unless UI::Room::INVOLVEMENTS.include?(value)
       Store::Rooms.set_involvement(current_user_id, id, value)
+      Cable::Live.sidebar_changed(current_user_id, id)
       redirect "/rooms/#{id}/involvement", 303
     end
 
@@ -61,7 +64,9 @@ module Campfire
     post("/rooms/opens", max_body: MAX_ROOM_BODY) { create_room(Store::Rooms::OPEN) }
     post("/rooms/closeds", max_body: MAX_ROOM_BODY) { create_room(Store::Rooms::CLOSED) }
     post "/rooms/directs", max_body: MAX_ROOM_BODY do
-      redirect "/rooms/#{Store::Rooms.start_direct(current_user_id, user_ids).room_id}", 303
+      change = Store::Rooms.start_direct(current_user_id, user_ids)
+      Cable::Live.room_changed(change.room_id) unless change.gained.empty?
+      redirect "/rooms/#{change.room_id}", 303
     end
 
     get("/rooms/opens/:id(int)") { |id| redirect "/rooms/#{id}" }
@@ -101,6 +106,7 @@ module Campfire
       room = member_room(id)
       not_found! unless room.direct?
       Store::Rooms.delete(id, current_user_id)
+      Cable::Live.room_changed(id)
       redirect "/", 303
     end
 
@@ -162,7 +168,9 @@ module Campfire
 
     def self.create_room(type)
       allow_new_room!(new_page(""))
-      redirect "/rooms/#{Store::Rooms.create(type, room_name, current_user_id, user_ids).room_id}", 303
+      change = Store::Rooms.create(type, room_name, current_user_id, user_ids)
+      Cable::Live.room_changed(change.room_id)
+      redirect "/rooms/#{change.room_id}", 303
     end
 
     def self.update_room(id, type)
@@ -170,6 +178,7 @@ module Campfire
       room = shared_room(id)
       halt 403, {error: "forbidden"} unless user.can_administer?(room.creator_id)
       change = Store::Rooms.update(id, type, room_name, user.id, user_ids)
+      Cable::Live.room_changed(id)
       redirect change.lost.include?(user.id) ? "/" : "/rooms/#{id}", 303
     end
 

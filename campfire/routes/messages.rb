@@ -2,6 +2,7 @@
 
 require "securerandom"
 require_relative "../app"
+require_relative "../cable/live"
 require_relative "../content"
 require_relative "../media"
 require_relative "../store/files"
@@ -212,9 +213,9 @@ module Campfire
 
     def self.search_text(value) = value.valid_encoding? ? value[0, MAX_QUERY].to_s : ""
 
-    # Tells open pages what happened, as "kind:message" or "kind:message:boost".
+    # Tells open pages what happened to a message.
     def self.announce(room_id, kind, message_id, boost_id = 0)
-      Road.broadcast("room:#{room_id}:messages", boost_id > 0 ? "#{kind}:#{message_id}:#{boost_id}" : "#{kind}:#{message_id}")
+      Cable::Live.message_changed(room_id, kind, message_id, boost_id)
     end
   end
 end

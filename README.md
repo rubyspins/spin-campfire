@@ -6,8 +6,9 @@ The same source runs on CRuby and compiles to one native binary with Spinel. It 
 Campfire's Rails database schema.
 
 **Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
-messages, mentions, boosts, search and live messages work behind it. Links to other pages,
-such as settings, lead nowhere until their routes are ported.
+messages, mentions, boosts, search and files work behind it, and open pages follow
+messages, typing, unread rooms and the sidebar live. Links to other pages, such as
+settings, lead nowhere until their routes are ported.
 
 ## Build and test
 
@@ -43,7 +44,7 @@ bans go by the first, and without it everyone counts as one address.
 | --- | --- |
 | `campfire/routes/` | One file per area, with a matching file in `test/` |
 | `campfire/store/` | SQL, schema and triggers |
-| `campfire/cable/` | Action Cable protocol and channels |
+| `campfire/cable/` | Action Cable protocol and channels. Routes tell open pages what changed through `Live` |
 | `campfire/ui/` | What templates read (`models.rb`) and call (`helpers.rb`). No queries |
 | `views/` | Templates. `bin/views` compiles them into `campfire/views.rb`, which is committed |
 | `frontend/` | Campfire's JavaScript. After a change, `bin/frontend` fingerprints it into `public/assets/` |

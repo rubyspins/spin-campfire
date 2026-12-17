@@ -107,6 +107,11 @@ module Campfire
         person.nil? ? "" : person.name
       end
 
+      # Whether this session still signs someone in. Doesn't count as activity.
+      def self.session?(token)
+        !Store.row("SELECT 1 AS found FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.status = ?", [token, ACTIVE]).nil?
+      end
+
       # The signed-in user's id, or 0. Marks the session active at most once an hour.
       def self.id_for_session(token)
         return 0 if token.empty?
