@@ -118,6 +118,17 @@ class MessagesTest < CampfireTest
     assert_equal [0], Server.db.execute("SELECT COUNT(*) FROM boosts WHERE message_id = ?", [id]).flatten
   end
 
+  def test_plain_forms_edit_and_delete
+    id = say(2, "<p>walrus</p>", as: @ada)
+    assert_equal "303", post("/messages/#{id}", {"_method" => "patch", "message[body]" => "<p>narwhal</p>"}, as: @ada).code
+    assert_includes get("/rooms/2", as: @ada).body, "narwhal"
+    assert_equal "403", post("/messages/#{id}", {"_method" => "delete"}, as: @eve).code
+    post("/messages/#{id}", {"_method" => "delete"}, as: @ada)
+    refute_includes get("/rooms/2", as: @ada).body, "narwhal"
+    assert_equal "405", post("/messages/#{id}", {"_method" => "\xFF"}, as: @ada).code
+    assert_equal "200", get("/up").code
+  end
+
   def test_only_the_author_or_an_administrator_changes_a_message
     id = say(2, "<p>mine</p>", as: @ada)
     assert_equal "403", get("/messages/#{id}/edit", as: @eve).code
