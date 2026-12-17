@@ -6,9 +6,8 @@ The same source runs on CRuby and compiles to one native binary with Spinel. It 
 Campfire's Rails database schema.
 
 **Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
-messages, mentions, boosts, search and live messages work behind it. Forms that edit or delete wait
-for Road's form method override. Links to other pages, such as settings, lead nowhere until
-their routes are ported.
+messages, mentions, boosts, search and live messages work behind it. Links to other pages,
+such as settings, lead nowhere until their routes are ported.
 
 ## Build and test
 
