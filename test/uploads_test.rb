@@ -16,6 +16,22 @@ class UploadsTest < CampfireTest
     @eve = sign_in("eve")
   end
 
+  def test_joining_with_a_picture
+    picture = make_image(400, 300, ".png") + "\0" * 200_000
+    [["photo.png", picture, 1], ["page.html", "<html></html>", 0]].each do |filename, data, kept|
+      email = "#{filename}@example.test"
+      res = upload_file("/join/#{Server::JOIN_CODE}", data, filename: filename, content_type: "image/png", name: "user[avatar]",
+        fields: {"user[name]" => "Pat", "user[email_address]" => email, "user[password]" => Server::PASSWORD})
+      assert_equal "303", res.code
+      count = Server.db.execute("SELECT COUNT(*) FROM active_storage_attachments a JOIN users u ON u.id = a.record_id " \
+        "WHERE a.record_type = 'User' AND a.name = 'avatar' AND u.email_address = ?", [email]).flatten.first
+      assert_equal kept, count
+      page = get("/users/me/sidebar", as: res["set-cookie"].split(";").first).body
+      avatar = get_binary(page[/<img src="([^"]+)"[^>]*view-transition-name: avatar-/, 1], as: @ada)
+      assert_equal kept == 1 ? "image/webp" : "image/svg+xml", avatar["content-type"]
+    end
+  end
+
   def test_a_portrait_photo_keeps_its_shape
     res = upload_file("/rooms/1/messages", make_portrait_photo(600, 900), filename: "phone.jpg", content_type: "image/jpeg", as: @ada)
     id = res.body[%r{/attachments/(\d+)\?variant=thumb}, 1].to_i
@@ -405,19 +421,19 @@ class UploadsTest < CampfireTest
     res
   end
 
-  def upload_file(path, data, filename:, content_type:, as:, fields: {})
+  def upload_file(path, data, filename:, content_type:, as: nil, fields: {}, name: "message[attachment]")
     boundary = "----CampfireTest#{SecureRandom.hex(8)}"
     body = +"".b
     fields.each do |name, value|
       body << "--#{boundary}\r\nContent-Disposition: form-data; name=\"#{name}\"\r\n\r\n#{value}\r\n".b
     end
-    body << "--#{boundary}\r\nContent-Disposition: form-data; name=\"message[attachment]\"; filename=\"#{filename}\"\r\n" \
+    body << "--#{boundary}\r\nContent-Disposition: form-data; name=\"#{name}\"; filename=\"#{filename}\"\r\n" \
             "Content-Type: #{content_type}\r\n\r\n".b
     body << data.b
     body << "\r\n--#{boundary}--\r\n".b
 
     req = Net::HTTP::Post.new(path)
-    req["cookie"] = as
+    req["cookie"] = as if as
     req["content-type"] = "multipart/form-data; boundary=#{boundary}"
     req.body = body
     res = Net::HTTP.start("127.0.0.1", Server.port) { |http| http.request(req) }
