@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The native server on Ubuntu 24.04, built as CI builds it. See bin/harness for its settings.
 
-FROM ubuntu:24.04 AS base
+FROM docker.io/library/ubuntu:24.04 AS base
 ARG RUBY_VERSION=4.0.10
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -41,7 +41,7 @@ RUN mkdir -p /out/licenses/vendor \
            [ -f "$f" ] && mkdir -p "/out/licenses/vendor/$n" && cp "$f" "/out/licenses/vendor/$n/"; \
          done; done; true
 
-FROM ubuntu:24.04
+FROM docker.io/library/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates libsqlite3-0 libssl3t64 libvips42t64 \

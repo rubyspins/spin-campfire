@@ -31,11 +31,11 @@ bin/test                         # both runtimes; or: bin/test cruby test/rooms_
 SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 ```
 
-Or in a container, with its data in a volume. `HTTP_PORT` changes the port inside from 80:
+Or in a container (Podman or Docker), with its data in a volume. `HTTP_PORT` changes the port inside from 80:
 
 ```sh
-docker build -t campfire .
-docker run -p 3000:80 -v campfire:/rails/storage -e SECRET_KEY_BASE=$(openssl rand -hex 32) campfire
+podman build -t campfire .
+podman run -p 3000:80 -v campfire:/rails/storage -e SECRET_KEY_BASE=$(openssl rand -hex 32) campfire
 ```
 
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to
