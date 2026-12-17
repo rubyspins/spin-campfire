@@ -18,7 +18,7 @@ jobs:
       SPINEL_ROOT: /home/runner/spinel # actions/cache refuses paths with ..
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
+      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev libvips-dev
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
@@ -35,14 +35,14 @@ jobs:
           git -C "$SPINEL_ROOT" checkout --detach "$SPINEL_REV"
           make -C "$SPINEL_ROOT" deps
           make -C "$SPINEL_ROOT" -j4
-      # Nokogiri's and bcrypt's C, which spin compiles once per revision.
+      # Native package C, which spin compiles once per revision.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/spin/native
           key: native-ubuntu-24.04-${{ hashFiles('deps.env') }}
       - run: bin/setup
       # spin recompiles sources newer than their objects, and a fresh checkout always is.
-      - run: find vendor/nokogiri/ vendor/bcrypt/ -type f -exec touch -d 2000-01-01 {} +
+      - run: find vendor/nokogiri/ vendor/bcrypt/ vendor/ruby-vips/ -type f -exec touch -d 2000-01-01 {} +
       - run: bin/test cruby
       - run: bin/build
       - run: bin/test native

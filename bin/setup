@@ -24,3 +24,4 @@ fi
 fetch spinoff rubyspins/spinoff "$SPINOFF_REV"
 fetch nokogiri roundhouse-rb/spinel-nokogiri "$NOKOGIRI_REV"
 fetch bcrypt roundhouse-rb/spinel-bcrypt "$BCRYPT_REV"
+fetch ruby-vips roundhouse-rb/spinel-ruby-vips "$RUBY_VIPS_REV"

@@ -12,7 +12,7 @@ their routes are ported.
 
 ## Build and test
 
-Needs Ruby 4.0, SQLite and OpenSSL headers, and a Spinel checkout at the revision in `deps.env`.
+Needs Ruby 4.0, SQLite, OpenSSL and libvips headers, and a Spinel checkout at the revision in `deps.env`.
 
 ```sh
 bin/setup                        # dependencies into vendor/
@@ -31,7 +31,7 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 ```
 
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to
-`storage/db/production.sqlite3` and `PUBLIC_DIR`, which holds the assets, to `public`. There is no first-run setup yet, so a new database has no users.
+`storage/db/production.sqlite3`, `STORAGE_PATH` to the sibling `files` directory, and `PUBLIC_DIR`, which holds the assets, to `public`. There is no first-run setup yet, so a new database has no users.
 
 ## Layout
 
