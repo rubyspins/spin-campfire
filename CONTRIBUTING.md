@@ -1,0 +1,49 @@
+# Working on this repo
+
+Read [README.md](README.md) for the layout. Each task comes as a handoff that says what to build, how to check it and which files it owns.
+
+## Set up
+
+Linux or macOS with Ruby 4.0 and the SQLite and OpenSSL headers (`libsqlite3-dev libssl-dev`). Set `LANG=en_US.UTF-8`.
+
+```sh
+bin/setup && bundle install
+bin/test cruby
+```
+
+The native build needs Spinel, which takes over 10 minutes to compile. You don't need it: CI builds and tests the native binary for every pull request.
+
+## Take a task
+
+1. Claim it by pushing a branch named after the handoff, such as `handoff/accounts`:
+
+   ```sh
+   git switch -c handoff/accounts
+   git commit --allow-empty -m "Start accounts"
+   git push -u origin handoff/accounts
+   ```
+
+   If the push is refused, someone has the task. Take another one.
+2. Open a draft pull request into `main` and link the handoff.
+3. Edit only the files your handoff owns. Keep changes to shared files small: `bin/campfire.rb`, `views/layouts`, `deps.env`, `test/support/server.rb`.
+4. Push when `bin/test cruby` passes. Wait for CI, because native failures show up only there.
+5. When CI is green, update the README if it is out of date, mark the pull request ready and stop. The owner merges.
+
+After merging `main` into your branch, run `bin/views` again: `campfire/views.rb` is generated.
+
+## What native builds don't allow
+
+- `method_missing`, `define_method`, `instance_exec`, computed `send`.
+- A bare helper call (`form`, `query`, `session`, `current_user_id`) in a block nested inside a route's block. It compiles, then raises `NameError` when it runs. Read the value into a local first.
+- Nokogiri's `Node#traverse`.
+- Request bodies over 64 KiB, unless the route sets `max_body`.
+
+So every branch of your code needs a test over HTTP.
+
+## Rules
+
+- No AI attribution in commits or pull requests.
+- Keep docs and comments short. Remove what your change makes outdated.
+- Keep the 37signals copyright. Never call this an official port. Code copied from a new source needs a row in `THIRD_PARTY_NOTICES.md`.
+- Nothing private in the repo: no local paths, account files or unrelated project names.
+- Ask the owner before opening issues or pull requests in other repositories.

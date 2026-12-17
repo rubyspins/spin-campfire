@@ -49,7 +49,7 @@ A new template needs a line in `test/templates.rb`, which renders each one on bo
 In a route, don't call helpers such as `form` or `current_user_id` inside a nested block.
 Natively that raises `NameError`. Read them into a local variable first.
 
-[AGENTS.md](AGENTS.md) says how to take a task and what native builds allow.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to take a task and what native builds allow.
 
 ## License
 
