@@ -2,6 +2,7 @@
 
 require "json"
 require_relative "../app"
+require_relative "../cable/live"
 require_relative "../media"
 require_relative "../store/files"
 require_relative "../store/settings"
@@ -62,6 +63,7 @@ module Campfire
       person = Store::Users.find(id)
       not_found! if person.nil? || person.bot?
       halt 422, {error: "last_administrator"} unless Store::Settings.deactivate(id)
+      Cable::Live.sessions_ended(id)
       redirect "/account/edit", 303
     end
 

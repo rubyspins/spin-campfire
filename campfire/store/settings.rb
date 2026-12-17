@@ -163,6 +163,13 @@ module Campfire
         allowed
       end
 
+      RECENT = 100
+
+      # The newest messages, which open pages may show and have to drop after a ban.
+      def self.recent_messages(user_id)
+        Store.rows("SELECT id, room_id FROM messages WHERE creator_id = ? ORDER BY id DESC LIMIT ?", [user_id, RECENT])
+      end
+
       # A batch per transaction, so a prolific author doesn't hold the write lock.
       def self.remove_messages(user_id)
         room_ids = []

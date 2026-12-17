@@ -281,6 +281,33 @@ class CableTest < CampfireTest
     Server.db.execute("DELETE FROM users WHERE id = ?", [id])
   end
 
+  def test_a_ban_disconnects_and_removes_messages_from_open_pages
+    chief = admin
+    id = person("spammer")
+    Server.insert(:memberships, room_id: LOBBY, user_id: id)
+    spammer = sign_in("spammer")
+    message = say(LOBBY, "<p>spam</p>", as: spammer)
+    theirs = on_each_worker(spammer)
+    reader = connect(@ada)
+    lobby = reader.join("RoomMessagesChannel", signed_stream_name: stream(@ada, LOBBY))
+    assert_equal "303", post("/users/#{id}/ban", as: chief).code
+    theirs.each { |tab| assert tab.wait_type("disconnect", 1) }
+    assert reader.message(lobby) { |html| html.include?("remove") && html.include?("message_#{message}") }
+  end
+
+  def test_a_new_password_or_deactivation_disconnects_at_once
+    chief = admin
+    id = person("mover")
+    here = sign_in("mover")
+    kept = connect(here)
+    others = on_each_worker(sign_in("mover"))
+    assert_equal "303", patch("/users/me/profile", {"user[password]" => "a new password"}, as: here).code
+    others.each { |tab| assert tab.wait_type("disconnect", 1) }
+    kept.join("HeartbeatChannel")
+    assert_equal "303", delete("/account/users/#{id}", as: chief).code
+    assert kept.wait_type("disconnect", 1)
+  end
+
   def test_a_tab_catches_up_after_losing_its_socket
     tab = connect(@ada)
     tab.join("RoomMessagesChannel", signed_stream_name: stream(@ada))
@@ -292,6 +319,12 @@ class CableTest < CampfireTest
   end
 
   private
+
+  def admin
+    name = "chief#{rand(1 << 40)}"
+    person(name, role: 1)
+    sign_in(name)
+  end
 
   def arrives(tab, action, target, text = "")
     frame = tab.wait { |found| found["message"].to_s.include?(%(action="#{action}" target="#{target}")) }
