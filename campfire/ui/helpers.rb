@@ -98,8 +98,9 @@ module Views
     %(<turbo-cable-stream-source channel="#{channel}" signed-stream-name="#{Campfire::Tokens.generate(stream, "stream")}"></turbo-cable-stream-source>)
   end
 
-  def self.turbo_stream(action, target, content)
-    %(<turbo-stream action="#{action}" target="#{Road.h(target)}"><template>#{content}</template></turbo-stream>)
+  # attributes is trusted HTML: "maintain_scroll" keeps the reader where they are.
+  def self.turbo_stream(action, target, content, attributes = "")
+    %(<turbo-stream action="#{action}" target="#{Road.h(target)}" #{attributes}><template>#{content}</template></turbo-stream>)
   end
 
   def self.messages_list(messages, viewer_url)

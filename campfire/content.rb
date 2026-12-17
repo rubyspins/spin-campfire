@@ -16,7 +16,8 @@ module Campfire
 
     def empty? = text.empty? && !@embedded
 
-    def initialize(body, mention_name: nil)
+    # The block gives the name behind an attachment's signed id, or "".
+    def initialize(body)
       raise Error, "Message is too large" if body.to_s.bytesize > MAX_BYTES
       body = body.to_s.dup.force_encoding(Encoding::UTF_8)
       raise Error, "Message must use valid UTF-8" unless body.valid_encoding?
@@ -25,8 +26,8 @@ module Campfire
       @html = fragment.to_html.freeze
       @embedded = !fragment.at_css("action-text-attachment").nil?
       fragment.css("action-text-attachment").each do |node|
-        name = mention_name&.call(node["sgid"])
-        node.replace(Nokogiri::XML::Text.new(name.to_s, fragment.document))
+        name = block_given? ? yield(node["sgid"].to_s).to_s : ""
+        node.replace(Nokogiri::XML::Text.new(name.empty? ? "" : "@#{name}", fragment.document))
       end
       fragment.css("br").each { |node| node.replace("\n") }
       fragment.css("p,div,li,pre,blockquote,tr").each { |node| node.add_next_sibling(Nokogiri::XML::Text.new("\n", fragment.document)) }

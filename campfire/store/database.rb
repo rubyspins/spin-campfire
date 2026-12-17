@@ -24,11 +24,12 @@ module Campfire
       @pid = 0
     end
 
-    # Creates a missing schema and refreshes the triggers. Safe on a Rails database. Closes
+    # Creates a missing schema and refreshes the index and triggers. Safe on a Rails database. Closes
     # its connection: SQLite fails with "locking protocol" in workers forked while one is open.
     def self.prepare
       FileUtils.mkdir_p(File.dirname(path))
       db.run(Schema::TABLES)
+      db.run(Schema::INDEXES)
       db.run(Schema::TRIGGERS)
       close
     end

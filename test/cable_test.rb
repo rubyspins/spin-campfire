@@ -60,7 +60,30 @@ class CableTest < CampfireTest
     assert_operator frames.first["message"].bytesize, :>, 2000
   end
 
+  def test_open_pages_see_edits_boosts_and_deletions
+    tab = connect(@ada)
+    tab.command("subscribe", "RoomMessagesChannel", signed_stream_name: stream(@ada))
+    assert tab.wait_type("confirm_subscription")
+    id = say(1, "<p>first</p>", as: @ada)
+    arrives(tab, "append", "messages_room_1", "first")
+    patch("/messages/#{id}", {"message[body]" => "<p>second</p>"}, as: @ada)
+    arrives(tab, "replace", "presentation_message_#{id}", "second")
+    post("/messages/#{id}/boosts", {"boost[content]" => "nice"}, as: @ada)
+    boost = arrives(tab, "append", "boosts_message_#{id}", "nice")[/id="boost_(\d+)"/, 1]
+    delete("/messages/#{id}/boosts/#{boost}", as: @ada)
+    arrives(tab, "remove", "boost_#{boost}")
+    delete("/messages/#{id}", as: @ada)
+    arrives(tab, "remove", "message_#{id}")
+  end
+
   private
+
+  def arrives(tab, action, target, text = "")
+    frame = tab.wait { |found| found["message"].to_s.include?(%(action="#{action}" target="#{target}")) }
+    assert frame, "no #{action} of #{target}"
+    assert_includes frame["message"], text
+    frame["message"]
+  end
 
   # The signed name room 1's page subscribes with.
   def stream(cookie) = get("/rooms/1", as: cookie).body[/channel="RoomMessagesChannel" signed-stream-name="([^"]+)"/, 1]

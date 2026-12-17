@@ -1325,7 +1325,9 @@ module Views
     __out = +""
     __out << "<div id=\"message-area\" class=\"message-area\" contents data-controller=\"messages presence drop-target\" data-action=\"turbo:before-stream-render@document->messages#beforeStreamRender keydown.up@document->messages#editMyLastMessage "
     __out << (DROP_ACTIONS).to_s
-    __out << " visibilitychange@document->presence#visibilityChanged\" data-messages-first-of-day-class=\"message--first-of-day\" data-messages-formatted-class=\"message--formatted\" data-messages-me-class=\"message--me\" data-messages-mentioned-class=\"message--mentioned\" data-messages-threaded-class=\"message--threaded\" data-messages-page-url-value=\"/rooms/"
+    __out << " visibilitychange@document->presence#visibilityChanged\" data-messages-first-of-day-class=\"message--first-of-day\" data-messages-formatted-class=\"message--formatted\" data-messages-me-class=\"message--me\" data-messages-mentioned-class=\"message--mentioned\" data-messages-threaded-class=\"message--threaded\" data-messages-page-url-value=\""
+    __out << Road.h(page.base_url)
+    __out << "/rooms/"
     __out << Road.h(room.id)
     __out << "/messages\">\n  "
     __out << (messages_template(user: page.user)).to_s

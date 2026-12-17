@@ -10,21 +10,76 @@ module Campfire
   class App < Road
     # Above Content's limit after form encoding. Road's default is 64 KiB.
     MAX_MESSAGE_BODY = 320 * 1024
+    MAX_BOOST = 16
+    MAX_QUERY = 500
 
     post "/rooms/:id(int)/messages", max_body: MAX_MESSAGE_BODY do |id|
       user_id = current_user_id
-      not_found! unless Store::Rooms.member?(user_id, id)
-      body = form["message[body]"].to_s
-      halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
-      halt 422, {error: "encoding"} unless body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
-      content = Content.new(body)
-      halt 422, {error: "empty"} if content.empty?
+      unless Store::Rooms.member?(user_id, id)
+        status 404
+        html Views.messages_room_not_found
+        next
+      end
+      content = submitted_content
       client_id = form["message[client_message_id]"].to_s
       client_id = SecureRandom.uuid if client_id.empty?
-      message_id = Store::Messages.create(id, user_id, client_id, content.html, content.text)
-      Road.broadcast("room:#{id}:messages", message_id.to_s)
-      message = Store::Messages.find(message_id)
+      halt 422, {error: "client_message_id"} if client_id.bytesize > 128 || !client_id.valid_encoding?
+      posted = Store::Messages.create(id, user_id, client_id, content.html, content.text)
+      announce(id, "create", posted.id) if posted.created
+      message = Store::Messages.find(posted.id)
       turbo_streams Views.turbo_stream("append", "messages_room_#{id}", Views.messages_message(message: message, base_url: base_url))
+    end
+
+    # The page of messages beside one, for scrolling. 204 when there are no more.
+    get "/rooms/:id(int)/messages" do |id|
+      not_found! unless Store::Rooms.member?(current_user_id, id)
+      before = query["before"].to_s
+      after = query["after"].to_s
+      messages = if !before.empty? then Store::Messages.before(room_message(id, before.to_i))
+      elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
+      else Store::Messages.last_page(id)
+      end
+      halt 204 if messages.empty?
+      revalidate html(Views.messages_list(messages, base_url))
+    end
+
+    get("/rooms/:room(int)/messages/:id(int)") { |room, id| show_message(room_message(room, id)) }
+    get("/rooms/:room(int)/messages/:id(int)/edit") { |room, id| edit_message(room_message(room, id)) }
+    patch("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
+    put("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
+    delete("/rooms/:room(int)/messages/:id(int)") { |room, id| delete_message(room_message(room, id)) }
+
+    get("/messages/:id(int)") { |id| show_message(reachable_message(id)) }
+    get("/messages/:id(int)/edit") { |id| edit_message(reachable_message(id)) }
+    patch("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
+    put("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
+    delete("/messages/:id(int)") { |id| delete_message(reachable_message(id)) }
+
+    get("/messages/:id(int)/boosts") { |id| show_frame "Boosts", Views.messages_boosts_boosts(message: reachable_message(id)) }
+
+    get "/messages/:id(int)/boosts/new" do |id|
+      show_frame "New boost", Views.messages_boosts_new(message: reachable_message(id), user: Store::Users.find(current_user_id))
+    end
+
+    post "/messages/:id(int)/boosts" do |id|
+      message = reachable_message(id)
+      content = form["boost[content]"].to_s
+      halt 422, {error: "encoding"} unless content.valid_encoding?
+      content = content.strip
+      halt 422, {error: "content"} if content.empty? || content.length > MAX_BOOST
+      boost_id = Store::Messages.boost(id, current_user_id, content)
+      announce(message.room.id, "boost", id, boost_id)
+      redirect "/messages/#{id}/boosts", 303
+    end
+
+    delete "/messages/:id(int)/boosts/:boost(int)" do |id, boost_id|
+      message = reachable_message(id)
+      boost = message.boosts.find { |item| item.id == boost_id }
+      not_found! if boost.nil?
+      halt 403, {error: "forbidden"} unless boost.booster.id == current_user_id
+      Store::Messages.unboost(id, boost_id)
+      announce(message.room.id, "unboost", id, boost_id)
+      turbo_streams Views.turbo_stream("remove", "boost_#{boost_id}", "")
     end
 
     # The page asks on every (re)connection. since: milliseconds since the epoch.
@@ -41,14 +96,102 @@ module Campfire
       turbo_streams streams
     end
 
+    # People to start a direct room with (the picker sends query and wants JSON) or to
+    # mention (the editor sends filter and wants HTML).
+    get "/autocompletable/users" do
+      params = query
+      text = search_text((params["query"] || params["filter"]).to_s)
+      room_id = query["room_id"].to_s.to_i
+      not_found! if room_id > 0 && !Store::Rooms.member?(current_user_id, room_id)
+      people = Store::Users.matching(text, room_id)
+      if header("accept").to_s.include?("application/json")
+        json people.map { |person| {"name" => Road.h(person.name), "value" => person.id, "avatar_url" => person.avatar_url, "sgid" => person.mention_sgid} }
+      else
+        html Views.autocompletable_users_index(users: people)
+      end
+    end
+
     get "/searches" do
-      q = query["q"].to_s
-      messages = Store::Messages.search(current_user_id, q)
+      q = search_text(query["q"].to_s)
+      user_id = current_user_id
+      messages = Store::Messages.search(user_id, q)
+      recent = Store::Messages.recent_searches(user_id)
+      room_id = landing_id
       page = new_page("Search")
       page.body_class = "sidebar searches"
-      page.nav = Views.searches_index_nav(query: q, count: messages.length, searches: [])
-      page.footer = Views.searches_index_footer(query: q, back: "/")
+      page.nav = Views.searches_index_nav(query: q, count: messages.length, searches: recent)
+      page.sidebar = Views.searches_index_sidebar(searches: recent)
+      page.footer = Views.searches_index_footer(query: q, back: room_id > 0 ? "/rooms/#{room_id}" : "/")
       show page, Views.searches_index(messages: messages, base_url: page.base_url)
+    end
+
+    post "/searches" do
+      words = Store::Messages.words(search_text(form["q"].to_s)).join(" ")
+      Store::Messages.record_search(current_user_id, words) unless words.empty?
+      redirect "/searches?q=#{Road.query_component(words)}", 303
+    end
+
+    delete "/searches/clear" do
+      Store::Messages.clear_searches(current_user_id)
+      redirect "/searches", 303
+    end
+
+    def self.reachable_message(id)
+      message = Store::Messages.find_for(current_user_id, id)
+      not_found! if message.nil?
+      message
+    end
+
+    def self.room_message(room_id, id)
+      message = reachable_message(id)
+      not_found! unless message.room.id == room_id
+      message
+    end
+
+    # The author's, or an administrator's.
+    def self.allow_change!(message)
+      halt 403, {error: "forbidden"} unless Store::Users.find(current_user_id).can_administer?(message.creator.id)
+    end
+
+    def self.show_message(message)
+      show_frame "Message", Views.messages_message(message: message, base_url: base_url)
+    end
+
+    def self.edit_message(message)
+      allow_change!(message)
+      show_frame "Edit message", Views.messages_edit(message: message)
+    end
+
+    def self.update_message(message)
+      allow_change!(message)
+      content = submitted_content
+      Store::Messages.update(message.id, content.html, content.text)
+      announce(message.room.id, "update", message.id)
+      redirect message.path, 303
+    end
+
+    def self.delete_message(message)
+      allow_change!(message)
+      Store::Messages.delete(message.id, message.room.id)
+      announce(message.room.id, "delete", message.id)
+      turbo_streams Views.turbo_stream("remove", "message_#{message.id}", "")
+    end
+
+    # The cleaned message[body], with mentions by name in its plain text.
+    def self.submitted_content
+      body = form["message[body]"].to_s
+      halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
+      halt 422, {error: "encoding"} unless body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+      content = Content.new(body) { |sgid| Store::Users.mentioned_name(sgid) }
+      halt 422, {error: "empty"} if content.empty?
+      content
+    end
+
+    def self.search_text(value) = value.valid_encoding? ? value[0, MAX_QUERY].to_s : ""
+
+    # Tells open pages what happened, as "kind:message" or "kind:message:boost".
+    def self.announce(room_id, kind, message_id, boost_id = 0)
+      Road.broadcast("room:#{room_id}:messages", boost_id > 0 ? "#{kind}:#{message_id}:#{boost_id}" : "#{kind}:#{message_id}")
     end
   end
 end

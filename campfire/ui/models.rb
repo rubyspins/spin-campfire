@@ -115,6 +115,10 @@ module Campfire
       end
 
       def saved? = @id > 0
+
+      # The same room as another type, for the form that changes it.
+      def as(type) = Room.new(id: @id, name: @name, type: type, creator_id: @creator_id, updated_at: @updated_at)
+
       def direct? = @type == "Rooms::Direct"
       def noun = direct? ? "Ping" : "room"
 

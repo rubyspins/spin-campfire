@@ -41,6 +41,26 @@ module Campfire
         row.nil? ? nil : UI::Person.from(row)
       end
 
+      # Everyone who can still sign in, and the bots, by name.
+      def self.active
+        Store.rows("SELECT * FROM users WHERE status = ? ORDER BY LOWER(name), id", [ACTIVE]).map { |row| UI::Person.from(row) }
+      end
+
+      SUGGESTED = 20
+
+      # People whose name has the typed text in it, from one room or, with 0, from all.
+      def self.matching(text, room_id)
+        Store.rows("SELECT * FROM users WHERE status = ? AND INSTR(LOWER(name), LOWER(?)) > 0 " \
+                   "AND (? = 0 OR id IN (SELECT user_id FROM memberships WHERE room_id = ?)) ORDER BY LOWER(name), id LIMIT ?",
+          [ACTIVE, text, room_id, room_id, SUGGESTED]).map { |row| UI::Person.from(row) }
+      end
+
+      # The name behind a mention's signed id, or "".
+      def self.mentioned_name(sgid)
+        person = find(Tokens.verify(sgid, "mention").to_i)
+        person.nil? ? "" : person.name
+      end
+
       # The signed-in user's id, or 0.
       def self.id_for_session(token)
         return 0 if token.empty?

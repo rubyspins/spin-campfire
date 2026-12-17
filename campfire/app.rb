@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "road/server"
+require_relative "../vendor/road/lib/road/conditional_get"
 require_relative "../vendor/road/lib/road/session"
 require_relative "store/accounts"
 require_relative "store/users"
@@ -48,6 +49,22 @@ module Campfire
     end
 
     def self.show(page, content) = html(Views.layouts_application(page: page, content: content))
+
+    # A piece of a page: alone for the Turbo frame that asked for it, else in the layout.
+    def self.show_frame(title, content)
+      return html(content) unless header("turbo-frame").to_s.empty?
+      page = new_page(title)
+      page.nav = Views.link_back(page.back)
+      show page, content
+    end
+
+    # Lets the browser keep this answer and ask whether it changed. Call it last.
+    def self.revalidate(_shown)
+      set_header "cache-control", "private, no-cache"
+      set_header "vary", "cookie, user-agent, turbo-frame"
+      etag Tokens.signature(res.body, "etag")
+      nil
+    end
 
     # The address people reach the app at. A proxy that ends TLS sends x-forwarded-proto.
     def self.base_url

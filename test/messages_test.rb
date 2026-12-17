@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require "test_helper"
 
 class MessagesTest < CampfireTest
@@ -64,12 +65,156 @@ class MessagesTest < CampfireTest
     assert_equal "200", get("/searches?q=%22+OR+%28", as: @ada).code
   end
 
+  def test_pages_through_messages_with_equal_times
+    room = Server.insert(:rooms, name: "Long", type: "Rooms::Closed", creator_id: 1)
+    Server.insert(:memberships, room_id: room, user_id: 1)
+    ids = Array.new(95) { |n| Server.insert(:messages, room_id: room, creator_id: 1, client_message_id: "long-#{n}") }
+    url = "/rooms/#{room}/messages"
+    assert_equal ids.last(40), listed(get(url, as: @ada))
+    assert_equal ids[15, 40], listed(get("#{url}?before=#{ids[55]}", as: @ada))
+    assert_equal ids.first(15), listed(get("#{url}?before=#{ids[15]}", as: @ada))
+    assert_equal ids[56, 39], listed(get("#{url}?after=#{ids[55]}", as: @ada))
+    assert_equal "204", get("#{url}?before=#{ids.first}", as: @ada).code
+    assert_equal "204", get("#{url}?after=#{ids.last}", as: @ada).code
+    assert_equal "404", get("#{url}?before=999999", as: @ada).code
+    assert_equal "404", get(url, as: @eve).code
+    assert_equal ids[10, 81], listed(get("/rooms/#{room}/@#{ids[50]}", as: @ada))
+    assert_equal ids.last(40), listed(get("/rooms/#{room}/@999999", as: @ada))
+    assert_equal "404", get("/rooms/#{room}/x#{ids[50]}", as: @ada).code
+  end
+
+  def test_unchanged_pages_are_not_sent_again
+    id = say(2, "<p>etag</p>", as: @ada)
+    ["/rooms/2", "/rooms/2/messages"].each do |path|
+      tag = get(path, as: @ada)["etag"]
+      again = get(path, as: @ada, if_none_match: tag)
+      assert_equal ["304", nil], [again.code, again.body]
+      patch("/messages/#{id}", {"message[body]" => "<p>etag #{path}</p>"}, as: @ada)
+      assert_equal "200", get(path, as: @ada, if_none_match: tag).code
+    end
+  end
+
+  def test_editing_changes_the_page_and_the_search
+    id = say(2, "<p>aardvark</p>", as: @ada)
+    assert_includes get("/rooms/2/messages/#{id}/edit", as: @ada).body, "lexxy-editor"
+    res = patch("/rooms/2/messages/#{id}", {"message[body]" => "<p>buffalo<script>x</script></p>"}, as: @ada)
+    assert_equal ["303", "/rooms/2/messages/#{id}"], [res.code, res["location"]]
+    assert_equal "<p>buffalo</p>", stored(id)
+    refute_includes found("aardvark"), id
+    assert_includes found("buffalo"), id
+    frame = get("/messages/#{id}", as: @eve, turbo_frame: "edit_message_#{id}").body
+    assert_includes frame, "buffalo"
+    refute_includes frame, "<html>"
+    assert_equal "422", patch("/messages/#{id}", {"message[body]" => " "}, as: @ada).code
+  end
+
+  def test_deleting_removes_the_message_everywhere
+    id = say(2, "<p>wombat</p>", as: @ada)
+    post("/messages/#{id}/boosts", {"boost[content]" => "ok"}, as: @eve)
+    assert_includes delete("/messages/#{id}", as: @ada).body, %(action="remove" target="message_#{id}")
+    assert_equal "404", get("/messages/#{id}", as: @ada).code
+    refute_includes found("wombat"), id
+    assert_nil stored(id)
+    assert_equal [0], Server.db.execute("SELECT COUNT(*) FROM boosts WHERE message_id = ?", [id]).flatten
+  end
+
+  def test_only_the_author_or_an_administrator_changes_a_message
+    id = say(2, "<p>mine</p>", as: @ada)
+    assert_equal "403", get("/messages/#{id}/edit", as: @eve).code
+    assert_equal "403", patch("/messages/#{id}", {"message[body]" => "theirs"}, as: @eve).code
+    assert_equal "403", delete("/messages/#{id}", as: @eve).code
+    boss = person("boss", role: 1)
+    Server.insert(:memberships, room_id: 2, user_id: boss)
+    assert_equal "303", patch("/messages/#{id}", {"message[body]" => "<p>moderated</p>"}, as: sign_in("boss")).code
+    hidden = say(1, "<p>hidden</p>", as: @ada)
+    ["/messages/#{hidden}", "/rooms/2/messages/#{hidden}", "/messages/#{hidden}/boosts", "/messages/#{hidden}/edit"].each do |path|
+      assert_equal "404", get(path, as: @eve).code
+    end
+    assert_equal "404", get("/rooms/2/messages/#{hidden}", as: @ada).code
+    assert_equal "404", delete("/messages/#{hidden}", as: @eve).code
+  end
+
+  def test_boosts
+    id = say(2, "<p>boost me</p>", as: @ada)
+    assert_includes get("/messages/#{id}/boosts/new", as: @eve).body, "boost[content]"
+    res = post("/messages/#{id}/boosts", {"boost[content]" => "猫" * 16}, as: @eve)
+    assert_equal ["303", "/messages/#{id}/boosts"], [res.code, res["location"]]
+    assert_equal "422", post("/messages/#{id}/boosts", {"boost[content]" => "猫" * 17}, as: @eve).code
+    assert_equal "422", post("/messages/#{id}/boosts", {"boost[content]" => "  "}, as: @eve).code
+    body = get("/messages/#{id}/boosts", as: @ada, turbo_frame: "boosts").body
+    assert_includes body, "猫" * 16
+    boost = body[/id="boost_(\d+)"/, 1]
+    assert_equal "403", delete("/messages/#{id}/boosts/#{boost}", as: @ada).code
+    other = say(2, "<p>other</p>", as: @ada)
+    assert_equal "404", delete("/messages/#{other}/boosts/#{boost}", as: @eve).code
+    assert_includes delete("/messages/#{id}/boosts/#{boost}", as: @eve).body, %(target="boost_#{boost}")
+    refute_includes get("/messages/#{id}/boosts", as: @ada).body, "boost_#{boost}"
+  end
+
+  def test_mentions_are_searchable_and_shown
+    prompt = get("/autocompletable/users?room_id=2&filter=ev", as: @ada).body
+    refute_includes prompt, "Ada"
+    sgid = prompt[/search="Eve" sgid="([^"]+)"/, 1]
+    id = say(2, %(<p>ask <action-text-attachment sgid="#{sgid}" content-type="application/vnd.campfire.mention" content="<script>x</script>"></action-text-attachment></p>), as: @ada)
+    assert_equal ["ask @Eve"], Server.db.execute("SELECT body FROM message_search_index WHERE rowid = ?", [id]).flatten
+    page = get("/messages/#{id}", as: @ada).body
+    assert_match(/class="mention".*Eve/m, page)
+    refute_includes page, "<script>x"
+    forged = say(2, %(<p>ask <action-text-attachment sgid="forged"></action-text-attachment></p>), as: @ada)
+    assert_includes get("/messages/#{forged}", as: @ada).body, "Missing attachment"
+  end
+
+  def test_lists_people_to_mention
+    people = JSON.parse(get("/autocompletable/users?query=AD&room_id=1", as: @ada, accept: "application/json").body)
+    assert_equal [["Ada", 1]], people.map { |found| found.values_at("name", "value") }
+    assert_empty JSON.parse(get("/autocompletable/users?query=eve&room_id=1", as: @ada, accept: "application/json").body)
+    assert_empty JSON.parse(get("/autocompletable/users?query=%25", as: @ada, accept: "application/json").body)
+    assert_equal "404", get("/autocompletable/users?room_id=1", as: @eve).code
+  end
+
+  def test_a_retry_does_not_post_twice
+    form = {"message[body]" => "<p>once</p>", "message[client_message_id]" => "retry-1"}
+    bodies = Array.new(6) { Thread.new { post("/rooms/2/messages", form, as: @ada).body } }.map(&:value)
+    assert_equal 1, bodies.map { |body| body[/id="message_(\d+)"/, 1] }.uniq.length
+    refute_equal bodies[0][/id="message_(\d+)"/, 1], post("/rooms/2/messages", form, as: @eve).body[/id="message_(\d+)"/, 1]
+  end
+
+  def test_more_unsafe_markup
+    {
+      %(<svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg><p>ok</p>) => "<p>ok</p>",
+      %(<custom><custom><p>ok</p></custom></custom>) => "<p>ok</p>",
+      %(<p style="color:red" data-controller="x">ok</p>) => "<p>ok</p>",
+      %(<a href=" JaVaScRiPt:alert(1)">ok</a>) => %(<a rel="nofollow noopener noreferrer">ok</a>),
+      %(<a href="data:text/html,x">ok</a>) => %(<a rel="nofollow noopener noreferrer">ok</a>),
+      %(<a href="//evil.test">ok</a>) => %(<a rel="nofollow noopener noreferrer">ok</a>),
+      %(<math><mi>x</mi></math><img src=x onerror=alert(1)><p>ok</p>) => "<p>ok</p>"
+    }.each { |body, clean| assert_equal clean, stored(say(2, body, as: @ada)) }
+  end
+
+  def test_recent_searches
+    id = person("finder")
+    finder = sign_in("finder")
+    res = post("/searches", {"q" => %(salt, "pepper" & more)}, as: finder)
+    assert_equal ["303", "/searches?q=salt%20pepper%20more"], [res.code, res["location"]]
+    12.times { |n| post("/searches", {"q" => "query #{n}"}, as: finder) }
+    post("/searches", {"q" => "query 5"}, as: finder)
+    recent = Server.db.execute("SELECT query FROM searches WHERE user_id = ? ORDER BY updated_at DESC", [id]).flatten
+    assert_equal 10, recent.length
+    assert_equal "query 5", recent.first
+    assert_includes get("/searches", as: finder).body, "“query 11”"
+    assert_equal "303", delete("/searches/clear", as: finder).code
+    refute_includes get("/searches", as: finder).body, "“query 11”"
+  end
+
   def test_search_hides_rooms_the_user_is_not_in
     id = say(1, "<p>confidential</p>", as: @ada)
     refute_includes get("/searches?q=confidential", as: @eve).body, %(id="message_#{id}")
   end
 
   private
+
+  def listed(res) = res.body.scan(/<div id="message_(\d+)"/).flatten.map(&:to_i)
+  def found(query) = listed(get("/searches?q=#{query}", as: @ada))
 
   def stored(id) = Server.db.execute("SELECT body FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = ?", [id]).flatten.first
 end

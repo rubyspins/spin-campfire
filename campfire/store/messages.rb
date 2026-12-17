@@ -14,8 +14,35 @@ module Campfire
 
       def self.find(id) = present(Store.rows(SELECT + "WHERE m.id = ?", [id])).first
 
+      # A message in a room the user is in, or nil.
+      def self.find_for(user_id, id)
+        present(Store.rows(SELECT + "WHERE m.id = ? AND m.room_id IN (SELECT room_id FROM memberships WHERE user_id = ?)", [id, user_id])).first
+      end
+
       def self.last_page(room_id)
         present(Store.rows(SELECT + "WHERE m.room_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT ?", [room_id, PAGE]).reverse)
+      end
+
+      # The pages beside a message. The time and the id together are the position, so
+      # messages with equal times are neither skipped nor repeated.
+      def self.before(message) = present(rows_before(message))
+      def self.after(message) = present(rows_after(message))
+
+      # A message with a page on each side, or the last page when it isn't in the room.
+      def self.around(room_id, id)
+        message = id > 0 ? find(id) : nil
+        return last_page(room_id) if message.nil? || message.room.id != room_id
+        present(rows_before(message) + Store.rows(SELECT + "WHERE m.id = ?", [id]) + rows_after(message))
+      end
+
+      def self.rows_before(message)
+        Store.rows(SELECT + "WHERE m.room_id = ? AND (m.created_at, m.id) < (?, ?) ORDER BY m.created_at DESC, m.id DESC LIMIT ?",
+          [message.room.id, message.created_at, message.id, PAGE]).reverse
+      end
+
+      def self.rows_after(message)
+        Store.rows(SELECT + "WHERE m.room_id = ? AND (m.created_at, m.id) > (?, ?) ORDER BY m.created_at, m.id LIMIT ?",
+          [message.room.id, message.created_at, message.id, PAGE])
       end
 
       # What a page that was away since then missed, at most 40 of each kind.
@@ -36,11 +63,7 @@ module Campfire
         Store.rows("SELECT * FROM users WHERE id IN (SELECT creator_id FROM messages WHERE id IN (#{ids}) " \
                    "UNION SELECT booster_id FROM boosts WHERE message_id IN (#{ids}))", []).each { |row| people[row["id"].to_i] = UI::Person.from(row) }
         rooms = {}
-        Store.rows("SELECT * FROM rooms WHERE id IN (SELECT room_id FROM messages WHERE id IN (#{ids}))", []).each do |row|
-          room = UI::Room.from(row)
-          room.users = Rooms.users(room.id) if room.direct?
-          rooms[room.id] = room
-        end
+        Rooms.load_all(Store.rows("SELECT * FROM rooms WHERE id IN (SELECT room_id FROM messages WHERE id IN (#{ids}))", [])).each { |room| rooms[room.id] = room }
         messages = rows.map do |row|
           UI::Message.new(id: row["id"].to_i, client_message_id: row["client_message_id"].to_s, body: row["body"].to_s, plain_text: row["plain_text"].to_s,
             created_at: row["created_at"].to_s, updated_at: row["updated_at"].to_s,
@@ -55,20 +78,63 @@ module Campfire
         messages
       end
 
-      # Triggers mark other members unread and touch the room in the same transaction.
+      Posted = Struct.new(:id, :created)
+
+      # Triggers mark other members unread and touch the room in the same transaction. A
+      # repeated client_message_id is a retry: it answers with the message already made.
       def self.create(room_id, creator_id, client_message_id, html, text)
-        now = Store.now
         id = 0
-        Store.db.transaction do
+        created = false
+        Store.db.transaction(immediate: true) do
+          now = Store.now
+          row = Store.row("SELECT id FROM messages WHERE room_id = ? AND creator_id = ? AND client_message_id = ?", [room_id, creator_id, client_message_id])
+          id = row["id"].to_i unless row.nil?
+          next unless row.nil?
+          created = true
           id = Store.db[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id, created_at: now, updated_at: now)
           Store.db[:action_text_rich_texts].insert(name: "body", body: html, record_type: "Message", record_id: id, created_at: now, updated_at: now)
           Store.db[:message_search_index].insert(rowid: id, body: text)
         end
-        id
+        Posted.new(id, created)
       end
 
+      def self.update(id, html, text)
+        now = Store.now
+        Store.db.transaction(immediate: true) do
+          Store.db[:messages].where(id: id).update(updated_at: now)
+          Store.db[:action_text_rich_texts].where(record_type: "Message", record_id: id, name: "body").update(body: html, updated_at: now)
+          Store.db[:message_search_index].where(rowid: id).update(body: text)
+        end
+      end
+
+      # Triggers remove the boosts, the text and the search entry.
+      def self.delete(id, room_id)
+        Store.db.transaction(immediate: true) do
+          Store.db[:messages].where(id: id).delete
+          Store.db[:rooms].where(id: room_id).update(updated_at: Store.now)
+        end
+      end
+
+      # A trigger touches the message when a boost is added.
+      def self.boost(message_id, booster_id, content)
+        now = Store.now
+        Store.db[:boosts].insert(message_id: message_id, booster_id: booster_id, content: content, created_at: now, updated_at: now)
+      end
+
+      def self.unboost(message_id, id)
+        Store.db.transaction(immediate: true) do
+          Store.db[:boosts].where(id: id, message_id: message_id).delete
+          Store.db[:messages].where(id: message_id).update(updated_at: Store.now)
+        end
+      end
+
+      MAX_WORDS = 32
+
+      # The words of a query, without punctuation.
+      def self.words(query) = query.scan(/[[:word:]]+/).first(MAX_WORDS)
+
       # Each word is quoted, so AND, OR and NEAR are searched for instead of obeyed.
-      def self.match_terms(query) = query.split.map { |word| %("#{word.gsub('"', '""')}") }.join(" ")
+      def self.match_terms(query) = words(query).map { |word| %("#{word}") }.join(" ")
 
       def self.search(user_id, query)
         terms = match_terms(query)
@@ -77,6 +143,21 @@ module Campfire
                                     "JOIN memberships mm ON mm.room_id = found.room_id WHERE mm.user_id = ? AND idx.body MATCH ? " \
                                     "ORDER BY idx.rowid DESC LIMIT 100) ORDER BY m.id", [user_id, terms]))
       end
+
+      # A trigger keeps each person's last ten.
+      def self.record_search(user_id, query)
+        now = Store.now
+        Store.db.transaction(immediate: true) do
+          touched = Store.db[:searches].where(user_id: user_id, query: query).update(updated_at: now)
+          Store.db[:searches].insert(user_id: user_id, query: query, created_at: now, updated_at: now) if touched == 0
+        end
+      end
+
+      def self.recent_searches(user_id)
+        Store.rows("SELECT query FROM searches WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 10", [user_id]).map { |row| row["query"].to_s }
+      end
+
+      def self.clear_searches(user_id) = Store.db[:searches].where(user_id: user_id).delete
     end
   end
 end

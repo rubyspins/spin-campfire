@@ -5,9 +5,10 @@ An unofficial port of [37signals' Campfire](https://github.com/basecamp/once-cam
 The same source runs on CRuby and compiles to one native binary with Spinel. It uses
 Campfire's Rails database schema.
 
-**Work in progress.** Campfire's own interface is in place, with sign-in, room pages, posting,
-search and live message updates behind it. Links to other pages, such as settings, lead
-nowhere until their routes are ported.
+**Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
+messages, mentions, boosts, search and live messages work behind it. Forms that edit or delete wait
+for Road's form method override. Links to other pages, such as settings, lead nowhere until
+their routes are ported.
 
 ## Build and test
 
