@@ -40,7 +40,6 @@ The native build needs Spinel, which takes over 10 minutes to compile. You don't
 
 - `method_missing`, `define_method`, `instance_exec`, computed `send`.
 - A bare helper call (`form`, `query`, `session`, `current_user_id`) in a block nested inside a route's block. It compiles, then raises `NameError` when it runs. Read the value into a local first.
-- Nokogiri's `Node#traverse`.
 - Request bodies over 64 KiB, unless the route sets `max_body`.
 
 So every branch of your code needs a test over HTTP.

@@ -37,7 +37,7 @@ module Campfire
     # Removes everything but safe editor markup, in place.
     def self.clean(fragment)
       elements = []
-      fragment.children.to_a.each { |child| collect(child, elements) }
+      fragment.children.each { |child| child.traverse { |node| elements << node if node.element? } }
       elements.each do |node|
         if DROP.include?(node.name)
           node.remove
@@ -53,13 +53,6 @@ module Campfire
           node["rel"] = "nofollow noopener noreferrer" if node.name == "a"
         end
       end
-    end
-
-    # Children first, as Node#traverse visits them. Node#traverse itself does not compile
-    # inside a larger native program.
-    def self.collect(node, into)
-      node.children.to_a.each { |child| collect(child, into) }
-      into << node if node.element?
     end
 
     def self.safe_url?(value)
