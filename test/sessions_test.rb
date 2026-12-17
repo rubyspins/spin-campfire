@@ -56,6 +56,10 @@ class SessionsTest < CampfireTest
     assert_equal ["303", "/rooms/2?from=bookmark"], [res.code, res["location"]]
   end
 
+  def test_forgets_an_address_too_long_for_the_cookie
+    assert_equal "/session/new", get("/rooms/2?from=#{"a" * 5000}")["location"]
+  end
+
   def test_returns_only_to_this_site
     ["//evil.test/rooms/1", "/\\evil.test/rooms/1", "//rooms/1"].each do |path|
       asked = get(path)

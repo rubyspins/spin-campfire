@@ -50,10 +50,10 @@ module Campfire
       end
     end
 
-    # A path on this site. "//host" and "/\\host" are other sites to a browser, which also
-    # drops tabs and newlines.
+    # A path on this site, short enough for the session cookie. "//host" and "/\\host" are
+    # other sites to a browser, which also drops tabs and newlines.
     def self.local_path?(value)
-      value.start_with?("/") && !value.start_with?("//") && !value.include?("\\") && !value.match?(/[\x00-\x1f\x7f]/)
+      value.bytesize <= 1000 && value.valid_encoding? && value.start_with?("/") && !value.start_with?("//") && !value.include?("\\") && !value.match?(/[\x00-\x1f\x7f]/)
     end
 
     # The signed-in user's id, or 0. Looked up on every call, so ending a session is immediate.

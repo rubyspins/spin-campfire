@@ -34,6 +34,9 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 database, `/first_run` creates the account and its administrator, who invites people with the
 account's join link. The session cookie is `Secure`: without TLS in front, set `DISABLE_SSL=true`.
 
+Run it behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto`. Sign-in limits and
+bans go by the first, and without it everyone counts as one address.
+
 ## Layout
 
 | Path | Holds |
