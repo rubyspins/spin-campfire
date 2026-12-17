@@ -7,7 +7,18 @@ case "${1:-}" in native|cruby) runtimes=$1; shift ;; esac
 files=("$@")
 [ ${#files[@]} -gt 0 ] || files=(test/*_test.rb)
 bin/views --check
+bin/frontend --check
+# test/templates.rb as a native program, for test/views_test.rb.
+templates() {
+  [ -z "$(find campfire test/templates.rb -newer build/test/templates 2>&1)" ] && return
+  : "${SPINEL_ROOT:?set SPINEL_ROOT to the checkout bin/build uses}"
+  mkdir -p build/test
+  # shellcheck disable=SC2046
+  PATH="$SPINEL_ROOT/bin:$PATH"; spinel $(spin flags) test/templates.rb -o build/test/templates
+}
+
 for runtime in $runtimes; do
   echo "== $runtime"
+  [ "$runtime" = cruby ] || templates
   CAMPFIRE_RUNTIME=$runtime bundle exec ruby -Itest -e 'ARGV.each { |file| require File.expand_path(file) }' "${files[@]}"
 done

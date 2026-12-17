@@ -23,16 +23,32 @@ module Campfire
       client_id = SecureRandom.uuid if client_id.empty?
       message_id = Store::Messages.create(id, user_id, client_id, content.html, content.text)
       Road.broadcast("room:#{id}:messages", message_id.to_s)
-      content_type "text/vnd.turbo-stream.html; charset=utf-8"
-      row = Store::Messages.find(message_id)
-      body_html = Views.messages_message(message: row)
-      res.body = %(<turbo-stream action="append" target="messages_room_#{id}"><template>#{body_html}</template></turbo-stream>)
-      nil
+      message = Store::Messages.find(message_id)
+      turbo_streams Views.turbo_stream("append", "messages_room_#{id}", Views.messages_message(message: message, base_url: base_url))
+    end
+
+    # The page asks on every (re)connection. since: milliseconds since the epoch.
+    get "/rooms/:id(int)/refresh" do |id|
+      not_found! unless Store::Rooms.member?(current_user_id, id)
+      since = UI::Clock.database(query["since"].to_s.to_i)
+      url = base_url
+      created = Store::Messages.created_since(id, since)
+      streams = +""
+      streams << Views.turbo_stream("append", "messages_room_#{id}", Views.messages_list(created, url)) unless created.empty?
+      Store::Messages.updated_since(id, since).each do |message|
+        streams << Views.turbo_stream("replace", "message_#{message.id}", Views.messages_message(message: message, base_url: url))
+      end
+      turbo_streams streams
     end
 
     get "/searches" do
       q = query["q"].to_s
-      page "Search", Views.searches_index(query: q, messages: Store::Messages.search(current_user_id, q))
+      messages = Store::Messages.search(current_user_id, q)
+      page = new_page("Search")
+      page.body_class = "sidebar searches"
+      page.nav = Views.searches_index_nav(query: q, count: messages.length, searches: [])
+      page.footer = Views.searches_index_footer(query: q, back: "/")
+      show page, Views.searches_index(messages: messages, base_url: page.base_url)
     end
   end
 end

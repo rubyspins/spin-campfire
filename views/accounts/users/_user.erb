@@ -1,0 +1,43 @@
+<%# locals: (user:, viewer:) %>
+<% self_row = user.id == viewer.id %>
+<li class="flex align-center gap margin-none <%= user.banned? ? "banned" : "" %>">
+  <figure class="avatar flex-item-no-shrink" style="--avatar-size: 3.75ch;">
+    <%== avatar(user, true) %>
+  </figure>
+
+  <div class="min-width">
+    <div class="overflow-ellipsis fill-shade"><strong><%= user.name %></strong></div>
+  </div>
+
+  <hr class="separator" aria-hidden="true">
+
+  <% if viewer.administrator? && user.active? %>
+    <% unless user.bot? %>
+      <form action="/account/users/<%= user.id %>" method="post" data-controller="form">
+        <input type="hidden" name="_method" value="patch">
+        <label class="btn txt-small flex-item-no-shrink" for="role_user_<%= user.id %>">
+          <span class="for-screen-reader">Role: <%= user.administrator? ? "Administrator" : "Member" %></span>
+          <%== icon("crown.svg", 20) %>
+          <input type="hidden" name="user[role]" value="member">
+          <input type="checkbox" name="user[role]" id="role_user_<%= user.id %>" value="administrator" <%= user.administrator? ? "checked" : "" %> data-action="form#submit" hidden <%= self_row ? "disabled" : "" %>>
+        </label>
+      </form>
+    <% end %>
+
+    <% unless self_row %>
+      <form action="/account/users/<%= user.id %>" method="post">
+        <input type="hidden" name="_method" value="delete">
+        <button type="submit" class="btn txt-small flex-item-no-shrink btn--negative" data-turbo-confirm="Are you sure you want to permanently remove this person from the account? This can’t be undone.">
+          <%== icon("minus.svg", 20) %>
+          <span class="for-screen-reader">Delete <%= user.name %></span>
+        </button>
+      </form>
+    <% end %>
+  <% end %>
+  <% if self_row %>
+    <a href="/users/me/profile" class="btn txt-small flex-item-no-shrink" target="_top">
+      <%== icon("pencil.svg", 20) %>
+      <span class="for-screen-reader">My settings</span>
+    </a>
+  <% end %>
+</li>

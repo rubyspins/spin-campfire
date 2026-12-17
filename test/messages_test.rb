@@ -29,6 +29,25 @@ class MessagesTest < CampfireTest
     assert_equal "422", post("/rooms/1/messages", {"message[body]" => "\xFF"}, as: @ada).code
   end
 
+  def test_many_people_can_post_at_once
+    ids = Array.new(8) { |i| Thread.new { Array.new(10) { |j| say(2, "<p>#{i}.#{j}</p>", as: i.even? ? @ada : @eve) } } }.flat_map(&:value)
+    assert_equal 80, ids.uniq.length
+  end
+
+  def test_refresh_returns_what_a_page_missed
+    old = say(1, "<p>before</p>", as: @ada)
+    sleep 0.01
+    since = (Time.now.to_f * 1000).to_i
+    sleep 0.01
+    fresh = say(1, "<p>missed</p>", as: @ada)
+    Server.db.execute("UPDATE messages SET updated_at = (SELECT updated_at FROM messages WHERE id = ?) WHERE id = ?", [fresh, old])
+    body = get("/rooms/1/refresh?since=#{since}", as: @ada).body
+    assert_match(/action="append" target="messages_room_1".*id="message_#{fresh}"/m, body)
+    assert_includes body, %(action="replace" target="message_#{old}")
+    assert_empty get("/rooms/1/refresh?since=#{since + 60_000}", as: @ada).body
+    assert_equal "404", get("/rooms/1/refresh?since=0", as: @eve).code
+  end
+
   def test_only_members_can_post
     assert_equal "404", post("/rooms/1/messages", {"message[body]" => "hi"}, as: @eve).code
   end

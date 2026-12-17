@@ -1,0 +1,23 @@
+<div class="panel center">
+  <header>
+    <h1 class="txt-x-large txt-tight-lines txt-align-center margin-none-block-start margin-block-end">
+      Upgrade to a supported web browser
+    </h1>
+    <div class="flex align-start gap">
+      <%== translation_button("incompatible_browser_message") %>
+      <p class="margin-none-block-start">Campfire requires a modern web browser. Please use one of the browsers listed below and make sure auto-updates are enabled.</p>
+    </div>
+  </header>
+
+  <div class="browser-list flex align-center flex-wrap gap justify-center margin-block">
+    <% BROWSERS.each do |browser| %>
+      <div class="browser flex flex-column">
+        <%== icon("browsers/#{browser[0]}.svg", 0, "center") %>
+        <div class="flex flex-column align-center margin-block-start-half">
+          <strong><%= browser[0].capitalize %></strong>
+          <span> <%= browser[1] %>+</span>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>

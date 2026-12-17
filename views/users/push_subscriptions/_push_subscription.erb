@@ -1,0 +1,27 @@
+<%# locals: (subscription:) %>
+<li class="flex flex-column margin-none membership-item">
+  <span class="overflow-ellipsis txt-primary txt-undecorated">
+    <strong><%= subscription.platform.browser %> on <%= subscription.platform.operating_system %></strong><br>
+  </span>
+
+  <span class="flex align-start gap txt-small">
+    <span><%= subscription.endpoint %></span>
+
+    <span class="flex align-center gap">
+      <form action="/users/me/push_subscriptions/<%= subscription.id %>/test_notifications" method="post">
+        <button type="submit" class="btn btn--reversed">
+          <%== icon("notification-bell-everything.svg", 20) %>
+          <span class="for-screen-reader">Send test notification</span>
+        </button>
+      </form>
+
+      <form action="/users/me/push_subscriptions/<%= subscription.id %>" method="post">
+        <input type="hidden" name="_method" value="delete">
+        <button type="submit" class="btn btn--negative">
+          <%== icon("minus.svg", 20) %>
+          <span class="for-screen-reader">Delete subscription</span>
+        </button>
+      </form>
+    </span>
+  </span>
+</li>

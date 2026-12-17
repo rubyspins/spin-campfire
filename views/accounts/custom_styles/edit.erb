@@ -1,0 +1,27 @@
+<%# locals: (account:) %>
+<section class="panel panel--wide txt-align-center flex flex-column position-relative" style="view-transition-name: custom-styles">
+  <form action="/account/custom_styles" method="post" class="flex flex-column gap" data-controller="form" data-action="keydown.ctrl+enter->form#submit keydown.meta+enter->form#submit">
+    <input type="hidden" name="_method" value="patch">
+    <div class="panel__button">
+      <%== translation_button("custom_styles") %>
+    </div>
+
+    <div class="pad-inline-double margin-inline">
+      <h1 class="margin-none">Custom CSS</h1>
+      <p class="flex flex-wrap align-center justify-center gap margin-none-block-start" style="--column-gap: 0.5ch; --row-gap: 0">
+        <span>Add custom CSS styles.</span>
+        <%== icon("alert.svg", 16, "flex-inline colorize--black") %>
+        <span>Use Caution: you could break things.</span>
+      </p>
+    </div>
+
+    <label class="flex align-start gap flex-item-grow">
+      <textarea name="account[custom_styles]" id="account_custom_styles" class="input input--code txt--small" placeholder="Add CSS styles…" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" rows="16"><%= account.custom_styles %></textarea>
+    </label>
+
+    <button type="submit" name="button" class="btn btn--reversed center txt-large">
+      <%== icon("check.svg", 20) %>
+      <span class="for-screen-reader">Save changes</span>
+    </button>
+  </form>
+</section>

@@ -1,0 +1,35 @@
+<%# locals: (user:, room:, access:) %>
+<% manages = user.can_administer?(room.creator_id) %>
+<form action="/rooms/<%= room.kind %><%= room.saved? ? "/#{room.id}" : "" %>" method="post">
+  <% if room.saved? %>
+    <input type="hidden" name="_method" value="patch">
+  <% end %>
+  <div class="flex align-center gap">
+    <% if manages %>
+      <%== translation_button("room_name") %>
+
+      <label class="flex-item-grow txt-large">
+        <input type="text" name="room[name]" id="room_name" value="<%= room.name %>" class="input full-width" required autofocus placeholder="Name the room" data-turbo-permanent="true" data-action="keydown.enter->form#submit:prevent">
+        <span class="for-screen-reader">Name this room</span>
+      </label>
+    <% else %>
+      <h1 class="flex-item-grow txt-x-large">
+        <%= room.name %>
+      </h1>
+    <% end %>
+  </div>
+
+  <hr class="margin-block borderless">
+
+  <section class="room-access margin-block pad-inline fill-shade border-radius">
+    <menu class="flex flex-column gap margin-none pad overflow-y constrain-height" data-controller="filter" data-filter-active-class="filter--active" data-filter-selected-class="selected">
+      <%== access %>
+    </menu>
+  </section>
+
+  <% if manages %>
+    <button type="submit" name="button" class="btn btn--reversed txt-large center">
+      <%== icon("check.svg", 20) %><span class="for-screen-reader">Save</span>
+    </button>
+  <% end %>
+</form>

@@ -1,0 +1,24 @@
+<%# locals: (person:, selected:, manages:, fixed:) %>
+<%# fixed: whoever creates a room is always in it. %>
+<li class="flex align-center gap margin-none" data-value="<%= person.name.downcase %>">
+  <figure class="avatar flex-item-no-shrink" style="--avatar-size: 4ch;">
+    <%== avatar(person, true) %>
+  </figure>
+
+  <div class="min-width">
+    <div class="overflow-ellipsis fill-shade"><strong><%= person.name %></strong></div>
+  </div>
+
+  <hr class="separator" aria-hidden="true">
+
+  <% if manages && fixed %>
+    <input type="hidden" name="user_ids[]" value="<%= person.id %>">
+    <%== icon("check.svg", 20, "colorize--black flex-item-no-shrink") %>
+  <% elsif manages %>
+    <label class="switch flex-item-no-shrink">
+      <input type="checkbox" name="user_ids[]" value="<%= person.id %>" <%= selected ? "checked" : "" %> class="switch__input">
+      <span class="switch__btn round"></span>
+      <span class="for-screen-reader">Give <%= person.name %> access to this room</span>
+    </label>
+  <% end %>
+</li>

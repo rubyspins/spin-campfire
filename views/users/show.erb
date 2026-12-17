@@ -1,0 +1,56 @@
+<%# locals: (page:, user:) %>
+<% administers = page.user.administrator? %>
+<section class="panel txt-align-center">
+  <div class="flex flex-column gap <%= user.banned? ? "banned" : "" %>">
+    <div class="avatar txt-xx-large center" style="background: white">
+      <img src="<%== user.avatar_url %>" alt="Profile avatar" class="avatar">
+    </div>
+
+    <% if user.bot? %>
+      <div class="pad-double--inline push--inline push--block-start">
+        <% if user.active? %>
+          <form action="/rooms/directs?user_ids[]=<%= user.id %>" method="post">
+            <button type="submit" class="btn btn--primary full-width txt--large"><img src="<%== asset("messages.svg") %>" alt="Ping <%= user.name %>"></button>
+          </form>
+        <% else %>
+          <div><%= user.name %> is no longer on this account</div>
+        <% end %>
+      </div>
+    <% elsif user.deactivated? %>
+      <div>
+        <h1 class="txt-x-large margin-none"><%= user.name %></h1>
+        <div><%= user.name %> is no longer on this account</div>
+      </div>
+    <% else %>
+      <div class="flex flex-column gap" style="--row-gap: calc(var(--block-space) / 3)">
+        <h1 class="txt-x-large txt-tight-lines margin-none"><%= user.name %></h1>
+        <% if administers %>
+          <div><a href="mailto:<%= user.email %>"><%= user.email %></a></div>
+        <% end %>
+        <div><%= user.bio %></div>
+      </div>
+
+      <% if user.active? %>
+        <div class="pad-inline-double margin-inline margin-block-start">
+          <form action="/rooms/directs?user_ids[]=<%= user.id %>" method="post">
+            <button type="submit" class="btn btn--reversed full-width txt-large" aria-label="Ping <%= user.name %>">
+              <%== icon("messages.svg") %>
+            </button>
+          </form>
+        </div>
+
+        <% if administers %>
+          <hr class="margin-block-start borderless">
+
+          <%== users_profiles_transfer(user: user, viewer: page.user, base_url: page.base_url) %>
+        <% end %>
+      <% end %>
+
+      <% if administers && page.user.id != user.id %>
+        <div class="margin-block-start">
+          <%== users_ban_button(user: user) %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+</section>

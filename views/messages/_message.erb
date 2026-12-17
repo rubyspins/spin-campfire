@@ -1,5 +1,29 @@
-<%# locals: (message:) %>
-<div id="message_<%= message["id"] %>" class="message" data-message-id="<%= message["id"] %>" data-user-id="<%= message["creator_id"] %>">
-  <strong class="message__author"><%= message["creator_name"] %></strong>
-  <div class="message__body"><%== message["body"].to_s %></div>
+<%# locals: (message:, base_url:) %>
+<% timestamp = Campfire::UI::Clock.milliseconds(message.created_at) %>
+<% created = Campfire::UI::Clock.iso(message.created_at) %>
+<% creator = message.creator %>
+<div id="message_<%= message.id %>" class="message <%= emoji_only?(message.plain_text) ? "message--emoji" : "" %>"
+    data-controller="reply" data-user-id="<%= creator.id %>" data-message-id="<%= message.id %>" data-client-message-id="<%= message.client_message_id %>"
+    data-message-timestamp="<%= timestamp %>" data-message-updated-at="<%= Campfire::UI::Clock.milliseconds(message.updated_at) %>" data-sort-value="<%= timestamp %>"
+    data-messages-target="message" data-search-results-target="message" data-refresh-room-target="message" data-reply-composer-outlet="#composer">
+  <h2 class="message__day-separator"><time datetime="<%= created %>" data-local-time-target="date"></time></h2>
+  <figure class="avatar message__avatar">
+    <%== avatar(creator) %>
+  </figure>
+  <turbo-frame id="edit_message_<%= message.id %>">
+    <div class="message__body">
+      <div class="message__body-content">
+        <div class="message__meta">
+          <h3 class="message__heading">
+            <span class="message__author" title="<%= creator.title %>"><strong data-reply-target="author"><%= creator.name %></strong></span>
+            <a href="<%= message.permalink %>" target="_top" class="message__permalink"><time class="message__timestamp" datetime="<%= created %>" data-local-time-target="time"></time></a>
+            <span class="message__room"><a href="<%= message.permalink %>" target="_top" data-reply-target="link"><%= message.room.display_name(Campfire::UI::Person.new) %></a></span>
+          </h3>
+          <%== messages_actions(message: message, url: "#{base_url}#{message.permalink}") %>
+        </div>
+        <%== messages_presentation(message: message) %>
+        <%== messages_boosts_boosts(message: message) %>
+      </div>
+    </div>
+  </turbo-frame>
 </div>

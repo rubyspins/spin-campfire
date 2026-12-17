@@ -1,7 +1,16 @@
-<%# locals: (room:, messages:) %>
-<h1><%= room["name"] %></h1>
-<div id="messages_room_<%= room["id"] %>" class="messages">
-<% messages.each do |message| %>
-  <%== Views.messages_message(message: message) %>
-<% end %>
+<%# locals: (page:, room:, messages:, welcome: false) %>
+<div id="message-area" class="message-area" contents data-controller="messages presence drop-target" data-action="turbo:before-stream-render@document->messages#beforeStreamRender keydown.up@document->messages#editMyLastMessage <%== DROP_ACTIONS %> visibilitychange@document->presence#visibilityChanged" data-messages-first-of-day-class="message--first-of-day" data-messages-formatted-class="message--formatted" data-messages-me-class="message--me" data-messages-mentioned-class="message--mentioned" data-messages-threaded-class="message--threaded" data-messages-page-url-value="/rooms/<%= room.id %>/messages">
+  <%== messages_template(user: page.user) %>
+
+  <div id="messages_room_<%= room.id %>" class="messages" data-controller="maintain-scroll refresh-room" data-action="turbo:before-stream-render@document->maintain-scroll#beforeStreamRender visibilitychange@document->refresh-room#visibilityChanged online@window->refresh-room#online" data-messages-target="messages" data-refresh-room-loaded-at-value="<%= Campfire::UI::Clock.milliseconds(room.updated_at) %>" data-refresh-room-url-value="/rooms/<%= room.id %>/refresh">
+    <% if welcome %>
+      <%== rooms_show_invitation(page: page) %>
+    <% end %>
+    <%== messages_list(messages, page.base_url) %>
+  </div>
+
+  <%== turbo_stream_from("room:#{room.id}:messages", "RoomMessagesChannel") %>
+  <button class="message-area__return-to-latest btn" data-action="messages#returnToLatest" data-messages-target="latest" hidden>
+    <%== icon("arrow-down.svg", 20) %><span class="for-screen-reader">Jump to newest message</span>
+  </button>
 </div>

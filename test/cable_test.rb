@@ -17,12 +17,27 @@ class CableTest < CampfireTest
     assert tab.wait_type("ping", 4)
   end
 
+  def test_confirms_the_heartbeat_the_composer_waits_for
+    tab = connect(@ada)
+    identifier = tab.command("subscribe", "HeartbeatChannel")
+    assert_equal identifier, tab.wait_type("confirm_subscription")["identifier"]
+  end
+
   def test_rejects_a_room_the_user_is_not_in
     tab = connect(sign_in("eve"))
-    identifier = tab.command("subscribe", "RoomMessagesChannel", room_id: 1)
+    identifier = tab.command("subscribe", "RoomMessagesChannel", signed_stream_name: stream(@ada))
     assert_equal identifier, tab.wait_type("reject_subscription")["identifier"]
     say(1, "<p>not for Eve</p>", as: @ada)
     assert_nil tab.wait(0.5) { |frame| frame["message"].to_s.include?("not for Eve") }
+  end
+
+  def test_rejects_a_stream_name_the_app_did_not_sign
+    tab = connect(@ada)
+    name = stream(@ada)
+    [name.sub("--", "--0"), "room:1:messages", nil].each do |forged|
+      identifier = tab.command("subscribe", "RoomMessagesChannel", signed_stream_name: forged)
+      assert tab.wait { |frame| frame["type"] == "reject_subscription" && frame["identifier"] == identifier }
+    end
   end
 
   def test_delivers_long_messages_to_every_tab_on_both_workers
@@ -36,7 +51,8 @@ class CableTest < CampfireTest
       Process.kill("CONT", paused.to_i)
     end
 
-    tabs.each { |tab| tab.command("subscribe", "RoomMessagesChannel", room_id: 1) }
+    name = stream(@ada)
+    tabs.each { |tab| tab.command("subscribe", "RoomMessagesChannel", signed_stream_name: name) }
     tabs.each { |tab| assert tab.wait_type("confirm_subscription") }
     id = say(1, "<p>#{"long " * 900}</p>", as: @ada)
     frames = tabs.map { |tab| tab.wait { |frame| frame["message"].to_s.include?(%(id="message_#{id}")) } }
@@ -45,6 +61,9 @@ class CableTest < CampfireTest
   end
 
   private
+
+  # The signed name room 1's page subscribes with.
+  def stream(cookie) = get("/rooms/1", as: cookie).body[/channel="RoomMessagesChannel" signed-stream-name="([^"]+)"/, 1]
 
   def connect(cookie) = CableClient.new(Server.port, cookie).tap { |tab| @clients << tab }
 end

@@ -1,0 +1,2 @@
+<%# locals: (page:, room:, selected:, unselected:) %>
+<%== rooms_edit(page: page, room: room, form: rooms_form(user: page.user, room: room, access: rooms_closeds_access(user: page.user, room: room, selected: selected, unselected: unselected))) %>

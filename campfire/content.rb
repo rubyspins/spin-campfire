@@ -21,6 +21,20 @@ module Campfire
       body = body.to_s.dup.force_encoding(Encoding::UTF_8)
       raise Error, "Message must use valid UTF-8" unless body.valid_encoding?
       fragment = Nokogiri::HTML5.fragment(body)
+      Content.clean(fragment)
+      @html = fragment.to_html.freeze
+      @embedded = !fragment.at_css("action-text-attachment").nil?
+      fragment.css("action-text-attachment").each do |node|
+        name = mention_name&.call(node["sgid"])
+        node.replace(Nokogiri::XML::Text.new(name.to_s, fragment.document))
+      end
+      fragment.css("br").each { |node| node.replace("\n") }
+      fragment.css("p,div,li,pre,blockquote,tr").each { |node| node.add_next_sibling(Nokogiri::XML::Text.new("\n", fragment.document)) }
+      @text = fragment.text.strip.freeze
+    end
+
+    # Removes everything but safe editor markup, in place.
+    def self.clean(fragment)
       elements = []
       fragment.children.to_a.each { |child| collect(child, elements) }
       elements.each do |node|
@@ -38,25 +52,16 @@ module Campfire
           node["rel"] = "nofollow noopener noreferrer" if node.name == "a"
         end
       end
-      @html = fragment.to_html.freeze
-      @embedded = !fragment.at_css("action-text-attachment").nil?
-      fragment.css("action-text-attachment").each do |node|
-        name = mention_name&.call(node["sgid"])
-        node.replace(Nokogiri::XML::Text.new(name.to_s, fragment.document))
-      end
-      fragment.css("br").each { |node| node.replace("\n") }
-      fragment.css("p,div,li,pre,blockquote,tr").each { |node| node.add_next_sibling(Nokogiri::XML::Text.new("\n", fragment.document)) }
-      @text = fragment.text.strip.freeze
     end
 
     # Children first, as Node#traverse visits them. Node#traverse itself does not compile
     # inside a larger native program.
-    def collect(node, into)
+    def self.collect(node, into)
       node.children.to_a.each { |child| collect(child, into) }
       into << node if node.element?
     end
 
-    def safe_url?(value)
+    def self.safe_url?(value)
       value.match?(%r{\A(?:https?://|mailto:|/(?!/)|#)}i)
     end
   end

@@ -1,0 +1,14 @@
+<%# locals: (user:, room:, users:) %>
+<% manages = user.can_administer?(room.creator_id) %>
+<% path = room.saved? ? "/rooms/closeds/#{room.id}/edit" : "/rooms/closeds/new" %>
+<%== rooms_everyone(path: path, on: true, label: "Give only some access to this room", manages: manages) %>
+
+<% if users.length > 20 %>
+  <%== rooms_search %>
+<% end %>
+
+<div data-filter-target="list" contents>
+  <% users.each do |person| %>
+    <%== rooms_opens_user(person: person, manages: manages) %>
+  <% end %>
+</div>

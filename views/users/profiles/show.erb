@@ -1,0 +1,98 @@
+<%# locals: (page:, shared:, directs:) %>
+<% user = page.user %>
+<section class="panel flex flex-column gap" style="view-transition-name: avatar-<%= user.id %>">
+  <%== pwa_install_instructions(platform: page.platform) %>
+
+  <div class="align-center center avatar__form gap" data-controller="upload-preview">
+    <form action="/users/me/profile" method="post" enctype="multipart/form-data" data-controller="form" class="txt-medium">
+      <input type="hidden" name="_method" value="patch">
+      <label class="btn input--file">
+        <%== icon("camera.svg", 20) %>
+        <input type="file" name="user[avatar]" id="file" class="input" accept="image/*" data-upload-preview-target="input" data-action="upload-preview#previewImage change->form#submit">
+        <span class="for-screen-reader">Upload avatar</span>
+      </label>
+    </form>
+
+    <form action="/users/me/profile" method="post" enctype="multipart/form-data" data-controller="form">
+      <input type="hidden" name="_method" value="patch">
+      <label class="btn avatar input--file txt-xx-large">
+        <img src="<%== user.avatar_url %>" aria-hidden="true" width="300" height="300" data-upload-preview-target="image">
+        <input type="file" name="user[avatar]" id="file" class="input" accept="image/*" data-upload-preview-target="input" data-action="upload-preview#previewImage change->form#submit">
+        <span class="for-screen-reader">Avatar</span>
+      </label>
+    </form>
+
+    <% if user.avatar_attached %>
+      <form action="/users/me/avatar" method="post">
+        <input type="hidden" name="_method" value="delete">
+        <button type="submit" class="btn btn--negative txt-small avatar__delete-btn">
+          <%== icon("minus.svg", 20) %>
+          <span class="for-screen-reader">Delete avatar</span>
+        </button>
+      </form>
+    <% end %>
+  </div>
+
+  <form action="/users/me/profile" method="post" data-controller="form">
+    <input type="hidden" name="_method" value="patch">
+    <div class="flex flex-column gap">
+      <div class="flex align-center gap">
+        <%== translation_button("user_name") %>
+
+        <label class="flex align-center gap flex-item-grow input input--actor">
+          <input type="text" name="user[name]" id="user_name" value="<%= user.name %>" class="input txt-large" autocomplete="name" placeholder="Enter your name" autofocus required data-1p-ignore="true">
+          <%== icon("person.svg", 24, "colorize--black") %>
+        </label>
+      </div>
+
+      <div class="flex align-center gap">
+        <%== translation_button("email_address") %>
+
+        <label class="flex align-center gap flex-item-grow input input--actor">
+          <input type="email" name="user[email_address]" id="user_email_address" value="<%= user.email %>" class="input txt-large" autocomplete="username" placeholder="Enter your email address">
+          <%== icon("email.svg", 24, "colorize--black") %>
+        </label>
+      </div>
+
+      <div class="flex align-center gap">
+        <%== translation_button("update_password") %>
+
+        <label class="flex align-center gap flex-item-grow input input--actor">
+          <input type="password" name="user[password]" id="user_password" class="input txt-large" autocomplete="new-password" placeholder="Change password" maxlength="72">
+          <%== icon("password.svg", 24, "colorize--black") %>
+        </label>
+      </div>
+
+      <div class="flex align-start gap">
+        <%== translation_button("bio") %>
+
+        <label class="flex align--center gap flex-item--grow input input--actor">
+          <textarea name="user[bio]" id="user_bio" class="input txt-large" placeholder="A few words about yourself…" maxlength="200" rows="3"><%= user.bio %></textarea>
+          <%== icon("bio.svg", 24, "colorize--black") %>
+        </label>
+      </div>
+
+      <button class="btn btn--reversed center txt-large" type="submit">
+        <%== icon("check.svg", 20) %><span class="for-screen-reader">Save changes</span>
+      </button>
+    </div>
+  </form>
+
+  <div class="margin-block pad-inline pad-block fill-shade border-radius">
+    <menu class="flex flex-column gap margin-none pad">
+      <% shared.each do |room| %>
+        <%== users_profiles_membership(room: room, user: user) %>
+      <% end %>
+
+      <% unless shared.empty? || directs.empty? %>
+        <hr class="separator full-width" style="--border-style: solid">
+      <% end %>
+
+      <% directs.each do |room| %>
+        <%== users_profiles_membership(room: room, user: user) %>
+      <% end %>
+    </menu>
+  </div>
+
+  <%== users_profiles_transfer(user: user, viewer: user, base_url: page.base_url) %>
+</section>

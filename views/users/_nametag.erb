@@ -1,0 +1,54 @@
+<%# locals: (heading:, avatar_label:, avatar_alt:, button_icon:) %>
+<section class="nametag u-relative">
+  <div class="flex justify-center align-center pad-block">
+    <%== icon("lanyard.svg", 0, "nametag__lanyard") %>
+  </div>
+
+  <div class="nametag__inner flex flex-column gap">
+    <fieldset class="flex flex-column center-block">
+      <%== heading %>
+
+      <label class="align-center center avatar__form gap" data-controller="upload-preview">
+        <div class="btn input--file">
+          <%== icon("camera.svg") %>
+          <input type="file" name="user[avatar]" id="user_avatar" class="input" accept="image/*" data-upload-preview-target="input" data-action="upload-preview#previewImage">
+          <span class="for-screen-reader"><%= avatar_label %></span>
+        </div>
+
+        <div class="btn avatar input--file txt-xx-large">
+          <%== icon("default-avatar.svg", 0, "", avatar_alt) %>
+          <span class="for-screen-reader">Avatar</span>
+        </div>
+      </label>
+    </fieldset>
+
+    <div class="flex align-center gap">
+      <%== translation_button("user_name") %>
+      <label class="flex align-center gap flex-item-grow txt-large input input--actor">
+        <input type="text" name="user[name]" id="user_name" class="input" autocomplete="name" placeholder="Name" autofocus required data-1p-ignore="true">
+        <%== icon("person.svg", 24, "colorize--black") %>
+      </label>
+    </div>
+
+    <div class="flex align-center gap">
+      <%== translation_button("email_address") %>
+      <label class="flex align-center gap flex-item-grow txt-large input input--actor">
+        <input type="email" name="user[email_address]" id="user_email_address" class="input" autocomplete="username" placeholder="Email address" required>
+        <%== icon("email.svg", 24, "colorize--black") %>
+      </label>
+    </div>
+
+    <div class="flex align-center gap">
+      <%== translation_button("password") %>
+      <label class="flex align-center gap flex-item-grow txt-large input input--actor">
+        <input type="password" name="user[password]" id="user_password" class="input" autocomplete="new-password" placeholder="Password" required maxlength="72">
+        <%== icon("password.svg", 24, "colorize--black") %>
+      </label>
+    </div>
+
+    <button type="submit" name="button" class="btn btn--reversed center txt-large">
+      <%== icon(button_icon) %>
+      <span class="for-screen-reader">Save</span>
+    </button>
+  </div>
+</section>

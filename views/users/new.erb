@@ -1,0 +1,7 @@
+<%# locals: (account:) %>
+<% heading = %(<legend class="txt-align-center flex gap">#{account_logo(account)}<strong class="txt-large">#{Road.h(account.name)}</strong></legend>) %>
+<form action="/join/<%= account.join_code %>" method="post" enctype="multipart/form-data" class="center">
+  <%== users_nametag(heading: heading, avatar_label: "Upload avatar", avatar_alt: %(data-upload-preview-target="image"), button_icon: "check.svg") %>
+</form>
+
+<%== accounts_help_contact(account: account) %>

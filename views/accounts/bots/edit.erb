@@ -1,0 +1,27 @@
+<%# locals: (bot:) %>
+<section class="panel" style="view-transition-name: chat-bot-<%= bot.id %>">
+  <form action="/account/bots/<%= bot.id %>" method="post" enctype="multipart/form-data" class="flex flex-column gap">
+    <input type="hidden" name="_method" value="patch">
+    <%== accounts_bots_form(bot: bot) %>
+  </form>
+
+  <hr class="separator full-width margin-block-double">
+
+  <div class="flex align-center gap justify-space-between">
+    <form action="/account/bots/<%= bot.id %>" method="post">
+      <input type="hidden" name="_method" value="delete">
+      <button type="submit" class="btn txt--small btn--negative" aria-label="Delete this chat bot" data-turbo-confirm="Are you sure you want to permanently remove this bot from the account? This can’t be undone.">
+        <%== icon("trash.svg", 20) %>
+        <%== icon("bot.svg", 20) %>
+      </button>
+    </form>
+
+    <form action="/account/bots/<%= bot.id %>/key" method="post">
+      <input type="hidden" name="_method" value="put">
+      <button type="submit" class="btn full-width txt--small btn--negative" aria-label="Generate a new key" data-turbo-confirm="Are you sure you want to change the bot key? All usage of this bot must be updated.">
+        <%== icon("refresh.svg", 20) %>
+        <%== icon("key.svg", 20) %>
+      </button>
+    </form>
+  </div>
+</section>

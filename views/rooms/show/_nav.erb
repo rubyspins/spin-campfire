@@ -1,0 +1,21 @@
+<%# locals: (page:, room:) %>
+<% if page.account.logo_attached %>
+  <%== account_logo(page.account) %>
+<% end %>
+
+<span class="btn btn--reversed btn--faux room--current">
+  <h1 class="room__contents txt-medium overflow-ellipsis">
+    <% if room.direct? %>
+      <span class="for-screen-reader">Ping with</span>
+    <% end %>
+
+    <%= room.display_name(page.user) %>
+  </h1>
+</span>
+
+<a href="/rooms/<%= room.kind %>/<%= room.id %>/edit" class="btn" style="view-transition-name: edit-room-<%= room.id %>" data-room-id="<%= room.id %>">
+  <%== icon("menu-dots-horizontal.svg", 20) %>
+  <span class="for-screen-reader">Settings for this <%= room.noun %></span>
+</a>
+
+<%== rooms_involvements_bell(page: page, room: room) %>

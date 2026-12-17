@@ -1,0 +1,4 @@
+<%# locals: (room:) %>
+<turbo-frame id="involvement_room_<%= room.id %>" data-controller="turbo-frame" data-action="notifications:ready@window->turbo-frame#load" data-turbo-frame-url-param="/rooms/<%= room.id %>/involvement">
+  <%== rooms_involvements_button(room: room) %>
+</turbo-frame>

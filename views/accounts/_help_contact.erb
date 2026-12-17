@@ -1,0 +1,11 @@
+<%# locals: (account:) %>
+<% unless account.owner_email.empty? %>
+  <div class="txt-align-center margin-block-double full-width">
+    <a href="mailto:&quot;<%= account.owner_name %>&quot; &lt;<%= account.owner_email %>&gt;" class="btn center" title="Email <%= account.owner_name %>">
+      <%== icon("lifebuoy.svg") %>
+      <span><%= account.owner_email %></span>
+    </a>
+
+    <div class="txt-align-center center margin-block txt-subtle">Campfire&trade; on Spin Road</div>
+  </div>
+<% end %>

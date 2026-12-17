@@ -1,0 +1,14 @@
+<%# locals: (room:, user:) %>
+<li class="flex align-center gap margin-none min-width membership-item">
+  <a href="/rooms/<%= room.id %>" class="overflow-ellipsis fill-shade txt-primary txt-undecorated">
+    <strong><%= room.display_name(user) %></strong>
+  </a>
+
+  <hr class="separator" aria-hidden="true">
+
+  <span class="txt-small">
+    <turbo-frame id="involvement_room_<%= room.id %>">
+      <%== rooms_involvements_button(room: room) %>
+    </turbo-frame>
+  </span>
+</li>

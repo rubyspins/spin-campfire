@@ -1,0 +1,15 @@
+<%# locals: (user:) %>
+<form action="/users/<%= user.id %>/ban" method="post">
+  <% if user.active? %>
+    <button type="submit" class="btn full-width" data-turbo-confirm="Are you sure you want to ban this user? This will log them out, delete their messages, and block their IP addresses.">
+      <%== icon("cancel.svg") %>
+      <span>Ban <%= user.name %></span>
+    </button>
+  <% else %>
+    <input type="hidden" name="_method" value="delete">
+    <button type="submit" class="btn btn--negative full-width" data-turbo-confirm="Are you sure you want to remove the ban on this user?">
+      <%== icon("cancel.svg") %>
+      <span>Remove ban</span>
+    </button>
+  <% end %>
+</form>

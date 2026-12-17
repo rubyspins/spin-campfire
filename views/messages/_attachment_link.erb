@@ -1,0 +1,10 @@
+<%# locals: (file:) %>
+<div class="flex-inline align-center gap-half">
+  <%== icon("common-file-text.svg", 22, "colorize--black") %><span><%= file.filename %></span>
+  <a href="<%= file.path %>" class="btn message__action-btn hide-in-ios-pwa" style="--width: auto;">
+    <%== icon("download.svg", 20) %><span class="for-screen-reader">Download <%= file.filename %></span>
+  </a>
+  <button class="btn message__action-btn" style="--width: auto;" data-controller="web-share" data-action="web-share#share" data-web-share-files-value="<%= file.path %>">
+    <%== icon("share.svg", 20) %><span class="for-screen-reader">Share <%= file.filename %></span>
+  </button>
+</div>

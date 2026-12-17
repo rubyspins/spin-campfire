@@ -1,0 +1,97 @@
+<%# locals: (page:, administrators:, members:, next_page: 0) %>
+<% account = page.account %>
+<section class="panel txt-align-center flex flex-column gap" style="view-transition-name: account-settings">
+  <% if page.user.administrator? %>
+    <div class="align-center center avatar__form gap" data-controller="upload-preview">
+      <form action="/account" method="post" enctype="multipart/form-data" class="txt--medium" data-controller="form">
+        <input type="hidden" name="_method" value="patch">
+        <label class="btn input--file">
+          <%== icon("camera.svg", 20) %>
+          <input type="file" name="account[logo]" id="account_logo" class="input" accept="image/*" data-action="upload-preview#previewImage change->form#submit">
+          <span class="for-screen-reader">Upload logo</span>
+        </label>
+      </form>
+
+      <form action="/account" method="post" enctype="multipart/form-data" data-controller="form">
+        <input type="hidden" name="_method" value="patch">
+        <label class="btn avatar input--file account-logo txt-xx-large">
+          <img src="<%= account.logo_url %>" role="presentation" width="48" height="48" data-upload-preview-target="image">
+          <input type="file" name="account[logo]" id="account_logo" class="input" accept="image/*" data-action="upload-preview#previewImage change->form#submit">
+          <span class="for-screen-reader">Upload logo</span>
+        </label>
+      </form>
+
+      <% if account.logo_attached %>
+        <form action="<%= account.logo_url %>" method="post">
+          <input type="hidden" name="_method" value="delete">
+          <button type="submit" class="btn btn--negative txt-small avatar__delete-btn">
+            <%== icon("minus.svg", 20) %>
+            <span class="for-screen-reader">Delete logo</span>
+          </button>
+        </form>
+      <% end %>
+    </div>
+
+    <form action="/account" method="post" data-controller="form" class="flex flex-column gap">
+      <input type="hidden" name="_method" value="patch">
+      <div class="flex align-center gap">
+        <%== translation_button("account_name") %>
+
+        <label class="flex align-center gap flex-item-grow">
+          <input type="text" name="account[name]" id="account_name" value="<%= account.name %>" class="input txt-large" autocomplete="off" placeholder="Name this account" autofocus data-action="keydown.enter->form#submit">
+        </label>
+
+        <button type="submit" name="button" class="btn btn--reversed center">
+          <%== icon("check.svg", 20) %>
+          <span class="for-screen-reader">Save changes</span>
+        </button>
+      </div>
+    </form>
+
+    <div class="margin-block-start pad-block pad-inline-double fill-shade border-radius">
+      <form action="/account" method="post" data-controller="form" class="flex align-center gap center">
+        <input type="hidden" name="_method" value="put">
+        <div class="flex-item-grow flex align-center gap txt-align-start">
+          <%== icon("crown.svg", 18, "colorize--black") %> Must be admin to create new rooms
+        </div>
+        <input type="hidden" name="account[settings][restrict_room_creation_to_administrators]" id="account[settings]_restrict_room_creation_to_administrators" value="<%= !account.admins_create_rooms %>">
+
+        <label class="switch">
+          <input type="checkbox" class="switch__input" <%= account.admins_create_rooms ? "checked" : "" %> data-action="change->form#submit">
+          <span class="switch__btn round"></span>
+          <span class="for-screen-reader">
+            Must be admin to create new rooms
+          </span>
+        </label>
+      </form>
+    </div>
+  <% else %>
+    <%== account_logo(account, "txt-xx-large center") %>
+    <h1 class="flex-item-grow txt-x-large"><%= account.name %></h1>
+  <% end %>
+
+  <div class="margin-block pad-inline pad-block-start fill-shade border-radius">
+    <%== accounts_invite(page: page) %>
+
+    <hr class="margin-block separator full-width" style="--border-style: solid">
+
+    <menu class="flex flex-column gap margin-none pad">
+      <turbo-frame id="account_users">
+        <% administrators.each do |person| %>
+          <%== accounts_users_user(user: person, viewer: page.user) %>
+        <% end %>
+
+        <% unless administrators.empty? || members.empty? %>
+          <hr class="separator full-width" style="--border-style: solid">
+        <% end %>
+
+        <% members.each do |person| %>
+          <%== accounts_users_user(user: person, viewer: page.user) %>
+        <% end %>
+        <% if next_page > 0 %>
+          <%== accounts_users_next_page_container(number: next_page) %>
+        <% end %>
+      </turbo-frame>
+    </menu>
+  </div>
+</section>

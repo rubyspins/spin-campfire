@@ -13,19 +13,24 @@ module Campfire
 
     def self.db
       if @pid != Process.pid
-        @db = Spinoff.sqlite(path)
-        @db.run("PRAGMA synchronous=NORMAL")
+        @db = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000)
         @pid = Process.pid
       end
       @db
     end
 
-    # Creates a missing schema and refreshes the triggers. Safe on a Rails database.
+    def self.close
+      @db.close
+      @pid = 0
+    end
+
+    # Creates a missing schema and refreshes the triggers. Safe on a Rails database. Closes
+    # its connection: SQLite fails with "locking protocol" in workers forked while one is open.
     def self.prepare
       FileUtils.mkdir_p(File.dirname(path))
-      db.run("PRAGMA journal_mode=WAL")
       db.run(Schema::TABLES)
       db.run(Schema::TRIGGERS)
+      close
     end
 
     # Timestamps as Rails writes them: UTC, microseconds.

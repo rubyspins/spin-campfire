@@ -1,0 +1,9 @@
+<%# locals: (user:) %>
+<div id="message-area" class="message-area">
+  <div class="message-area--empty min-width center">
+    <figure class="center pad">
+      <%== icon("messages-empty.svg", 0, "colorize--black translucent") %>
+      <span class="for-screen-reader"><%= user.name %></span>
+    </figure>
+  </div>
+</div>

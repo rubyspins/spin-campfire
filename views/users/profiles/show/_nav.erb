@@ -1,0 +1,14 @@
+<%# locals: (page:) %>
+<%== layouts_nav_start(content: link_back(page.back)) %>
+
+<div class="flex-item-justify-end">
+  <form action="/session" method="post" data-controller="sessions">
+    <input type="hidden" name="_method" value="delete">
+    <input type="hidden" name="push_subscription_endpoint" data-sessions-target="pushSubscriptionEndpoint">
+
+    <button class="btn" data-action="sessions#logout:prevent">
+      <%== icon("logout.svg") %>
+      <span class="for-screen-reader">Log out</span>
+    </button>
+  </form>
+</div>

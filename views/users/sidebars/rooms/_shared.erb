@@ -1,0 +1,4 @@
+<%# locals: (room:) %>
+<a href="/rooms/<%= room.id %>" id="list_room_<%= room.id %>" style="--column-gap: 0.5em" class="align-center gap room btn txt-nowrap <%= room.unread ? "unread" : "" %>" data-rooms-list-target="room" data-room-id="<%= room.id %>" data-badge-dot-target="unread" data-sorted-list-target="item" data-sorted-list-name="<%= room.name %>">
+  <span class="overflow-ellipsis"><%= room.name %></span>
+</a>

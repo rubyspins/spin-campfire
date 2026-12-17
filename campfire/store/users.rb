@@ -3,9 +3,15 @@
 require "bcrypt"
 require "securerandom"
 require_relative "database"
+require_relative "../ui/models"
 
 module Campfire
   module Store
+    # Finds the people mentioned in rich text.
+    class People
+      def find(id) = Users.find(id)
+    end
+
     module Users
       ACTIVE = 0
       # Compared when the address is unknown, so a miss costs as much as a wrong password.
@@ -28,6 +34,12 @@ module Campfire
       end
 
       def self.end_session(token) = Store.db[:sessions].where(token: token).delete
+
+      # The person with this id, or nil.
+      def self.find(id)
+        row = Store.row("SELECT * FROM users WHERE id = ?", [id])
+        row.nil? ? nil : UI::Person.from(row)
+      end
 
       # The signed-in user's id, or 0.
       def self.id_for_session(token)

@@ -1,0 +1,16 @@
+<%# locals: (page:) %>
+<%== layouts_nav_start(content: link_back(page.back)) %>
+
+<% if page.user.administrator? %>
+  <div class="flex align-center gap flex-item-justify-end">
+    <a href="/account/bots" class="btn" style="view-transition-name: chat-bots">
+      <%== icon("bot.svg", 20) %>
+      <span class="for-screen-reader">Set up chat bots</span>
+    </a>
+
+    <a href="/account/custom_styles/edit" class="btn" style="view-transition-name: custom-styles">
+      <%== icon("art.svg", 20) %>
+      <span class="for-screen-reader">Custom styles</span>
+    </a>
+  </div>
+<% end %>

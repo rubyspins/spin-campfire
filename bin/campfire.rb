@@ -6,6 +6,8 @@ require_relative "../campfire/routes/sessions"
 require_relative "../campfire/routes/rooms"
 require_relative "../campfire/routes/messages"
 require_relative "../campfire/routes/cable"
+require_relative "../campfire/routes/frontend"
 
 Campfire::Store.prepare
+Campfire::UI::RichText.people = Campfire::Store::People.new
 Road::Server.from_env(Campfire::App.handler).run unless ARGV.first == "migrate"

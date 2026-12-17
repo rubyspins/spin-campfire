@@ -1,0 +1,29 @@
+<%# locals: (bot:, base_url:) %>
+<li class="flex flex-column gap flush fill-shade border-radius pad-block pad-inline-double">
+  <div class="flex align-center gap">
+    <figure class="avatar flex-item--no-shrink" style="--avatar-size: 2.65em;">
+      <%== avatar(bot, true) %>
+    </figure>
+
+    <div class="min-width">
+      <div class="overflow-ellipsis txt-large"><strong><%= bot.name %></strong></div>
+    </div>
+
+    <a href="/account/bots/<%= bot.id %>/edit" class="btn flex-item-justify-end" style="view-transition-name: chat-bot-<%= bot.id %>">
+      <%== icon("pencil.svg", 20) %>
+      <span class="for-screen-reader">Edit <%= bot.name %></span>
+    </a>
+  </div>
+
+  <% bot.rooms.each do |room| %>
+    <% address = "#{base_url}/rooms/#{room.id}/#{bot.bot_key}/messages" %>
+    <fieldset class="gap max-width pad border border-radius">
+      <legend class="min-width txt-align-start pad-inline">
+        <strong class="overflow-ellipsis"><%= room.name %></strong>
+      </legend>
+
+      <%== accounts_bots_command(image: "messages-outlined.svg", text: "curl -d 'Hello!' #{address}", label: "curl command for posting messages", copy: "Copy message command") %>
+      <%== accounts_bots_command(image: "attachment.svg", text: "curl -F \"attachment=@/path/to/file\" #{address}", label: "curl command for posting attachments", copy: "Copy attachment command") %>
+    </fieldset>
+  <% end %>
+</li>

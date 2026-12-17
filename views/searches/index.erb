@@ -1,5 +1,12 @@
-<%# locals: (query:, messages:) %>
-<h1>Search: <%= query %></h1>
-<% messages.each do |message| %>
-<%== Views.messages_message(message: message) %>
-<% end %>
+<%# locals: (messages:, base_url:) %>
+<div id="message-area" class="message-area">
+  <div class="message-area--empty min-width center">
+    <figure class="center pad">
+      <%== icon("search.svg", 0, "colorize--black translucent") %>
+    </figure>
+  </div>
+
+  <div id="search-results" class="messages searches__results" data-controller="search-results" data-search-results-target="messages" data-search-results-me-class="message--me" data-search-results-threaded-class="message--threaded" data-search-results-mentioned-class="message--mentioned" data-search-results-formatted-class="message--formatted">
+    <%== messages_list(messages, base_url) %>
+  </div>
+</div>

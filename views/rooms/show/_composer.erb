@@ -1,0 +1,51 @@
+<%# locals: (room:) %>
+<div class="composer flex align-end gap position-relative" data-controller="typing-notifications" data-typing-notifications-active-class="typing-indicator--active">
+  <a href="/searches" class="btn flex-item-no-shrink margin-block-end composer__context-btn" style="view-transition-name: input-switcher">
+    <%== icon("search.svg", 20) %>
+    <span class="for-screen-reader">Search</span>
+  </a>
+
+  <turbo-frame id="composer-frame">
+    <form action="/rooms/<%= room.id %>/messages" method="post" enctype="multipart/form-data" id="composer" class="margin-block flex-item-grow contain" data-controller="composer drop-target" data-action="<%== DROP_ACTIONS %> drop-target:drop@window->composer#dropFiles lexxy:file-accept->composer#preventAttachment refresh-room:online@window->composer#online typing-notifications#stop paste->composer#pasteFiles turbo:submit-end->composer#submitEnd refresh-room:offline@window->composer#offline" data-composer-messages-outlet="#message-area" data-composer-toolbar-class="composer--rich-text" data-composer-room-id-value="<%= room.id %>">
+      <fieldset data-composer-target="fields" contents>
+        <div class="flex flex-column">
+          <div class="composer__filelist flex flex--align-center gap flex-wrap" data-composer-target="fileList"></div>
+
+          <div class="flex composer__input input input--actor fill-white min-width" style="--input-border-radius: 1.3rem">
+            <div class="flex align-end gap full-width">
+              <%== icon("messages-outlined.svg", 22, "composer__input-hint colorize--black", %(style="view-transition-name: input-btn;")) %>
+
+              <div class="flex flex-column flex-item-grow min-width gap">
+                <lexxy-editor name="message[body]" id="message_body" value="" class="input lexxy-content" rows="1" style="order: -1" aria-multiline="true" aria-label="Write a message" permitted-attachment-types="<%== EDITOR_ATTACHMENTS %>" data-controller="unfurl" data-action="<%== EDITOR_ACTIONS %> lexxy:change->composer#saveDraft lexxy:insert-link->unfurl#unfurl" data-composer-target="text">
+                  <%== messages_mention_prompt(room_id: room.id) %>
+                </lexxy-editor>
+              </div>
+
+              <label class="btn btn--borderless txt-small flex-item-no-shrink composer__attachment-btn input--file">
+                <%== icon("attachment.svg", 22, "colorize--black") %>
+                <input type="file" data-action="composer#filePicked" multiple>
+                <span class="for-screen-reader">Attach a file</span>
+              </label>
+
+              <button class="btn btn--borderless txt-small flex-item-no-shrink composer__rich-text-btn" type="button" data-action="composer#toggleToolbar">
+                <%== icon("text-options.svg", 20, "colorize--black") %>
+                <span class="for-screen-reader">Rich text</span>
+              </button>
+
+              <button type="submit" name="send" data-action="composer#submit" class="btn btn--reversed flex-item-no-shrink txt-small">
+                <%== icon("arrow-up.svg", 20) %>
+                <span class="for-screen-reader">Send Message</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="typing-indicator gap txt-small align-center flex-inline" data-typing-notifications-target="indicator">
+        <div class="typing-indicator__author spinner" data-typing-notifications-target="author"></div>
+      </div>
+
+      <input type="hidden" name="message[client_message_id]" id="message_client_message_id" data-composer-target="clientid">
+    </form>
+  </turbo-frame>
+</div>

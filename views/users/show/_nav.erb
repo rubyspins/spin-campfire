@@ -1,0 +1,11 @@
+<%# locals: (page:, user:) %>
+<%== layouts_nav_start(content: link_back(page.back)) %>
+
+<div class="flex align-center gap flex-item-justify-end">
+  <% if page.user.id == user.id %>
+    <a href="/users/me/profile" class="btn">
+      <%== icon("pencil.svg") %>
+      <span class="for-screen-reader">Edit my profile</span>
+    </a>
+  <% end %>
+</div>

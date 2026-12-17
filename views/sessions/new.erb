@@ -1,9 +1,35 @@
-<%# locals: (email:, failed:) %>
-<form action="/session" method="post">
-<% if failed %>
-  <p role="alert">Wrong email address or password.</p>
-<% end %>
-  <label>Email <input type="email" name="email_address" value="<%= email %>" autocomplete="username" required></label>
-  <label>Password <input type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
-  <button>Sign in</button>
-</form>
+<%# locals: (page:, email: "") %>
+<section class="txt-align-center">
+  <div class="panel <%= page.alert.empty? ? "" : "shake" %>">
+    <%== account_logo(page.account, "center margin-block-end txt-xx-large") %>
+
+    <form action="/session" method="post" class="flex flex-column gap">
+      <fieldset class="flex flex-column gap center-block upad">
+        <legend class="txt-large txt-align-center"><strong><%= page.account.name %></strong></legend>
+
+        <div class="flex align-center gap">
+          <%== translation_button("email_address") %>
+          <label class="flex align-center gap input input--actor txt-large">
+            <input type="email" name="email_address" id="email_address" value="<%= email %>" required class="input" autofocus autocomplete="username" placeholder="Enter your email address">
+            <%== icon("email.svg", 24, "colorize--black") %>
+          </label>
+        </div>
+
+        <div class="flex align-center gap">
+          <%== translation_button("password") %>
+          <label class="flex align-center gap input input--actor txt-large">
+            <input type="password" name="password" id="password" required class="input" autocomplete="current-password" placeholder="Enter your password" maxlength="72">
+            <%== icon("password.svg", 24, "colorize--black") %>
+          </label>
+        </div>
+
+        <button type="submit" name="log_in" class="btn btn--reversed center txt-large">
+          <%== icon("arrow-right.svg") %>
+          <span class="for-screen-reader">Go</span>
+        </button>
+      </fieldset>
+    </form>
+  </div>
+
+  <%== accounts_help_contact(account: page.account) %>
+</section>

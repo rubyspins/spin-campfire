@@ -1,12 +1,74 @@
-<%# locals: (title:) %>
+<%# locals: (page:, content:) %>
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title %></title>
-</head>
-<body>
-<%= yield %>
-</body>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title><%= page.title %></title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, interactive-widget=resizes-content">
+    <meta name="view-transition" content="same-origin">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <% if page.user.present? %>
+    <meta name="current-user-id" content="<%= page.user.id %>">
+    <meta name="current-user-name" content="<%= page.user.name %>">
+    <% end %>
+    <meta name="action-cable-url" content="/cable">
+    <meta name="vapid-public-key" content="<%= ENV.fetch("VAPID_PUBLIC_KEY", "") %>">
+    <meta name="turbo-prefetch" content="true">
+
+    <link rel="manifest" href="/webmanifest">
+    <link rel="icon" href="<%= page.account.logo_url %>" type="image/png">
+    <link rel="apple-touch-icon" href="<%= page.account.logo_url %>">
+
+    <% Campfire::UI::Assets::STYLESHEETS.each do |path| %>
+    <link rel="stylesheet" href="<%== path %>" data-turbo-track="reload">
+    <% end %>
+    <% unless page.account.custom_styles.empty? %>
+    <style data-turbo-track="reload"><%== style_text(page.account.custom_styles) %></style>
+    <% end %>
+
+    <script type="importmap" data-turbo-track="reload"><%== Campfire::UI::Assets::IMPORTMAP %></script>
+    <script type="module"><%== Campfire::UI::Assets::SCRIPT %></script>
+    <%== page.head %>
+  </head>
+
+  <body class="<%= page.body_classes %>" data-controller="local-time lightbox">
+    <a href="#main-content" class="skip-navigation btn">Skip to main content</a>
+
+    <nav id="nav">
+      <%== page.nav %>
+    </nav>
+
+    <% unless page.notice.empty? && page.alert.empty? %>
+      <div class="flash" data-controller="element-removal" data-action="animationend->element-removal#remove">
+        <% if page.alert.empty? %>
+          <div class="flash__inner shadow" style=""><%== icon("check.svg", 24, "colorize--white") %></div>
+        <% else %>
+          <div class="flash__inner shadow" style="--flash-background: var(--color-negative)"><%== icon("alert.svg", 24, "colorize--white") %></div>
+        <% end %>
+        <span class="for-screen-reader" role="alert" aria-atomic="true"><%= page.notice.empty? ? page.alert : page.notice %></span>
+      </div>
+    <% end %>
+
+    <main id="main-content">
+      <%== content %>
+
+      <footer id="footer">
+        <%== page.footer %>
+      </footer>
+    </main>
+
+    <aside id="sidebar" data-controller="toggle-class" data-toggle-class-toggle-class="open">
+      <%== page.sidebar %>
+    </aside>
+
+    <%== layouts_lightbox %>
+
+    <a href="https://once.com" id="app-logo" target="_blank" aria-label="Once software from 37signals home page">
+      <img src="<%== asset("campfire-icon.png") %>" alt="Campfire logo" width="256" height="216">
+    </a>
+  </body>
 </html>

@@ -1,0 +1,39 @@
+<%# locals: (user:, viewer:, base_url:) %>
+<% url = "#{base_url}/session/transfers/#{user.transfer_token}" %>
+<fieldset>
+  <legend class="gap">
+    <%== icon("laptop.svg", 36, "colorize--black") %>
+    <%== icon("transfer.svg", 36, "colorize--black") %>
+    <%== icon("mobile-phone.svg", 36, "colorize--black") %>
+  </legend>
+
+  <div class="flex flex-column gap">
+    <% if viewer.id == user.id %>
+      <label for="session_transfer_url" class="for-screen-reader">Use this link to login automatically on another device</label>
+    <% else %>
+      <div class="flex align-center gap justify-center">
+        <%== icon("crown.svg", 16, "flex-item-no-shrink colorize--black") %>
+        <label for="session_transfer_url">Share to get them back into their account</label>
+      </div>
+    <% end %>
+
+    <input type="text" class="input" value="<%= url %>" id="session_transfer_url" readonly>
+
+    <div class="flex align-center center gap">
+      <a class="btn" <%== shows_qr_code(url) %>>
+        <span class="for-screen-reader">Show auto-login QR code</span>
+        <%== icon("qr-code.svg", 20, "colorize--black") %>
+      </a>
+
+      <button class="btn" <%== copies(url) %>>
+        <span class="for-screen-reader">Copy auto-login link</span>
+        <%== icon("copy-paste.svg", 20, "flex-item-no-shrink colorize--black") %>
+      </button>
+
+      <button class="btn" <%== shares(url, "Your sign-in link", "This is your own private sign-in URL, DO NOT SHARE IT. Use it to sign-in on another device or if you get locked out.") %>>
+        <span class="for-screen-reader">Share auto-login link</span>
+        <%== icon("share.svg", 20, "flex-item-no-shrink colorize--black") %>
+      </button>
+    </div>
+  </div>
+</fieldset>

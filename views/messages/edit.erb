@@ -1,0 +1,53 @@
+<%# locals: (message:) %>
+<turbo-frame id="edit_message_<%= message.id %>">
+  <div class="message__body position-relative" data-controller="scroll-into-view">
+    <div class="message__body-content message__body-content--editing gap">
+      <% if message.attachment.nil? %>
+        <div class="composer--edit composer--rich-text">
+          <form action="<%= message.path %>" method="post" id="form_message_<%= message.id %>" data-controller="form" data-action="lexxy:file-accept->form#preventAttachment keydown.esc->form#cancel keydown.ctrl+enter->form#submit:prevent keydown.meta+enter->form#submit:prevent">
+            <input type="hidden" name="_method" value="patch">
+            <div class="full-width input input--actor min-width fill-white">
+              <lexxy-editor name="message[body]" id="message_body" value="<%= Campfire::UI::RichText.editable(message.body) %>" class="input lexxy-content" rows="1" aria-multiline="true" aria-label="Edit message" autofocus permitted-attachment-types="<%== EDITOR_ATTACHMENTS %>" data-action="<%== EDITOR_ACTIONS %>">
+                <%== messages_mention_prompt(room_id: message.room.id) %>
+              </lexxy-editor>
+            </div>
+
+            <a href="<%= message.path %>" data-form-target="cancel" hidden>Close editor and discard changes</a>
+
+            <div class="message__edit-btns flex align-center justify-space-between gap full-width pad-block-start-half">
+              <button type="submit" name="button" class="btn btn--reversed">
+                <%== icon("check.svg") %>
+                <span class="for-screen-reader">Save changes</span>
+              </button>
+
+              <button type="submit" name="button" class="btn btn--negative" form="delete_form_message_<%= message.id %>" data-turbo-confirm="Are you sure you want to delete this message?">
+                <%== icon("trash.svg") %>
+                <span class="for-screen-reader">Delete message</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      <% else %>
+        <%== message_content(message) %>
+
+        <div class="message__edit-btns flex align-center justify-space-between gap full-width pad-block-start-half">
+          <button type="submit" name="button" class="btn btn--negative center margin-block-end" form="delete_form_message_<%= message.id %>" data-turbo-confirm="Are you sure you want to delete this message?">
+            <%== icon("trash.svg") %>
+            <span class="for-screen-reader">Delete message</span>
+          </button>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="message__actions flex flex-wrap">
+      <a href="<%= message.path %>" class="message__action-btn message__edit-close-btn txt-small btn btn--borderless">
+        <%== icon("remove.svg", 0, "colorize--black") %>
+        <span class="for-screen-reader">Close editor and discard changes</span>
+      </a>
+    </div>
+
+    <form action="<%= message.path %>" method="post" id="delete_form_message_<%= message.id %>" data-turbo-frame="edit_message_<%= message.id %>">
+      <input type="hidden" name="_method" value="delete">
+    </form>
+  </div>
+</turbo-frame>

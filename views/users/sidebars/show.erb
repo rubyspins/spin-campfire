@@ -1,0 +1,65 @@
+<%# locals: (page:, directs:, shared:, people:) %>
+<turbo-frame id="user_sidebar" target="_top" data-turbo-permanent="true" data-controller="rooms-list read-rooms turbo-frame" data-rooms-list-unread-class="unread" data-action="presence:present@window->rooms-list#read read-rooms:read->rooms-list#read turbo:frame-load->rooms-list#loaded refresh-room:visible@window->turbo-frame#reload">
+  <%== turbo_stream_from("rooms") %>
+  <%== turbo_stream_from("user:#{page.user.id}:rooms") %>
+
+  <div class="sidebar__container overflow-y overflow-hide-scrollbar" data-controller="badge-dot" data-badge-dot-unread-class="unread" data-action="rooms-list:unread@window->badge-dot#update rooms-list:read@window->badge-dot#update turbo:submit-start->turbo-frame#unpermanize">
+    <turbo-frame id="direct_rooms_control" target="_top">
+      <div class="directs gap overflow-x overflow-hide-scrollbar">
+        <a href="/rooms/directs/new" class="direct direct__new" data-turbo-frame="_self">
+          <span class="avatar avatar--icon">
+            <%== icon("messages-add.svg", 20, "colorize--black") %>
+          </span>
+
+          <span class="direct__author flex max-width min-width border-radius pad-inline-half">
+            <span class="for-screen-reader">New</span>
+            <span class="txt-small overflow-clip">Ping</span>
+          </span>
+        </a>
+
+        <div id="direct_rooms" contents data-controller="sorted-list" data-action="rooms-list:unread@window->sorted-list#updateItem">
+          <% directs.each do |room| %>
+            <%== users_sidebars_rooms_direct(room: room, user: page.user) %>
+          <% end %>
+        </div>
+
+        <div contents>
+          <% people.each do |person| %>
+            <%== users_sidebars_rooms_direct_placeholder(user: person) %>
+          <% end %>
+        </div>
+      </div>
+    </turbo-frame>
+
+    <div class="rooms position-relative flex flex-column gap">
+      <div id="shared_rooms" contents data-controller="sorted-list">
+        <% shared.each do |room| %>
+          <%== users_sidebars_rooms_shared(room: room) %>
+        <% end %>
+      </div>
+
+      <% if page.user.administrator? || !page.account.admins_create_rooms %>
+        <a href="/rooms/opens/new" class="rooms__new-btn btn room align-center gap txt-reversed" aria-label="New Chat Room">
+          <%== icon("add.svg", 20, "", %(style="view-transition-name: new-room")) %>
+        </a>
+      <% end %>
+    </div>
+
+    <button class="btn sidebar__toggle" data-action="toggle-class#toggle">
+      <%== icon("menu.svg", 20) %>
+      <span class="for-screen-reader">Open menu</span>
+    </button>
+  </div>
+
+  <div class="flex align-end sidebar__tools gap justify-end">
+    <a href="/users/me/profile" class="btn avatar flex-item-no-shrink sidebar__tool">
+      <img src="<%== page.user.avatar_url %>" width="48" height="48" aria-hidden="true" style="view-transition-name: avatar-<%= page.user.id %>">
+      <span class="for-screen-reader">My Settings</span>
+    </a>
+
+    <a href="/account/edit" class="btn align-center gap txt-reversed sidebar__tool">
+      <%== icon("settings.svg", 20, "", %(style="view-transition-name: account-settings")) %>
+      <span class="for-screen-reader">Account Settings</span>
+    </a>
+  </div>
+</turbo-frame>

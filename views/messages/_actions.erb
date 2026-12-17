@@ -1,0 +1,48 @@
+<%# locals: (message:, url:) %>
+<%# Keep these controls in step with messages/_template. %>
+<div class="message__actions" data-controller="soft-keyboard">
+  <details class="position-relative" data-controller="popup" data-action="keydown.esc->popup#close toggle->popup#toggle click@document->popup#closeOnClickOutside" data-popup-orientation-top-class="popup-orientation-top">
+    <summary class="btn message__action-btn message__options-btn">
+      <img src="<%== asset("menu-dots-horizontal.svg") %>" width="20" height="20" class="colorize--black" aria-hidden="true">
+      <span class="for-screen-reader">Message options</span>
+    </summary>
+    <div class="message__actions-menu border shadow" data-popup-target="menu">
+      <div class="quick-boosts">
+        <% REACTIONS.each do |reaction| %>
+          <form action="/messages/<%= message.id %>/boosts" method="post" data-turbo-frame="boosting_message_<%= message.id %>" data-action="popup#close">
+            <input type="hidden" name="boost[content]" value="<%== reaction[0] %>">
+            <button type="submit" name="button" title="<%== reaction[1] %>" class="btn message__action-btn" data-emoji="<%== reaction[0] %>">
+              <figure class="margin-none boost-character"><%== reaction[0] %></figure>
+              <span class="for-screen-reader"><%== reaction[1] %></span>
+            </button>
+          </form>
+        <% end %>
+        <a href="/messages/<%= message.id %>/boosts/new" class="btn message__action-btn message__boost-btn" data-turbo-frame="new_boost_message_<%= message.id %>" data-action="soft-keyboard#open popup#close">
+          <img src="<%== asset("boost.svg") %>" class="colorize--black" width="20" height="20" aria-hidden="true">
+          <span class="for-screen-reader">New boost</span>
+        </a>
+      </div>
+      <div class="flex flex-wrap border-top margin-block-start-half pad-block-start-half message__actions-grid">
+        <% file = message.attachment %>
+        <% unless file.nil? %>
+          <a href="<%= file.path %>" class="btn message__action-btn center full-width hide-in-ios-pwa" title="Download" aria-label="Download">
+            <img src="<%== asset("download.svg") %>" class="colorize--black" width="20" height="20" aria-hidden="true">
+          </a>
+          <button class="btn message__action-btn center full-width" data-controller="web-share" data-action="web-share#share" data-web-share-files-value="<%= file.path %>?inline=1" data-web-share-title-value="<%= file.filename %>" title="Share" aria-label="Share">
+            <img src="<%== asset("share.svg") %>" class="colorize--black" width="20" height="20" aria-hidden="true">
+          </button>
+        <% else %>
+          <button class="btn message__action-btn center full-width" data-action="reply#reply" title="Reply" aria-label="Reply">
+            <img src="<%== asset("reply.svg") %>" class="colorize--black" width="20" height="20" aria-hidden="true">
+          </button>
+        <% end %>
+        <button class="btn message__action-btn center full-width" title="Copy link" aria-label="Copy link" data-controller="copy-to-clipboard" data-action="copy-to-clipboard#copy" data-copy-to-clipboard-success-class="btn--success" data-copy-to-clipboard-content-value="<%= url %>">
+          <img src="<%== asset("link.svg") %>" class="colorize--black" width="20" height="20" aria-hidden="true">
+        </button>
+        <a href="<%= message.path %>/edit" class="btn message__action-btn center full-width message__edit-btn" data-turbo-frame="edit_message_<%= message.id %>" title="Edit" aria-label="Edit">
+          <img src="<%== asset("pencil.svg") %>" class="colorize--black" width="20" height="20" aria-hidden="true">
+        </a>
+      </div>
+    </div>
+  </details>
+</div>

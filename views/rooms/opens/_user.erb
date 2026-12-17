@@ -1,0 +1,16 @@
+<%# locals: (person:, manages:) %>
+<li class="flex align-center gap margin-none" data-value="<%= person.name.downcase %>">
+  <figure class="avatar flex-item-no-shrink" style="--avatar-size: 4ch;">
+    <%== avatar(person, true) %>
+  </figure>
+
+  <div class="min-width">
+    <div class="overflow-ellipsis fill-shade"><strong><%= person.name %></strong></div>
+  </div>
+
+  <hr class="separator" aria-hidden="true">
+
+  <% if manages %>
+    <%== icon("check.svg", 20, "colorize--black flex-item-no-shrink") %>
+  <% end %>
+</li>

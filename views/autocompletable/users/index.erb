@@ -1,0 +1,14 @@
+<%# locals: (users:) %>
+<% users.each do |user| %>
+<lexxy-prompt-item search="<%= user.name %>" sgid="<%= user.mention_sgid %>">
+  <template type="menu">
+    <span class="autocomplete__item flex align-center gap unpad">
+      <%== avatar(user) %>
+      <span class="autocompletable__name"><%= user.name %></span>
+    </span>
+  </template>
+  <template type="editor">
+    <%== users_mention(user: user) %>
+  </template>
+</lexxy-prompt-item>
+<% end %>

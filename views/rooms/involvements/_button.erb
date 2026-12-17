@@ -1,0 +1,8 @@
+<%# locals: (room:) %>
+<% label = INVOLVEMENT_LABELS.fetch(room.involvement) %>
+<form action="/rooms/<%= room.id %>/involvement?involvement=<%= room.next_involvement %>" method="post">
+  <input type="hidden" name="_method" value="put">
+  <button type="submit" role="checkbox" aria-checked="true" aria-labelledby="involvement_label_room_<%= room.id %>" tabindex="0" class="btn <%= room.involvement %>">
+    <%== icon("notification-bell-#{room.involvement}.svg", 20) %><span class="for-screen-reader" id="involvement_label_room_<%= room.id %>"><%= label %></span>
+  </button>
+</form>

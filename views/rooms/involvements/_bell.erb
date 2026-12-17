@@ -1,0 +1,37 @@
+<%# locals: (page:, room:) %>
+<span>
+  <span class="button_to_change_notifying" data-controller="notifications" data-notifications-subscriptions-url-value="/users/me/push_subscriptions" data-notifications-attention-class="btn--pulsing">
+    <turbo-frame id="involvement_room_<%= room.id %>" data-controller="turbo-frame" data-action="notifications:ready@window->turbo-frame#load" data-turbo-frame-url-param="/rooms/<%= room.id %>/involvement">
+      <button class="btn" data-action="click->notifications#attemptToSubscribe" data-notifications-target="bell">
+        <%== icon("notification-bell-loading.svg", 20) %>
+        <%== icon("notification-bell-alert.svg", 20, "", "hidden") %>
+        <span class="for-screen-reader">Notification settings for this <%= room.noun %></span>
+      </button>
+    </turbo-frame>
+
+    <dialog data-notifications-target="notAllowedNotice" class="dialog pad center center-block border-radius border shadow" style="--inline-space: var(--block-space)">
+      <div class="flex flex-column txt-align-center">
+        <span class="btn btn--faux center txt-x-large">
+          <%== icon("notification-bell-alert.svg", 48) %>
+          <span class="for-screen-reader">Notifications alert</span>
+        </span>
+
+        <section>
+          <h1 class="txt-large margin-none">Notifications aren’t allowed</h1>
+          <div class="txt-align-start margin-block-start">
+            <%== pwa_browser_settings(platform: page.platform, base_url: page.base_url) %>
+            <%== pwa_system_settings(platform: page.platform) %>
+            <%== pwa_install_instructions(platform: page.platform) %>
+          </div>
+        </section>
+
+        <form method="dialog" class="flex align-center gap center">
+          <button class="btn dialog__close" autofocus>
+            <span class="for-screen-reader">Close</span>
+            <%== icon("remove.svg", 20) %>
+          </button>
+        </form>
+      </div>
+    </dialog>
+  </span>
+</span>

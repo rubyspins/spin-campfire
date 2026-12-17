@@ -1,0 +1,24 @@
+<%# locals: (user:, room:, selected:, unselected:) %>
+<% manages = user.can_administer?(room.creator_id) %>
+<% if manages %>
+  <% path = room.saved? ? "/rooms/opens/#{room.id}/edit" : "/rooms/opens/new" %>
+  <%== rooms_everyone(path: path, on: false, label: "Give everyone access to this room", manages: true) %>
+<% end %>
+
+<% if selected.length + unselected.length > 20 %>
+  <%== rooms_search %>
+<% end %>
+
+<div data-filter-target="list" contents>
+  <% selected.each do |person| %>
+    <%== rooms_closeds_user(person: person, selected: true, manages: manages, fixed: false) %>
+  <% end %>
+
+  <% unless selected.empty? || unselected.empty? %>
+    <hr class="separator full-width" style="--border-style: solid">
+  <% end %>
+
+  <% unselected.each do |person| %>
+    <%== rooms_closeds_user(person: person, selected: false, manages: manages, fixed: person.id == user.id && !room.saved?) %>
+  <% end %>
+</div>

@@ -1,0 +1,25 @@
+<%# locals: (query:, back:) %>
+<div class="composer flex align-end gap">
+  <a href="<%= back %>" class="btn flex-item-no-shrink margin-block-end" style="view-transition-name: input-switcher; --btn-border-radius: 0.5em">
+    <%== icon("arrow-left.svg") %>
+    <span class="for-screen-reader">Exit search </span>
+  </a>
+
+  <form action="/searches" method="post" class="margin-block flex-item-grow contain flex align-center gap" data-controller="form" data-action="keydown.esc->form#cancel">
+    <div class="composer__input flex align-center flex-item-grow gap full-width input input--actor min-width">
+      <%== icon("search.svg", 20, "composer__input-hint colorize--black", %(style="view-transition-name: input-btn;")) %>
+
+      <input type="text" name="q" id="q" value="<%= query %>" class="searches__input input flex-item-grow" role="searchbox" aria-label="search" autofocus required>
+
+      <a href="/searches" data-form-target="cancel" role="button" class="searches__reset">
+        <%== icon("remove.svg", 14, "colorize--black") %>
+        <span class="for-screen-reader">Clear search field</span>
+      </a>
+
+      <button type="submit" name="button" class="btn btn--reversed flex-item-no-shrink txt-small" style="--btn-border-radius: 0.5em">
+        <%== icon("arrow-up.svg") %>
+        <span class="for-screen-reader">Search</span>
+      </button>
+    </div>
+  </form>
+</div>

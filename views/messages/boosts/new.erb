@@ -1,0 +1,25 @@
+<%# locals: (message:, user:) %>
+<turbo-frame id="new_boost_message_<%= message.id %>">
+  <div class="boost flex-inline postion--relative max-width fill-white" style="--column-gap: var(--inline-space-half)">
+    <form action="/messages/<%= message.id %>/boosts" method="post" class="boost__form flex align-center gap expanded" data-controller="form scroll-into-view" data-turbo-frame="boosting_message_<%= message.id %>" data-action="keydown.esc->form#cancel">
+      <label class="boost__form-label flex gap" style="--column-gap: 0.7ch;" role="button" tabindex="0" aria-label="Add a boost">
+        <figure class="avatar boost__avatar flex-item-no-shrink">
+          <%== avatar(user) %>
+          <span class="for-screen-reader"><%= user.name %></span>
+        </figure>
+
+        <input type="text" name="boost[content]" autofocus autocomplete="off" autocorrect="off" maxlength="16" required pattern="\S+.*" data-boost-form-target="input" class="input input--boost txt-small">
+      </label>
+
+      <button type="submit" name="button" class="btn btn--reversed">
+        <%== icon("check.svg") %>
+        <span class="for-screen-reader">Submit</span>
+      </button>
+
+      <a href="/messages/<%= message.id %>/boosts" data-turbo-frame="boosts_message_<%= message.id %>" data-form-target="cancel" class="btn btn--negative">
+        <%== icon("minus.svg") %>
+        <span class="for-screen-reader">Cancel</span>
+      </a>
+    </form>
+  </div>
+</turbo-frame>

@@ -1,0 +1,62 @@
+<%# locals: (platform:) %>
+<details class="notifications-help hide-in-browser" data-notifications-target="details">
+  <summary class="btn">
+    <%== icon("external/gear.svg", 20) %>
+    <strong>Check your <%= platform.operating_system %> settings</strong>
+    <%== icon("disclosure.svg", 10, "disclosure") %>
+  </summary>
+
+  <% if platform.firefox? && platform.android? %>
+    <ol>
+      <li>Tap the <em><%== symbol("menu-dots-vertical.svg", "More options", 16) %></em> menu button.</li>
+      <li>Tap <em>Settings</em>.</li>
+      <li>Tap <em>Notifications</em>.</li>
+      <li>Tap <em><%== symbol("external/switch.svg", "the toggle button", 22) %></em> to <em>Allow <%= platform.browser %> notifications</em>.</li>
+    </ol>
+  <% elsif platform.edge? && platform.desktop? %>
+    <ol>
+      <li>Click <em>Start</em>, then <em>Settings</em>.</li>
+      <li>Go to <em>System &gt; Notification</em>.</li>
+      <li>Click <em><%== symbol("external/switch.svg", "the toggle button", 22) %></em> <em>ON</em> for Campfire.</li>
+    </ol>
+  <% elsif (platform.firefox? || platform.chrome?) && platform.desktop? %>
+    <ol>
+      <% if platform.windows? %>
+        <li>Click <em>Start</em>, then <em>Settings</em>.</li>
+        <li>Go to <em>System &gt; Notification</em>.</li>
+        <li>Click <em><%== symbol("external/switch.svg", "the toggle button", 22) %></em> <em>ON</em> for Campfire.</li>
+      <% else %>
+        <li>Click <em aria-label="the Apple menu"></em> in the top left.</li>
+        <li>Click <em>System Settings…</em>.</li>
+        <li>Click <em>Notifications</em>.</li>
+        <li>Click <em>Campfire</em>.</li>
+        <li>Click <em><%== symbol("external/switch.svg", "the allow notifications switch", 22) %></em> to <em>Allow notifications</em>.</li>
+      <% end %>
+    </ol>
+  <% elsif platform.safari? && platform.desktop? %>
+    <ol>
+      <li>Click <em aria-label="the Apple menu"></em> in the top left.</li>
+      <li>Click <em>System Settings…</em>.</li>
+      <li>Click <em>Notifications</em>.</li>
+      <li>Click <em>Campfire</em>.</li>
+      <li>Click <em><%== symbol("external/switch.svg", "the allow notifications switch", 22) %></em> to <em>Allow notifications</em>.</li>
+    </ol>
+  <% elsif (platform.safari? || platform.chrome?) && platform.ios? %>
+    <ol>
+      <li>Open the <em><%== icon("external/gear.svg", 20) %></em> Settings app.</li>
+      <li>Scroll to and tap <em>Campfire</em>.</li>
+      <li>Tap <em>Notifications</em>.</li>
+      <li>Tap <em><%== symbol("external/switch.svg", "the allow notifications switch button", 22) %></em> to <em>Allow Notifications</em>.</li>
+    </ol>
+  <% elsif platform.chrome? && platform.android? %>
+    <ol>
+      <li>Open the <em><%== icon("external/gear.svg", 20) %></em> Settings app.</li>
+      <li>Tap <em>Notifications</em>.</li>
+      <li>Tap <em>App notifications</em>.</li>
+      <li>Scroll to <em>Campfire</em>.</li>
+      <li>Tap <em><%== symbol("external/switch.svg", "the switch", 22) %></em> to <em>Allow Notifications</em>.</li>
+    </ol>
+  <% else %>
+    <p>Ensure notifications are allowed for <%= platform.browser %> in your system settings.</p>
+  <% end %>
+</details>

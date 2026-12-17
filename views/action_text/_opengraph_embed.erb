@@ -1,0 +1,22 @@
+<%# locals: (embed:) %>
+<figure class="attachment attachment--content attachment--og">
+  <actiontext-opengraph-embed>
+    <div class="og-embed gap <%= embed.image.start_with?("https://pbs.twimg.com/profile_images") ? "og-embed--twitter-avatar" : "" %>">
+      <div class="og-embed__content">
+        <div class="og-embed__title">
+          <% if embed.href.empty? %>
+            <%= truncate(embed.title, 280) %>
+          <% else %>
+            <a href="<%= embed.href %>" rel="noreferrer" target="_blank"><%= truncate(embed.title, 280) %></a>
+          <% end %>
+        </div>
+        <div class="og-embed__description"><%= truncate(embed.description, 560) %></div>
+      </div>
+      <% unless embed.image.empty? %>
+        <div class="og-embed__image">
+          <img src="<%= embed.image %>" class="image center" alt="">
+        </div>
+      <% end %>
+    </div>
+  </actiontext-opengraph-embed>
+</figure>

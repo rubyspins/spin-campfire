@@ -1,0 +1,2 @@
+<%# locals: (page:, room:, users:) %>
+<%== rooms_new(form: rooms_form(user: page.user, room: room, access: rooms_opens_access(user: page.user, room: room, users: users))) %>

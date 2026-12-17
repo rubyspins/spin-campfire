@@ -5,8 +5,9 @@ An unofficial port of [37signals' Campfire](https://github.com/basecamp/once-cam
 The same source runs on CRuby and compiles to one native binary with Spinel. It uses
 Campfire's Rails database schema.
 
-**Work in progress.** Sign-in, room pages, posting, search and live message updates work.
-Pages are plain HTML until Campfire's own views are ported.
+**Work in progress.** Campfire's own interface is in place, with sign-in, room pages, posting,
+search and live message updates behind it. Links to other pages, such as settings, lead
+nowhere until their routes are ported.
 
 ## Build and test
 
@@ -29,7 +30,7 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 ```
 
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to
-`storage/db/production.sqlite3`. There is no first-run setup yet, so a new database has no users.
+`storage/db/production.sqlite3` and `PUBLIC_DIR`, which holds the assets, to `public`. There is no first-run setup yet, so a new database has no users.
 
 ## Layout
 
@@ -38,7 +39,11 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 | `campfire/routes/` | One file per area, with a matching file in `test/` |
 | `campfire/store/` | SQL, schema and triggers |
 | `campfire/cable/` | Action Cable protocol and channels |
+| `campfire/ui/` | What templates read (`models.rb`) and call (`helpers.rb`). No queries |
 | `views/` | Templates. `bin/views` compiles them into `campfire/views.rb`, which is committed |
+| `frontend/` | Campfire's JavaScript. After a change, `bin/frontend` fingerprints it into `public/assets/` |
+
+A new template needs a line in `test/templates.rb`, which renders each one on both runtimes.
 
 In a route, don't call helpers such as `form` or `current_user_id` inside a nested block.
 Natively that raises `NameError`. Read them into a local variable first.

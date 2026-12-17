@@ -1,0 +1,30 @@
+<%# locals: (room:, user:) %>
+<% faces = room.faces(user) %>
+<a href="/rooms/<%= room.id %>" class="direct <%= room.unread ? "unread" : "" %>" id="list_room_<%= room.id %>" data-rooms-list-target="room" data-room-id="<%= room.id %>" data-badge-dot-target="unread" data-sorted-list-target="item" data-sorted-list-number="<%= Campfire::UI::Clock.milliseconds(room.updated_at) %>">
+  <% if faces.length > 1 %>
+    <div class="avatar__group">
+      <% faces.first(4).each do |person| %>
+        <span class="avatar">
+          <img src="<%== person.avatar_url %>" width="20" height="20" aria-hidden="true">
+        </span>
+      <% end %>
+    </div>
+  <% else %>
+    <span class="avatar">
+      <img src="<%== faces[0].avatar_url %>" width="48" height="48" aria-hidden="true">
+    </span>
+  <% end %>
+
+  <span class="direct__author flex align-center gap max-width min-width border-radius txt-small">
+    <span class="txt-nowrap overflow-ellipsis">
+      <span class="for-screen-reader">Ping with</span>
+      <% if faces.length == 1 %>
+        <%= faces[0].first_name %>
+      <% elsif faces.length == 2 %>
+        <%= faces[0].short_initials %>+<%= faces[1].short_initials %>
+      <% else %>
+        <%= faces[0, faces.length - 1].map(&:short_initials).join(", ") %>, and <%= faces.last.short_initials %>
+      <% end %>
+    </span>
+  </span>
+</a>

@@ -1,0 +1,4 @@
+<%# locals: (token:) %>
+<form action="/session/transfers/<%= token %>" method="post" data-controller="auto-submit">
+  <input type="hidden" name="_method" value="put">
+</form>
