@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Fills vendor/ at the revisions in deps.env. ROAD_SRC=DIR links a local Road checkout
+# instead, so the app builds against unmerged Road changes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+. ./deps.env
+mkdir -p vendor
+
+fetch() { # name repository revision
+  if [ -L "vendor/$1" ]; then rm "vendor/$1"; fi
+  if [ ! -d "vendor/$1/.git" ]; then git clone -q --filter=blob:none "https://github.com/$2.git" "vendor/$1"; fi
+  git -C "vendor/$1" cat-file -e "$3^{commit}" 2>/dev/null || git -C "vendor/$1" fetch -q origin "$3"
+  git -C "vendor/$1" checkout -q --detach "$3"
+  echo "$1 ${3:0:10}"
+}
+
+if [ -n "${ROAD_SRC:-}" ]; then
+  rm -rf vendor/road
+  ln -s "$(cd "$ROAD_SRC" && pwd -P)" vendor/road
+  echo "road -> $ROAD_SRC ($(git -C vendor/road rev-parse --short=10 HEAD))"
+else
+  fetch road rubyspins/spin-road "$ROAD_REV"
+fi
+fetch spinoff rubyspins/spinoff "$SPINOFF_REV"
+fetch nokogiri roundhouse-rb/spinel-nokogiri "$NOKOGIRI_REV"
+fetch bcrypt roundhouse-rb/spinel-bcrypt "$BCRYPT_REV"

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Compiles views/ into campfire/views.rb. --check only reports a stale file.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec ruby -Ivendor/road/lib vendor/road/bin/road views "$@" --module Views views campfire/views.rb

@@ -1,0 +1,41 @@
+# The tests on CRuby and on the native Linux binary, with the revisions in deps.env.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LANG: en_US.UTF-8
+      SPINEL_ROOT: ${{ github.workspace }}/../spinel
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      - run: grep '^SPINEL_REV=' deps.env >> "$GITHUB_ENV"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SPINEL_ROOT }}
+          key: spinel-ubuntu-24.04-${{ env.SPINEL_REV }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --filter=blob:none https://github.com/rubyspins/spinel.git "$SPINEL_ROOT"
+          git -C "$SPINEL_ROOT" checkout --detach "$SPINEL_REV"
+          make -C "$SPINEL_ROOT" deps
+          make -C "$SPINEL_ROOT" -j4
+      - run: bin/setup
+      - run: bin/test cruby
+      - run: bin/build
+      - run: bin/test native

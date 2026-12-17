@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+require "bcrypt"
+require "securerandom"
+require_relative "database"
+
+module Campfire
+  module Store
+    module Users
+      ACTIVE = 0
+      # Compared when the address is unknown, so a miss costs as much as a wrong password.
+      NO_PASSWORD = "$2a$12$C6UzMDM.H6dfI/f/IKcEeO7ZBYXbmYGPBnLk5dCjbkrKNlPxQ0bWG"
+
+      def self.authenticate(email, password)
+        row = Store.row("SELECT id, password_digest FROM users WHERE email_address = ? AND status = ?", [email, ACTIVE])
+        digest = row.nil? ? "" : row["password_digest"].to_s
+        matches = BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password)
+        return nil if row.nil? || digest.empty? || !matches
+        row["id"].to_i
+      end
+
+      def self.start_session(user_id, ip, user_agent)
+        token = SecureRandom.hex(32)
+        now = Store.now
+        Store.db[:sessions].insert(user_id: user_id, token: token, ip_address: ip, user_agent: user_agent,
+          last_active_at: now, created_at: now, updated_at: now)
+        token
+      end
+
+      def self.end_session(token) = Store.db[:sessions].where(token: token).delete
+
+      # The signed-in user's id, or 0.
+      def self.id_for_session(token)
+        return 0 if token.empty?
+        row = Store.row("SELECT u.id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.status = ?", [token, ACTIVE])
+        row.nil? ? 0 : row["id"].to_i
+      end
+    end
+  end
+end

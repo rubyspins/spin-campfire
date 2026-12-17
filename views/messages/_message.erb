@@ -1,0 +1,5 @@
+<%# locals: (message:) %>
+<div id="message_<%= message["id"] %>" class="message" data-message-id="<%= message["id"] %>" data-user-id="<%= message["creator_id"] %>">
+  <strong class="message__author"><%= message["creator_name"] %></strong>
+  <div class="message__body"><%== message["body"].to_s %></div>
+</div>

@@ -1,0 +1,9 @@
+<%# locals: (email:, failed:) %>
+<form action="/session" method="post">
+<% if failed %>
+  <p role="alert">Wrong email address or password.</p>
+<% end %>
+  <label>Email <input type="email" name="email_address" value="<%= email %>" autocomplete="username" required></label>
+  <label>Password <input type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
+  <button>Sign in</button>
+</form>

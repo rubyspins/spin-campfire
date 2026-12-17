@@ -1,0 +1,10 @@
+[package]
+name = "campfire"
+version = "0.0.1"
+
+# bin/setup fills vendor/ at the revisions in deps.env.
+[dependencies]
+spin-road = { path = "vendor/road" }
+spin-off = { path = "vendor/spinoff" }
+nokogiri = { path = "vendor/nokogiri" }
+bcrypt = { path = "vendor/bcrypt" }

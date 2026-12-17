@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Views, then the native binary at build/bin/campfire. Needs SPINEL_ROOT at SPINEL_REV.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+. ./deps.env
+: "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout at $SPINEL_REV}"
+rev=$(git -C "$SPINEL_ROOT" rev-parse HEAD)
+[ "$rev" = "$SPINEL_REV" ] || { echo "Spinel is at ${rev:0:10}, deps.env wants ${SPINEL_REV:0:10}" >&2; exit 1; }
+bin/views
+PATH="$SPINEL_ROOT/bin:$PATH" spin build

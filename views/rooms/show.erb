@@ -1,0 +1,7 @@
+<%# locals: (room:, messages:) %>
+<h1><%= room["name"] %></h1>
+<div id="messages_room_<%= room["id"] %>" class="messages">
+<% messages.each do |message| %>
+  <%== Views.messages_message(message: message) %>
+<% end %>
+</div>

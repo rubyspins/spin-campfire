@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+require "bcrypt"
+require "fileutils"
+require "net/http"
+require "socket"
+require "sqlite3"
+require "tmpdir"
+
+# One app process with two workers and a fresh database, shared by every test file.
+module Server
+  ROOT = File.expand_path("../..", __dir__)
+  COMMAND = {"native" => "build/bin/campfire", "cruby" => "bin/campfire-cruby"}.fetch(ENV.fetch("CAMPFIRE_RUNTIME", "cruby"))
+  PASSWORD = "secret123456"
+  NOW = "2026-01-01 00:00:00.000000"
+
+  class << self
+    attr_reader :port, :pid, :db
+
+    def start
+      @dir = Dir.mktmpdir("campfire")
+      @port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
+      env = {"DATABASE_PATH" => "#{@dir}/campfire.sqlite3", "SECRET_KEY_BASE" => "s" * 64,
+             "PORT" => @port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "2"}
+      log = {out: ["#{@dir}/log", "a"], err: %i[child out], chdir: ROOT}
+      system(env, "#{ROOT}/#{COMMAND}", "migrate", **log) or abort "migrate failed:\n#{self.log}"
+      @db = SQLite3::Database.new(env["DATABASE_PATH"])
+      @db.busy_timeout = 5000
+      seed
+      @pid = spawn(env, "#{ROOT}/#{COMMAND}", **log)
+      200.times { up? ? return : sleep(0.05) }
+      abort "server did not start:\n#{self.log}"
+    end
+
+    def stop
+      Process.kill("TERM", @pid)
+      Process.wait(@pid)
+      FileUtils.rm_rf(@dir)
+    end
+
+    def log = File.read("#{@dir}/log")
+    def workers = `pgrep -P #{@pid}`.split
+
+    # Ada is in both rooms, Eve only in Lobby.
+    def seed
+      digest = BCrypt::Password.create(PASSWORD, cost: 5).to_s
+      [[1, "Ada"], [2, "Eve"]].each do |id, name|
+        insert(:users, id: id, name: name, email_address: "#{name.downcase}@example.test", password_digest: digest)
+      end
+      [[1, "Private", "Rooms::Closed"], [2, "Lobby", "Rooms::Open"]].each do |id, name, type|
+        insert(:rooms, id: id, name: name, type: type, creator_id: 1)
+      end
+      [[1, 1], [2, 1], [2, 2]].each { |room, user| insert(:memberships, room_id: room, user_id: user) }
+    end
+
+    def insert(table, **values)
+      values = {created_at: NOW, updated_at: NOW}.merge(values)
+      @db.execute("INSERT INTO #{table} (#{values.keys.join(", ")}) VALUES (#{(["?"] * values.size).join(", ")})", values.values)
+      @db.last_insert_row_id
+    end
+
+    private
+
+    def up?
+      Net::HTTP.get_response("127.0.0.1", "/up", @port).code == "200"
+    rescue SystemCallError
+      false
+    end
+  end
+end

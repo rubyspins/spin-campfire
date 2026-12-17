@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# bin/test [native|cruby] [test/FILE.rb ...]: runs test/ over HTTP against one or both runtimes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+runtimes="cruby native"
+case "${1:-}" in native|cruby) runtimes=$1; shift ;; esac
+files=("$@")
+[ ${#files[@]} -gt 0 ] || files=(test/*_test.rb)
+bin/views --check
+for runtime in $runtimes; do
+  echo "== $runtime"
+  CAMPFIRE_RUNTIME=$runtime bundle exec ruby -Itest -e 'ARGV.each { |file| require File.expand_path(file) }' "${files[@]}"
+done

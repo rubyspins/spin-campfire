@@ -1,0 +1,5 @@
+<%# locals: (query:, messages:) %>
+<h1>Search: <%= query %></h1>
+<% messages.each do |message| %>
+<%== Views.messages_message(message: message) %>
+<% end %>
