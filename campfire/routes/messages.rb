@@ -3,6 +3,8 @@
 require "securerandom"
 require_relative "../app"
 require_relative "../content"
+require_relative "../media"
+require_relative "../store/files"
 require_relative "../store/rooms"
 require_relative "../store/messages"
 
@@ -13,17 +15,38 @@ module Campfire
     MAX_BOOST = 16
     MAX_QUERY = 500
 
-    post "/rooms/:id(int)/messages", max_body: MAX_MESSAGE_BODY do |id|
+    post "/rooms/:id(int)/messages", max_body: Store::Files::MAX_BODY_BYTES do |id|
       user_id = current_user_id
       unless Store::Rooms.member?(user_id, id)
         status 404
         html Views.messages_room_not_found
         next
       end
-      content = submitted_content
       client_id = form["message[client_message_id]"].to_s
       client_id = SecureRandom.uuid if client_id.empty?
       halt 422, {error: "client_message_id"} if client_id.bytesize > 128 || !client_id.valid_encoding?
+      file = upload("message[attachment]") || upload("attachment")
+      if file
+        staged = nil
+        posted = nil
+        begin
+          staged = Store::Files.stage(file)
+          meta = Media.analyze(staged.path, staged.content_type)
+          posted = Store::Messages.create_attachment(id, user_id, client_id, staged, meta)
+          staged = nil
+        rescue Store::Files::TooLargeError
+          halt 413, {error: "too_large"}
+        ensure
+          Store::Files.discard(staged) unless staged.nil?
+        end
+        if posted.created
+          Media.prepare_thumbnail(posted.blob) unless posted.blob.nil?
+          announce(id, "create", posted.id)
+        end
+        message = Store::Messages.find(posted.id)
+        next turbo_streams Views.turbo_stream("append", "messages_room_#{id}", Views.messages_message(message: message, base_url: base_url))
+      end
+      content = submitted_content
       posted = Store::Messages.create(id, user_id, client_id, content.html, content.text)
       announce(id, "create", posted.id) if posted.created
       message = Store::Messages.find(posted.id)

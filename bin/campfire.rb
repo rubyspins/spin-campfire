@@ -6,6 +6,7 @@ require_relative "../campfire/routes/sessions"
 require_relative "../campfire/routes/accounts"
 require_relative "../campfire/routes/rooms"
 require_relative "../campfire/routes/messages"
+require_relative "../campfire/routes/media"
 require_relative "../campfire/routes/cable"
 require_relative "../campfire/routes/frontend"
 

@@ -38,6 +38,8 @@ module Campfire
       return if File.directory?(dir)
       make_directory(File.dirname(dir))
       Dir.mkdir(dir)
+    rescue SystemCallError
+      raise unless File.directory?(dir) # another worker made it first
     end
 
     # Timestamps as Rails writes them: UTC, microseconds.
