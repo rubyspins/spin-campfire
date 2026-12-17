@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "database"
+require_relative "files"
 require_relative "../ui/models"
 
 module Campfire
@@ -134,9 +135,16 @@ module Campfire
         end
         messages = Store.db[:messages]
         loop do
-          ids = Store.rows("SELECT id FROM messages WHERE room_id = ? LIMIT ?", [room_id, BATCH]).map { |row| row["id"].to_i }
+          ids = []
+          blob_ids = []
+          Store.db.transaction(immediate: true) do
+            ids = Store.rows("SELECT id FROM messages WHERE room_id = ? LIMIT ?", [room_id, BATCH]).map { |row| row["id"].to_i }
+            next if ids.empty?
+            blob_ids = Files.blob_ids_for_messages(ids)
+            messages.where(id: ids).delete
+          end
           break if ids.empty?
-          messages.where(id: ids).delete
+          Files.purge_blobs(blob_ids) unless blob_ids.empty?
         end
         Store.db[:rooms].where(id: room_id).delete
         Change.new(room_id, [], lost)
