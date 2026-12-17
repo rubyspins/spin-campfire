@@ -1,5 +1,5 @@
-# Builds the container image and checks that it starts on an empty volume, answers and stops.
-# Pushes to no registry.
+# Builds the container image and checks that it starts on an empty volume, answers, passes the
+# shared browser run and stops. Pushes to no registry.
 name: Image
 on:
   pull_request:
@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  VERIFICATION_REV: ec02debb3e44f40b8778a6a42db3c4515b2f9eaf # once-campfire-verification main
 jobs:
   image:
     runs-on: ubuntu-24.04
@@ -35,6 +37,28 @@ jobs:
           for i in $(seq 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/up && break; sleep 1; done
           curl -fsS http://127.0.0.1:3000/up | grep -q green
           curl -fsS http://127.0.0.1:3000/first_run | grep -q 'Set up Campfire'
+      # The shared browser run from once-campfire-verification, on the still empty app.
+      - uses: actions/checkout@v4
+        with:
+          repository: roundhouse-rb/once-campfire-verification
+          ref: ${{ env.VERIFICATION_REV }}
+          path: verification
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: verification/package-lock.json
+      - run: npm ci
+        working-directory: verification
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu-24.04-${{ hashFiles('verification/package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+        working-directory: verification
+      - name: Browser run
+        run: bin/browser --base http://127.0.0.1:3000
+        working-directory: verification
       - name: Stop within 10 seconds
         run: |
           start=$(date +%s)
