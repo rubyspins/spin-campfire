@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "spin-off"
-require "fileutils"
 require_relative "schema"
 
 module Campfire
@@ -27,11 +26,18 @@ module Campfire
     # Creates a missing schema and refreshes the index and triggers. Safe on a Rails database. Closes
     # its connection: SQLite fails with "locking protocol" in workers forked while one is open.
     def self.prepare
-      FileUtils.mkdir_p(File.dirname(path))
+      make_directory(File.dirname(path))
       db.run(Schema::TABLES)
       db.run(Schema::INDEXES)
       db.run(Schema::TRIGGERS)
       close
+    end
+
+    # FileUtils.mkdir_p, without compiling all of fileutils into the native binary for it.
+    def self.make_directory(dir)
+      return if File.directory?(dir)
+      make_directory(File.dirname(dir))
+      Dir.mkdir(dir)
     end
 
     # Timestamps as Rails writes them: UTC, microseconds.

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "road"
-require "zlib"
 require_relative "assets"
 require_relative "models"
 require_relative "rich_text"
@@ -49,8 +48,18 @@ module Views
       %(<img src="#{user.avatar_url}" aria-hidden="true" width="48" height="48"#{loading}></a>)
   end
 
+  # Zlib.crc32, without compiling all of zlib into the native binary for it.
+  def self.crc32(text)
+    crc = 0xffffffff
+    text.each_byte do |byte|
+      crc ^= byte
+      8.times { crc = crc.odd? ? (crc >> 1) ^ 0xedb88320 : crc >> 1 }
+    end
+    crc ^ 0xffffffff
+  end
+
   def self.initials_svg(user)
-    color = AVATAR_COLORS[Zlib.crc32(user.id.to_s) % AVATAR_COLORS.length]
+    color = AVATAR_COLORS[crc32(user.id.to_s) % AVATAR_COLORS.length]
     initials = user.initials
     spacing = initials.length >= 3 ? %(textLength="85%" lengthAdjust="spacingAndGlyphs") : ""
     %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="avatar" aria-hidden="true">) +

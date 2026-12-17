@@ -40,6 +40,8 @@ After merging `main` into your branch, run `bin/views` again: `campfire/views.rb
 
 So every branch of your code needs a test over HTTP.
 
+A `require` compiles the whole library, so check `bin/build` in the CI log after adding one. `uri`, `zlib` and `fileutils` together made up a third of the generated C.
+
 ## Rules
 
 - No AI attribution in commits or pull requests.
