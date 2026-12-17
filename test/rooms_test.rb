@@ -134,12 +134,12 @@ class RoomsTest < CampfireTest
   end
 
   def test_only_administrators_create_rooms_when_the_account_says_so
-    Server.insert(:accounts, name: "Strict", join_code: "a", settings: %({"restrict_room_creation_to_administrators":true}))
+    Server.db.execute("UPDATE accounts SET settings = ?", [%({"restrict_room_creation_to_administrators":true})])
     assert_equal "403", get("/rooms/opens/new", as: @ada).code
     assert_equal "403", post("/rooms/closeds", fields("No"), as: @ada).code
     assert_equal "303", post("/rooms/directs", people(2), as: @ada).code
   ensure
-    Server.db.execute("DELETE FROM accounts")
+    Server.db.execute("UPDATE accounts SET settings = NULL")
   end
 
   def test_refuses_bad_names

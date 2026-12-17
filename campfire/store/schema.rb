@@ -81,8 +81,14 @@ module Campfire
         CREATE TABLE IF NOT EXISTS "ar_internal_metadata" ("key" varchar NOT NULL PRIMARY KEY, "value" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL);
       SQL
 
-      # Not in Rails' schema. Finds a page of a room's messages without sorting the room.
-      INDEXES = %(CREATE INDEX IF NOT EXISTS "campfire_messages_by_time" ON "messages" ("room_id", "created_at", "id"))
+      # Not in Rails' schema. The index finds a page of a room's messages without sorting the
+      # room. The table counts sign-in attempts per address, where every worker sees them; Rails
+      # keeps them in its cache.
+      INDEXES = <<~'SQL'
+        CREATE INDEX IF NOT EXISTS "campfire_messages_by_time" ON "messages" ("room_id", "created_at", "id");
+        CREATE TABLE IF NOT EXISTS "campfire_sign_in_attempts" ("ip_address" varchar PRIMARY KEY NOT NULL, "period" integer NOT NULL, "attempts" integer NOT NULL);
+        CREATE INDEX IF NOT EXISTS "campfire_sign_in_attempts_by_period" ON "campfire_sign_in_attempts" ("period");
+      SQL
 
       TRIGGERS = <<~'SQL'
       -- Rails does these in Ruby, one UPDATE per callback. Here SQLite runs them inside the write

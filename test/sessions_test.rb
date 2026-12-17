@@ -39,4 +39,78 @@ class SessionsTest < CampfireTest
     assert_equal "422", post("/rooms/1/messages", form, as: cookie, sec_fetch_site: "cross-site").code
     assert_equal "200", post("/rooms/1/messages", form, as: cookie, sec_fetch_site: "same-origin").code
   end
+
+  def test_refuses_writes_from_another_sites_origin
+    cookie = sign_in("ada")
+    form = {"message[body]" => "from an old browser"}
+    ["https://evil.test", "null", "http://127.0.0.1"].each do |origin|
+      assert_equal "422", post("/rooms/1/messages", form, as: cookie, origin: origin).code, origin
+    end
+    assert_equal "200", post("/rooms/1/messages", form, as: cookie, origin: "http://127.0.0.1:#{Server.port}").code
+  end
+
+  def test_returns_to_the_page_asked_for
+    asked = get("/rooms/2?from=bookmark")
+    assert_equal "/session/new", asked["location"]
+    res = post("/session", credentials("ada"), as: asked["set-cookie"].split(";").first)
+    assert_equal ["303", "/rooms/2?from=bookmark"], [res.code, res["location"]]
+  end
+
+  def test_returns_only_to_this_site
+    ["//evil.test/rooms/1", "/\\evil.test/rooms/1", "//rooms/1"].each do |path|
+      asked = get(path)
+      cookie = asked["set-cookie"].to_s.split(";").first
+      assert_equal "/", post("/session", credentials("ada"), as: cookie)["location"], path
+    end
+  end
+
+  def test_limits_failed_attempts_per_address_across_workers
+    assert_equal 2, Server.workers.size
+    address = {x_forwarded_for: "203.0.113.7"}
+    wrong = {email_address: "nobody@example.test", password: "guess"}
+    codes = Array.new(12) { Thread.new { post("/session", wrong, **address).code } }.map(&:value)
+    assert_equal ["401"] * 10 + ["429"] * 2, codes.sort
+    refused = post("/session", credentials("ada"), **address)
+    assert_equal "429", refused.code
+    assert_includes refused.body, "Too many attempts"
+    assert_equal "303", post("/session", credentials("ada"), x_forwarded_for: "203.0.113.8").code
+  end
+
+  def test_a_successful_sign_in_does_not_count
+    address = {x_forwarded_for: "203.0.113.9"}
+    12.times { assert_equal "303", post("/session", credentials("eve"), **address).code }
+  end
+
+  def test_refuses_writes_from_a_banned_address
+    ban = Server.insert(:bans, ip_address: "198.51.100.9", user_id: 2)
+    cookie = sign_in("ada")
+    banned = {x_forwarded_for: "198.51.100.9"}
+    assert_equal "429", post("/rooms/1/messages", {"message[body]" => "hi"}, as: cookie, **banned).code
+    assert_equal "429", post("/session", credentials("ada"), **banned).code
+    assert_equal "200", get("/rooms/1", as: cookie, **banned).code
+    assert_equal "200", post("/rooms/1/messages", {"message[body]" => "hi"}, as: cookie, x_forwarded_for: "198.51.100.10").code
+  ensure
+    Server.db.execute("DELETE FROM bans WHERE id = ?", [ban])
+  end
+
+  def test_marks_the_session_active_at_most_once_an_hour
+    cookie = sign_in("ada")
+    id = Server.db.execute("SELECT MAX(id) FROM sessions").flatten.first
+    recent = (Time.now.utc - 1800).strftime("%Y-%m-%d %H:%M:%S.%6N")
+    [[recent, true], [Server::NOW, false]].each do |time, kept|
+      Server.db.execute("UPDATE sessions SET last_active_at = ? WHERE id = ?", [time, id])
+      get("/rooms/1", as: cookie)
+      seen = Server.db.execute("SELECT last_active_at FROM sessions WHERE id = ?", [id]).flatten.first
+      assert_equal kept, seen == time, time
+    end
+  end
+
+  def test_the_cookie_is_not_secure_when_ssl_is_off
+    res = post("/session", credentials("ada"))
+    refute_match(/secure/i, res["set-cookie"])
+  end
+
+  private
+
+  def credentials(name) = {email_address: "#{name}@example.test", password: Server::PASSWORD}
 end

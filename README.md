@@ -31,7 +31,9 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 ```
 
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to
-`storage/db/production.sqlite3` and `PUBLIC_DIR`, which holds the assets, to `public`. There is no first-run setup yet, so a new database has no users.
+`storage/db/production.sqlite3` and `PUBLIC_DIR`, which holds the assets, to `public`. On a new
+database, `/first_run` creates the account and its administrator, who invites people with the
+account's join link. The session cookie is `Secure`: without TLS in front, set `DISABLE_SSL=true`.
 
 ## Layout
 
