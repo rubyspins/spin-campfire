@@ -14,7 +14,7 @@ templates() {
   : "${SPINEL_ROOT:?set SPINEL_ROOT to the checkout bin/build uses}"
   mkdir -p build/test
   # shellcheck disable=SC2046
-  PATH="$SPINEL_ROOT/bin:$PATH"; spinel $(spin flags) test/templates.rb -o build/test/templates
+  PATH="$SPINEL_ROOT/bin:$PATH"; spinel $(spin flags) -O 0 test/templates.rb -o build/test/templates
 }
 
 for runtime in $runtimes; do
