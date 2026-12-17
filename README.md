@@ -51,7 +51,7 @@ bans go by the first, and without it everyone counts as one address.
 | Path | Holds |
 | --- | --- |
 | `campfire/routes/` | One file per area, with a matching file in `test/` |
-| `campfire/store/` | SQL, schema and triggers |
+| `campfire/store/` | Queries, schema and triggers |
 | `campfire/cable/` | Action Cable protocol and channels. Routes tell open pages what changed through `Live` |
 | `campfire/ui/` | What templates read (`models.rb`) and call (`helpers.rb`). No queries |
 | `views/` | Templates. `bin/generate` compiles them into `campfire/views.rb`, and setup, build and test run it |

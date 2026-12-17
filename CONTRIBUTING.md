@@ -31,6 +31,11 @@ The native build needs Spinel, which takes over 10 minutes to compile. You don't
 
 `campfire/views.rb` and `campfire/ui/assets.rb` are generated, not in Git. After editing a template, run `bin/generate` before starting the app.
 
+## Style
+
+- Plain `def`s, no `def self.`: a module starts with `extend self`. Route helpers go in a module above the routes, which `App` takes with `extend`.
+- Queries on one table use Spinoff: `Store[:users].where(id: id).update(name: name)`. Joins, full-text search and what runs for every delivered message stay SQL, through `Store.rows`.
+
 ## What native builds don't allow
 
 - `method_missing`, `define_method`, `instance_exec`, computed `send`.

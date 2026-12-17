@@ -10,7 +10,57 @@ require_relative "accounts"
 require_relative "users"
 
 module Campfire
+  module SettingsHelpers
+    # The logo, the name and the room setting each come from a form of their own.
+    def update_account
+      administrator!
+      values = form
+      if values.key?("account[name]")
+        name = stripped(values["account[name]"].to_s)
+        halt 422, {error: "name"} unless name.valid_encoding? && !name.empty? && name.length <= 100
+        Store::Settings.rename_account(name)
+      end
+      setting = values["account[settings][restrict_room_creation_to_administrators]"].to_s
+      Store::Settings.restrict_room_creation(setting == "true" || setting == "1") unless setting.empty?
+      save_logo
+      redirect "/account/edit", 303
+    end
+
+    # Keeps the picture sent with the form. Anything but an image is ignored.
+    def save_logo
+      file = upload("account[logo]")
+      return if file.nil?
+      staged = Store::Files.stage(file)
+      return Store::Files.discard(staged) unless Media.image_type?(staged.content_type)
+      metadata = JSON.generate(Media.analyze(staged.path, staged.content_type))
+      Store::Files.replace_attachment("Account", Store::Settings.account_id, "logo", staged, metadata)
+      Store::Settings.touch_account
+    end
+
+    # The form sends "member", then "administrator" when the box is ticked.
+    def change_role(id)
+      administrator!
+      person = Store::Users.find(id)
+      not_found! if person.nil? || person.bot? || !person.active?
+      role = form["user[role]"].to_s
+      halt 422, {error: "role"} unless role == "member" || role == "administrator"
+      done = Store::Settings.set_role(id, role == "administrator" ? Store::Settings::ADMINISTRATOR : Store::Settings::MEMBER)
+      halt 422, {error: "last_administrator"} unless done
+      redirect "/account/edit", 303
+    end
+
+    def update_custom_styles
+      administrator!
+      css = form["account[custom_styles]"].to_s
+      halt 422, {error: "custom_styles"} unless css.valid_encoding? && css.bytesize <= App::MAX_CUSTOM_STYLES
+      Store::Settings.save_custom_styles(css)
+      redirect "/account/custom_styles/edit", 303
+    end
+  end
+
   class App < Road
+    extend SettingsHelpers
+
     MAX_CUSTOM_STYLES = 100_000
 
     get("/account") { redirect "/account/edit" }
@@ -82,52 +132,6 @@ module Campfire
       content_type "text/css; charset=utf-8"
       res.body = Store::Accounts.current.custom_styles
       nil
-    end
-
-    # The logo, the name and the room setting each come from a form of their own.
-    def self.update_account
-      administrator!
-      values = form
-      if values.key?("account[name]")
-        name = stripped(values["account[name]"].to_s)
-        halt 422, {error: "name"} unless name.valid_encoding? && !name.empty? && name.length <= 100
-        Store::Settings.rename_account(name)
-      end
-      setting = values["account[settings][restrict_room_creation_to_administrators]"].to_s
-      Store::Settings.restrict_room_creation(setting == "true" || setting == "1") unless setting.empty?
-      save_logo
-      redirect "/account/edit", 303
-    end
-
-    # Keeps the picture sent with the form. Anything but an image is ignored.
-    def self.save_logo
-      file = upload("account[logo]")
-      return if file.nil?
-      staged = Store::Files.stage(file)
-      return Store::Files.discard(staged) unless Media.image_type?(staged.content_type)
-      metadata = JSON.generate(Media.analyze(staged.path, staged.content_type))
-      Store::Files.replace_attachment("Account", Store::Settings.account_id, "logo", staged, metadata)
-      Store::Settings.touch_account
-    end
-
-    # The form sends "member", then "administrator" when the box is ticked.
-    def self.change_role(id)
-      administrator!
-      person = Store::Users.find(id)
-      not_found! if person.nil? || person.bot? || !person.active?
-      role = form["user[role]"].to_s
-      halt 422, {error: "role"} unless role == "member" || role == "administrator"
-      done = Store::Settings.set_role(id, role == "administrator" ? Store::Settings::ADMINISTRATOR : Store::Settings::MEMBER)
-      halt 422, {error: "last_administrator"} unless done
-      redirect "/account/edit", 303
-    end
-
-    def self.update_custom_styles
-      administrator!
-      css = form["account[custom_styles]"].to_s
-      halt 422, {error: "custom_styles"} unless css.valid_encoding? && css.bytesize <= MAX_CUSTOM_STYLES
-      Store::Settings.save_custom_styles(css)
-      redirect "/account/custom_styles/edit", 303
     end
   end
 end

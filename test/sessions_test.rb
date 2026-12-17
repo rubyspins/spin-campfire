@@ -71,6 +71,8 @@ class SessionsTest < CampfireTest
   def test_limits_failed_attempts_per_address_across_workers
     assert_equal 2, Server.workers.size
     address = {x_forwarded_for: "203.0.113.7"}
+    left = 180 - (Time.now.to_i % 180) # the count starts over every three minutes
+    sleep left if left < 10
     wrong = {email_address: "nobody@example.test", password: "guess"}
     codes = Array.new(12) { Thread.new { post("/session", wrong, **address).code } }.map(&:value)
     assert_equal ["401"] * 10 + ["429"] * 2, codes.sort

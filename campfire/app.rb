@@ -9,8 +9,61 @@ require_relative "ui/helpers"
 require_relative "views"
 
 module Campfire
+  module Helpers
+    # A path on this site, short enough for the session cookie. "//host" and "/\\host" are
+    # other sites to a browser, which also drops tabs and newlines.
+    def local_path?(value)
+      value.bytesize <= 1000 && value.valid_encoding? && value.start_with?("/") && !value.start_with?("//") && !value.include?("\\") && !value.match?(/[\x00-\x1f\x7f]/)
+    end
+
+    # The signed-in user's id, or 0. Looked up on every call, so ending a session is immediate.
+    def current_user_id = Store::Users.id_for_session(session["token"].to_s)
+
+    # What the layout needs about this request. Set its nav, sidebar and footer, then show it.
+    def new_page(title)
+      person = Store::Users.find(current_user_id)
+      page = UI::Page.new(account: Store::Accounts.current, user: person.nil? ? UI::Person.new : person,
+        base_url: base_url, user_agent: header("user-agent").to_s)
+      page.title = title
+      page
+    end
+
+    def show(page, content) = html(Views.layouts_application(page: page, content: content))
+
+    # A piece of a page: alone for the Turbo frame that asked for it, else in the layout.
+    def show_frame(title, content)
+      return html(content) unless header("turbo-frame").to_s.empty?
+      page = new_page(title)
+      page.nav = Views.link_back(page.back)
+      show page, content
+    end
+
+    # Lets the browser keep this answer and ask whether it changed. Call it last.
+    def revalidate(_shown)
+      set_header "cache-control", "private, no-cache"
+      set_header "vary", "cookie, user-agent, turbo-frame"
+      etag Tokens.signature(res.body, "etag")
+      nil
+    end
+
+    # The address people reach the app at. A proxy that ends TLS sends x-forwarded-proto.
+    def base_url
+      scheme = header("x-forwarded-proto").to_s == "https" ? "https" : "http"
+      "#{scheme}://#{header("host")}"
+    end
+
+    # Answers with actions made by Views.turbo_stream for the page to apply.
+    def turbo_streams(body)
+      content_type "text/vnd.turbo-stream.html; charset=utf-8"
+      res.body = body
+      nil
+    end
+  end
+
   # Shared request behaviour. Each area adds its routes in routes/*.rb.
   class App < Road
+    extend Helpers
+
     UNSAFE = %w[POST PUT PATCH DELETE].freeze
     PUBLIC = ["/up", "/first_run", "/session/new", "/session", "/service-worker", "/service-worker.js", "/webmanifest", "/account/logo"].freeze
     # A bot posts with its key in the path and no session. Only this route takes a key.
@@ -51,55 +104,6 @@ module Campfire
         end
         halt 401, {error: "unauthorized"}
       end
-    end
-
-    # A path on this site, short enough for the session cookie. "//host" and "/\\host" are
-    # other sites to a browser, which also drops tabs and newlines.
-    def self.local_path?(value)
-      value.bytesize <= 1000 && value.valid_encoding? && value.start_with?("/") && !value.start_with?("//") && !value.include?("\\") && !value.match?(/[\x00-\x1f\x7f]/)
-    end
-
-    # The signed-in user's id, or 0. Looked up on every call, so ending a session is immediate.
-    def self.current_user_id = Store::Users.id_for_session(session["token"].to_s)
-
-    # What the layout needs about this request. Set its nav, sidebar and footer, then show it.
-    def self.new_page(title)
-      person = Store::Users.find(current_user_id)
-      page = UI::Page.new(account: Store::Accounts.current, user: person.nil? ? UI::Person.new : person,
-        base_url: base_url, user_agent: header("user-agent").to_s)
-      page.title = title
-      page
-    end
-
-    def self.show(page, content) = html(Views.layouts_application(page: page, content: content))
-
-    # A piece of a page: alone for the Turbo frame that asked for it, else in the layout.
-    def self.show_frame(title, content)
-      return html(content) unless header("turbo-frame").to_s.empty?
-      page = new_page(title)
-      page.nav = Views.link_back(page.back)
-      show page, content
-    end
-
-    # Lets the browser keep this answer and ask whether it changed. Call it last.
-    def self.revalidate(_shown)
-      set_header "cache-control", "private, no-cache"
-      set_header "vary", "cookie, user-agent, turbo-frame"
-      etag Tokens.signature(res.body, "etag")
-      nil
-    end
-
-    # The address people reach the app at. A proxy that ends TLS sends x-forwarded-proto.
-    def self.base_url
-      scheme = header("x-forwarded-proto").to_s == "https" ? "https" : "http"
-      "#{scheme}://#{header("host")}"
-    end
-
-    # Answers with actions made by Views.turbo_stream for the page to apply.
-    def self.turbo_streams(body)
-      content_type "text/vnd.turbo-stream.html; charset=utf-8"
-      res.body = body
-      nil
     end
 
     get("/up") { html %(<!DOCTYPE html><html><body style="background-color: green"></body></html>) }

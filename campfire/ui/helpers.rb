@@ -9,6 +9,8 @@ require_relative "translations"
 # Helpers for views/. They return finished HTML, so insert them with <%==. Adapted from
 # Campfire's helpers, copyright 37signals, LLC. MIT.
 module Views
+  extend self
+
   REACTIONS = [
     ["👍", "Thumbs up"], ["👏", "Clapping"], ["👋", "Waving hand"], ["💪", "Muscle"],
     ["❤️", "Red heart"], ["😂", "Face with tears of joy"], ["🎉", "Party popper"], ["🔥", "Fire"]
@@ -28,10 +30,10 @@ module Views
   EDITOR_ACTIONS = "lexxy:change->typing-notifications#start keydown->composer#submitByKeyboard:capture"
   DROP_ACTIONS = "dragenter->drop-target#dragenter dragover->drop-target#dragover drop->drop-target#drop"
 
-  def self.asset(name) = Campfire::UI::Assets::PATHS.fetch(name)
+  def asset(name) = Campfire::UI::Assets::PATHS.fetch(name)
 
   # A decorative image. attributes is trusted HTML.
-  def self.icon(name, size = 0, css = "", attributes = "")
+  def icon(name, size = 0, css = "", attributes = "")
     html = +%(<img src="#{asset(name)}" aria-hidden="true")
     html << %( width="#{size}" height="#{size}") if size > 0
     html << %( class="#{css}") unless css.empty?
@@ -40,16 +42,16 @@ module Views
   end
 
   # An image that stands for a word.
-  def self.symbol(name, alt, size) = %(<img src="#{asset(name)}" alt="#{Road.h(alt)}" width="#{size}" height="#{size}">)
+  def symbol(name, alt, size) = %(<img src="#{asset(name)}" alt="#{Road.h(alt)}" width="#{size}" height="#{size}">)
 
-  def self.avatar(user, lazy = false)
+  def avatar(user, lazy = false)
     loading = lazy ? %( loading="lazy") : ""
     %(<a href="/users/#{user.id}" title="#{Road.h(user.title)}" class="btn avatar" data-turbo-frame="_top">) +
       %(<img src="#{user.avatar_url}" aria-hidden="true" width="48" height="48"#{loading}></a>)
   end
 
   # Zlib.crc32, without compiling all of zlib into the native binary for it.
-  def self.crc32(text)
+  def crc32(text)
     crc = 0xffffffff
     text.each_byte do |byte|
       crc ^= byte
@@ -58,7 +60,7 @@ module Views
     crc ^ 0xffffffff
   end
 
-  def self.initials_svg(user)
+  def initials_svg(user)
     color = AVATAR_COLORS[crc32(user.id.to_s) % AVATAR_COLORS.length]
     initials = user.initials
     spacing = initials.length >= 3 ? %(textLength="85%" lengthAdjust="spacingAndGlyphs") : ""
@@ -68,32 +70,32 @@ module Views
       %(#{Road.h(initials)}</text></svg>)
   end
 
-  def self.account_logo(account, css = "")
+  def account_logo(account, css = "")
     %(<figure class="account-logo avatar #{css}"><img src="#{account.logo_url}" alt="Account logo" width="300" height="300"></figure>)
   end
 
-  def self.link_back(path)
+  def link_back(path)
     %(<a href="#{Road.h(path)}" class="btn">#{icon("arrow-left.svg", 20)}<span class="for-screen-reader">Go Back</span></a>)
   end
 
   # Attributes for a button that copies text.
-  def self.copies(text)
+  def copies(text)
     %(data-controller="copy-to-clipboard" data-action="copy-to-clipboard#copy" data-copy-to-clipboard-success-class="btn--success" ) +
       %(data-copy-to-clipboard-content-value="#{Road.h(text)}")
   end
 
-  def self.shares(url, title, text)
+  def shares(url, title, text)
     %(hidden data-controller="web-share" data-action="web-share#share" data-web-share-url-value="#{Road.h(url)}" ) +
       %(data-web-share-text-value="#{Road.h(text)}" data-web-share-title-value="#{Road.h(title)}")
   end
 
   # Attributes for a link that opens the QR code of url.
-  def self.shows_qr_code(url)
+  def shows_qr_code(url)
     path = "/qr_code/#{[url].pack("m0").tr("+/", "-_")}"
     %(href="#{path}" data-lightbox-target="image" data-action="lightbox#open" data-lightbox-url-value="#{path}")
   end
 
-  def self.translation_button(key)
+  def translation_button(key)
     list = +""
     Campfire::UI::Translations::TEXTS.fetch(key).each do |pair|
       list << "<dt>#{pair[0]}</dt><dd class=\"margin-none\">#{Road.h(pair[1])}</dd>"
@@ -103,44 +105,44 @@ module Views
       %(<div class="language-list-menu shadow" data-popup-target="menu"><dl class="language-list">#{list}</dl></div></details>)
   end
 
-  def self.turbo_stream_from(stream, channel = "Turbo::StreamsChannel")
+  def turbo_stream_from(stream, channel = "Turbo::StreamsChannel")
     %(<turbo-cable-stream-source channel="#{channel}" signed-stream-name="#{Campfire::Tokens.generate(stream, "stream")}"></turbo-cable-stream-source>)
   end
 
   # attributes is trusted HTML: "maintain_scroll" keeps the reader where they are.
-  def self.turbo_stream(action, target, content, attributes = "")
+  def turbo_stream(action, target, content, attributes = "")
     %(<turbo-stream action="#{action}" target="#{Road.h(target)}" #{attributes}><template>#{content}</template></turbo-stream>)
   end
 
-  def self.messages_list(messages, viewer_url)
+  def messages_list(messages, viewer_url)
     html = +""
     messages.each { |message| html << messages_message(message: message, base_url: viewer_url) }
     html
   end
 
   # Custom styles come from an administrator, but must not close the element.
-  def self.style_text(css) = css.gsub(/<\/style/i, "<\\/style")
+  def style_text(css) = css.gsub(/<\/style/i, "<\\/style")
 
-  def self.emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
+  def emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
 
-  def self.truncate(text, length) = text.length > length ? "#{text[0, length - 1]}…" : text
+  def truncate(text, length) = text.length > length ? "#{text[0, length - 1]}…" : text
 
-  def self.query(text) = Road.query_component(text)
+  def query(text) = Road.query_component(text)
 
-  def self.message_content(message)
+  def message_content(message)
     return attachment_content(message.attachment) unless message.attachment.nil?
     sound = message.sound
     return sound_content(sound) unless sound.nil?
     %(<div class="lexxy-content">#{Campfire::UI::RichText.render(message.body)}</div>)
   end
 
-  def self.sound_content(sound)
+  def sound_content(sound)
     shown = sound.image.empty? ? Road.h(sound.text) : %(<img src="#{asset(sound.image)}" width="#{sound.width}" height="#{sound.height}" class="align--middle">)
     %(<div class="sound" data-controller="sound" data-action="messages:play->sound#play" data-sound-url-value="#{asset("#{sound.name}.mp3")}">) +
       %(<button class="btn btn--plain" data-action="sound#play">🔊</button>#{shown}</div>)
   end
 
-  def self.attachment_content(file)
+  def attachment_content(file)
     return messages_attachment_link(file: file) unless file.video? || file.preview
     width = file.width
     height = file.height

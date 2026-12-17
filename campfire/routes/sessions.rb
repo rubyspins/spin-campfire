@@ -4,7 +4,27 @@ require_relative "../app"
 require_relative "../cable/live"
 
 module Campfire
+  module SessionHelpers
+    # Signs user_id in, ending the session this browser had.
+    def start_session(user_id)
+      before = current_user_id
+      Store::Users.end_session(session["token"].to_s)
+      Cable::Live.sessions_ended(before) if before > 0
+      session["token"] = Store::Users.start_session(user_id, ip.to_s, header("user-agent").to_s)
+    end
+
+    def sign_in_refused(code, alert, email)
+      status code
+      page = new_page("Sign in")
+      page.alert = alert
+      show page, Views.sessions_new(page: page, email: email)
+      halt
+    end
+  end
+
   class App < Road
+    extend SessionHelpers
+
     get "/session/new" do
       redirect "/first_run" unless Store::Accounts.exists?
       page = new_page("Sign in")
@@ -32,22 +52,6 @@ module Campfire
       Cable::Live.sessions_ended(user_id)
       session.delete("token")
       redirect "/session/new", 303
-    end
-
-    # Signs user_id in, ending the session this browser had.
-    def self.start_session(user_id)
-      before = current_user_id
-      Store::Users.end_session(session["token"].to_s)
-      Cable::Live.sessions_ended(before) if before > 0
-      session["token"] = Store::Users.start_session(user_id, ip.to_s, header("user-agent").to_s)
-    end
-
-    def self.sign_in_refused(code, alert, email)
-      status code
-      page = new_page("Sign in")
-      page.alert = alert
-      show page, Views.sessions_new(page: page, email: email)
-      halt
     end
   end
 end

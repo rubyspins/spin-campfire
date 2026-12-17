@@ -11,8 +11,59 @@ require_relative "messages"
 require_relative "users"
 
 module Campfire
-  class App < Road
+  module BotHelpers
     MAX_WEBHOOK_URL = 2000
+
+    def bot_page(title, back)
+      page = new_page(title)
+      page.back = back
+      page.nav = Views.link_back(back)
+      page
+    end
+
+    def find_bot(id)
+      bot = Store::Bots.find(id)
+      not_found! if bot.nil?
+      bot
+    end
+
+    def update_bot(id)
+      administrator!
+      find_bot(id)
+      Store::Bots.update(id, bot_name, webhook_url)
+      save_avatar id
+      redirect "/account/bots", 303
+    end
+
+    def new_bot_key(id)
+      administrator!
+      find_bot(id)
+      Store::Bots.new_key(id)
+      redirect "/account/bots/#{id}/edit", 303
+    end
+
+    def bot_name
+      name = person_name
+      halt 422, {error: "name"} unless name.valid_encoding? && !name.empty? && name.length <= 100
+      name
+    end
+
+    # Kept for outgoing webhooks, which this port doesn't send yet.
+    def webhook_url
+      url = person_value("user[webhook_url]")
+      halt 422, {error: "webhook_url"} unless url.empty? || (url.bytesize <= MAX_WEBHOOK_URL && url.match?(%r{\Ahttps?://[^\s]+\z}i))
+      url
+    end
+
+    def person_value(name)
+      value = stripped(form[name].to_s)
+      halt 422, {error: "encoding"} unless value.valid_encoding?
+      value
+    end
+  end
+
+  class App < Road
+    extend BotHelpers
 
     get "/account/bots" do
       administrator!
@@ -66,53 +117,6 @@ module Campfire
       status 201
       set_header "location", "#{base_url}/rooms/#{id}/messages/#{posted.id}"
       text ""
-    end
-
-    def self.bot_page(title, back)
-      page = new_page(title)
-      page.back = back
-      page.nav = Views.link_back(back)
-      page
-    end
-
-    def self.find_bot(id)
-      bot = Store::Bots.find(id)
-      not_found! if bot.nil?
-      bot
-    end
-
-    def self.update_bot(id)
-      administrator!
-      find_bot(id)
-      Store::Bots.update(id, bot_name, webhook_url)
-      save_avatar id
-      redirect "/account/bots", 303
-    end
-
-    def self.new_bot_key(id)
-      administrator!
-      find_bot(id)
-      Store::Bots.new_key(id)
-      redirect "/account/bots/#{id}/edit", 303
-    end
-
-    def self.bot_name
-      name = person_name
-      halt 422, {error: "name"} unless name.valid_encoding? && !name.empty? && name.length <= 100
-      name
-    end
-
-    # Kept for outgoing webhooks, which this port doesn't send yet.
-    def self.webhook_url
-      url = person_value("user[webhook_url]")
-      halt 422, {error: "webhook_url"} unless url.empty? || (url.bytesize <= MAX_WEBHOOK_URL && url.match?(%r{\Ahttps?://[^\s]+\z}i))
-      url
-    end
-
-    def self.person_value(name)
-      value = stripped(form[name].to_s)
-      halt 422, {error: "encoding"} unless value.valid_encoding?
-      value
     end
   end
 end
