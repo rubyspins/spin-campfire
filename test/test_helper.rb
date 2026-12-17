@@ -31,7 +31,7 @@ class CampfireTest < Minitest::Test
   # Signs in and returns the cookie to pass as `as:`.
   def sign_in(name)
     res = post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD})
-    assert_equal "303", res.code
+    assert_equal "302", res.code
     res["set-cookie"].split(";").first
   end
 

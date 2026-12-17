@@ -47,7 +47,7 @@ module Campfire
     end
 
     get "/users/:token/avatar" do |token|
-      user_id = Tokens.verify(token, "avatar").to_i
+      user_id = Tokens.avatar_user(token)
       person = user_id > 0 ? Store::Users.find(user_id) : nil
       not_found! if person.nil?
       blob = Store::Files.find_attached_blob("User", person.id, "avatar")

@@ -107,7 +107,7 @@ module Campfire
 
       # The name behind a mention's signed id, or "".
       def mentioned_name(sgid)
-        person = find(Tokens.verify(sgid, "mention").to_i)
+        person = find(Tokens.mentioned_user(sgid))
         person.nil? ? "" : person.name
       end
 

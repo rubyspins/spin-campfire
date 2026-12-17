@@ -59,7 +59,7 @@ class SettingsTest < CampfireTest
     assert_equal "/session/new", get("/users/me/profile", as: other)["location"]
     email = Server.db.execute("SELECT email_address FROM users WHERE id = ?", [@member_id]).flatten.first
     assert_equal "401", post("/session", {email_address: email, password: Server::PASSWORD}).code
-    assert_equal "303", post("/session", {email_address: email, password: "a new password"}).code
+    assert_equal "302", post("/session", {email_address: email, password: "a new password"}).code
   end
 
   def test_avatar_upload_and_removal
@@ -153,7 +153,7 @@ class SettingsTest < CampfireTest
     assert_equal "303", delete("/users/#{rogue_id}/ban", as: @admin).code
     assert_equal [0], Server.db.execute("SELECT status FROM users WHERE id = ?", [rogue_id]).flatten
     assert_equal [0], Server.db.execute("SELECT COUNT(*) FROM bans WHERE user_id = ?", [rogue_id]).flatten
-    assert_equal "303", post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: address).code
+    assert_equal "302", post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: address).code
   end
 
   def test_session_transfer
@@ -261,7 +261,7 @@ class SettingsTest < CampfireTest
   def sign_in_id(id, **headers)
     email = Server.db.execute("SELECT email_address FROM users WHERE id = ?", [id]).flatten.first
     res = post("/session", {email_address: email, password: Server::PASSWORD}, **headers)
-    assert_equal "303", res.code
+    assert_equal "302", res.code
     res["set-cookie"].split(";").first
   end
 

@@ -51,4 +51,12 @@ class FrontendTest < CampfireTest
     assert_equal "404", get(link.sub("--", "--0"), as: ada).code
     assert_equal "404", get("/users/1/avatar", as: ada).code
   end
+
+  def test_avatars_open_from_rails_signed_ids
+    ada = sign_in("ada")
+    # Signed by Rails 8 for user 1 (Ada) with SECRET_KEY_BASE "s" * 64, as Rails' pages link avatars.
+    rails = "eyJfcmFpbHMiOnsiZGF0YSI6MSwicHVyIjoidXNlci9hdmF0YXIifX0--1ffffbe5eb60a5dc275b43173094b10a5513390a65d6b45510bed9af4a237eb2"
+    assert_includes get("/users/#{rails}/avatar", as: ada).body, ">A</text>"
+    assert_equal "404", get("/users/#{rails.sub("--1", "--2")}/avatar", as: ada).code
+  end
 end

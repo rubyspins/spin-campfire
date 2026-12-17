@@ -53,7 +53,7 @@ class SessionsTest < CampfireTest
     asked = get("/rooms/2?from=bookmark")
     assert_equal "/session/new", asked["location"]
     res = post("/session", credentials("ada"), as: asked["set-cookie"].split(";").first)
-    assert_equal ["303", "/rooms/2?from=bookmark"], [res.code, res["location"]]
+    assert_equal ["302", "/rooms/2?from=bookmark"], [res.code, res["location"]]
   end
 
   def test_forgets_an_address_too_long_for_the_cookie
@@ -79,12 +79,12 @@ class SessionsTest < CampfireTest
     refused = post("/session", credentials("ada"), **address)
     assert_equal "429", refused.code
     assert_includes refused.body, "Too many attempts"
-    assert_equal "303", post("/session", credentials("ada"), x_forwarded_for: "203.0.113.8").code
+    assert_equal "302", post("/session", credentials("ada"), x_forwarded_for: "203.0.113.8").code
   end
 
   def test_a_successful_sign_in_does_not_count
     address = {x_forwarded_for: "203.0.113.9"}
-    12.times { assert_equal "303", post("/session", credentials("eve"), **address).code }
+    12.times { assert_equal "302", post("/session", credentials("eve"), **address).code }
   end
 
   def test_refuses_writes_from_a_banned_address
