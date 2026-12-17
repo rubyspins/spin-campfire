@@ -31,6 +31,13 @@ bin/test                         # both runtimes; or: bin/test cruby test/rooms_
 SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 ```
 
+Or in a container (Podman or Docker), with its data in a volume. `HTTP_PORT` changes the port inside from 80:
+
+```sh
+podman build -t campfire .
+podman run -p 3000:80 -v campfire:/rails/storage -e SECRET_KEY_BASE=$(openssl rand -hex 32) campfire
+```
+
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to
 `storage/db/production.sqlite3`, `STORAGE_PATH` to the `files` directory beside `db`, and
 `PUBLIC_DIR`, which holds the assets, to `public`. `MAX_UPLOAD_BYTES` is 25 MiB. On a new database, `/first_run` creates the account and its administrator, who invites people with the
