@@ -3,6 +3,7 @@
 # campfire          prepare the database, then serve (PORT, BIND, WORKERS)
 # campfire migrate  prepare the database and exit
 require_relative "../campfire/routes/sessions"
+require_relative "../campfire/routes/accounts"
 require_relative "../campfire/routes/rooms"
 require_relative "../campfire/routes/messages"
 require_relative "../campfire/routes/cable"

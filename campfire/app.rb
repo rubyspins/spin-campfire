@@ -12,29 +12,48 @@ module Campfire
   # Shared request behaviour. Each area adds its routes in routes/*.rb.
   class App < Road
     UNSAFE = %w[POST PUT PATCH DELETE].freeze
-    PUBLIC = ["/up", "/session/new", "/session", "/service-worker", "/service-worker.js", "/webmanifest", "/account/logo"].freeze
+    PUBLIC = ["/up", "/first_run", "/session/new", "/session", "/service-worker", "/service-worker.js", "/webmanifest", "/account/logo"].freeze
     POLICY = "default-src 'self'; script-src 'self' #{UI::Assets::SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; " \
              "img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; " \
              "base-uri 'none'; form-action 'self'"
 
     method_override
-    sessions secret: ENV.fetch("SECRET_KEY_BASE")
+    sessions secret: ENV.fetch("SECRET_KEY_BASE"), secure: ENV["DISABLE_SSL"] != "true"
     default_headers "x-content-type-options" => "nosniff", "x-frame-options" => "DENY", "referrer-policy" => "same-origin",
       "content-security-policy" => POLICY, "cache-control" => "private, no-store"
 
-    # Browsers say where a write comes from. A missing header is accepted: the session
-    # cookie is SameSite=Lax, so another site's form does not carry it.
     before do
+      halt 429, {error: "banned"} if UNSAFE.include?(request_method) && Store::Users.banned?(ip.to_s)
+    end
+
+    # Browsers say where a write comes from in Sec-Fetch-Site, and older ones in Origin. A
+    # request with neither is accepted: the session cookie is SameSite=Lax, so another
+    # site's form does not carry it.
+    before do
+      next unless UNSAFE.include?(request_method)
       site = header("sec-fetch-site").to_s
-      halt 422, {error: "cross_site"} if UNSAFE.include?(request_method) && !["", "same-origin", "same-site"].include?(site)
+      origin = header("origin").to_s
+      allowed = site.empty? ? (origin.empty? || origin == base_url) : ["same-origin", "same-site"].include?(site)
+      halt 422, {error: "cross_site"} unless allowed
     end
 
     before do
-      next if PUBLIC.include?(path) || path.start_with?("/assets/")
+      next if PUBLIC.include?(path) || path.start_with?("/assets/") || path.start_with?("/join/")
       if current_user_id.zero?
-        redirect "/session/new" if request_method == "GET" && path != "/cable"
+        if request_method == "GET" && path != "/cable"
+          redirect "/first_run" unless Store::Accounts.exists?
+          asked = req.query_string.to_s.empty? ? path : "#{path}?#{req.query_string}"
+          session["return_to"] = asked if local_path?(asked)
+          redirect "/session/new"
+        end
         halt 401, {error: "unauthorized"}
       end
+    end
+
+    # A path on this site, short enough for the session cookie. "//host" and "/\\host" are
+    # other sites to a browser, which also drops tabs and newlines.
+    def self.local_path?(value)
+      value.bytesize <= 1000 && value.valid_encoding? && value.start_with?("/") && !value.start_with?("//") && !value.include?("\\") && !value.match?(/[\x00-\x1f\x7f]/)
     end
 
     # The signed-in user's id, or 0. Looked up on every call, so ending a session is immediate.
