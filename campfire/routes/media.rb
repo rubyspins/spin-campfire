@@ -6,7 +6,21 @@ require_relative "../store/files"
 require_relative "../store/rooms"
 
 module Campfire
+  module MediaHelpers
+    def disposition_header(kind, filename)
+      clean = Store::Files.sanitize_filename(filename)
+      ascii = clean.gsub(/[^\x20-\x7E]/, "_").gsub(/["\\;]/, "_")
+      "#{kind}; filename=\"#{ascii}\"; filename*=UTF-8''#{Road.query_component(clean)}"
+    end
+
+    def blob_etag(blob, variant = "")
+      Tokens.signature("#{blob.key}:#{blob.checksum}:#{variant}", "etag")
+    end
+  end
+
   class App < Road
+    extend MediaHelpers
+
     # Message attachments: originals (inline when safe, download otherwise) and thumbnails.
     get "/attachments/:id(int)" do |id|
       attachment = Store::Files.find_attachment(id)
@@ -75,16 +89,6 @@ module Campfire
       end
       name = small ? "logos/app-icon-192.png" : "logos/app-icon.png"
       public_file(Views.asset(name).delete_prefix("/"), "image/png", "public, max-age=300, stale-while-revalidate=604800")
-    end
-
-    def self.disposition_header(kind, filename)
-      clean = Store::Files.sanitize_filename(filename)
-      ascii = clean.gsub(/[^\x20-\x7E]/, "_").gsub(/["\\;]/, "_")
-      "#{kind}; filename=\"#{ascii}\"; filename*=UTF-8''#{Road.query_component(clean)}"
-    end
-
-    def self.blob_etag(blob, variant = "")
-      Tokens.signature("#{blob.key}:#{blob.checksum}:#{variant}", "etag")
     end
   end
 end

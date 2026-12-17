@@ -7,6 +7,8 @@ module Campfire
     Sound = Struct.new(:name, :text, :image, :width, :height)
 
     module Sounds
+      extend self
+
       ALL = {
         "56k" => Sound.new("56k", "", "sounds/56k.webp", 79, 33),
         "bell" => Sound.new("bell", "🔔", "", 0, 0),
@@ -67,7 +69,7 @@ module Campfire
       }.freeze
 
       # The sound a "/play name" message asks for, or nil.
-      def self.for(plain_text)
+      def for(plain_text)
         return nil unless plain_text.start_with?("/play ")
         ALL[plain_text.delete_prefix("/play ")]
       end

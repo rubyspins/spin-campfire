@@ -6,9 +6,96 @@ require_relative "../store/rooms"
 require_relative "../store/messages"
 
 module Campfire
-  class App < Road
+  module RoomHelpers
     LAST_ROOM = "last_room"
     NAME_LENGTH = 100
+
+    # The room as the signed-in user sees it. 404 for everyone outside it.
+    def member_room(id)
+      room = Store::Rooms.find_for(current_user_id, id)
+      not_found! if room.nil?
+      room
+    end
+
+    def shared_room(id)
+      room = member_room(id)
+      not_found! if room.direct?
+      room
+    end
+
+    # The room to go back to, or 0.
+    def landing_id = Store::Rooms.landing_id(current_user_id, cookie(LAST_ROOM).to_s.to_i)
+
+    def show_room(id, message_id)
+      room = member_room(id)
+      set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
+      messages = Store::Messages.around(id, message_id)
+      page = new_page(room.name)
+      page.title = room.display_name(page.user)
+      page.body_class = "sidebar"
+      page.head = Views.rooms_show_head(room: room)
+      page.nav = Views.rooms_show_nav(page: page, room: room)
+      page.sidebar = Views.users_sidebars_placeholder
+      page.footer = Views.rooms_show_composer(room: room)
+      welcome = id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
+      revalidate show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
+    end
+
+    def room_form_page(title, back)
+      page = new_page(title)
+      page.back = back
+      page.nav = Views.link_back(back)
+      page
+    end
+
+    def allow_new_room!(page)
+      halt 403, {error: "forbidden"} if page.account.admins_create_rooms && !page.user.administrator?
+    end
+
+    def show_new_room(type)
+      page = room_form_page("New chat room", "/")
+      allow_new_room!(page)
+      room = UI::Room.new(name: "New room", type: type, creator_id: page.user.id)
+      users = Store::Users.active
+      show page, type == Store::Rooms::OPEN ? Views.rooms_opens_new(page: page, room: room, users: users) : Views.rooms_closeds_new(page: page, room: room, users: users)
+    end
+
+    def create_room(type)
+      allow_new_room!(new_page(""))
+      change = Store::Rooms.create(type, room_name, current_user_id, user_ids)
+      Cable::Live.room_changed(change.room_id)
+      redirect "/rooms/#{change.room_id}", 303
+    end
+
+    def update_room(id, type)
+      user = new_page("").user
+      room = shared_room(id)
+      halt 403, {error: "forbidden"} unless user.can_administer?(room.creator_id)
+      change = Store::Rooms.update(id, type, room_name, user.id, user_ids)
+      Cable::Live.room_changed(id)
+      redirect change.lost.include?(user.id) ? "/" : "/rooms/#{id}", 303
+    end
+
+    def room_name
+      name = form["room[name]"].to_s
+      halt 422, {error: "encoding"} unless name.valid_encoding?
+      name = name.strip
+      halt 422, {error: "name"} if name.empty? || name.length > NAME_LENGTH
+      name
+    end
+
+    # Every user_ids[] in the body and the query. form and query keep only the last one.
+    def user_ids
+      "#{body}&#{req.query_string}".split("&").filter_map { |pair|
+        key, value = pair.split("=", 2)
+        value.to_i if Road.unescape(key.to_s) == "user_ids[]" && value.to_s.match?(/\A\d{1,18}\z/)
+      }.uniq
+    end
+  end
+
+  class App < Road
+    extend RoomHelpers
+
     # Room for a few thousand user_ids[].
     MAX_ROOM_BODY = 256 * 1024
 
@@ -114,88 +201,6 @@ module Campfire
       page = new_page("Campfire")
       id = page.user.id
       html Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
-    end
-
-    # The room as the signed-in user sees it. 404 for everyone outside it.
-    def self.member_room(id)
-      room = Store::Rooms.find_for(current_user_id, id)
-      not_found! if room.nil?
-      room
-    end
-
-    def self.shared_room(id)
-      room = member_room(id)
-      not_found! if room.direct?
-      room
-    end
-
-    # The room to go back to, or 0.
-    def self.landing_id = Store::Rooms.landing_id(current_user_id, cookie(LAST_ROOM).to_s.to_i)
-
-    def self.show_room(id, message_id)
-      room = member_room(id)
-      set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
-      messages = Store::Messages.around(id, message_id)
-      page = new_page(room.name)
-      page.title = room.display_name(page.user)
-      page.body_class = "sidebar"
-      page.head = Views.rooms_show_head(room: room)
-      page.nav = Views.rooms_show_nav(page: page, room: room)
-      page.sidebar = Views.users_sidebars_placeholder
-      page.footer = Views.rooms_show_composer(room: room)
-      welcome = id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
-      revalidate show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
-    end
-
-    def self.room_form_page(title, back)
-      page = new_page(title)
-      page.back = back
-      page.nav = Views.link_back(back)
-      page
-    end
-
-    def self.allow_new_room!(page)
-      halt 403, {error: "forbidden"} if page.account.admins_create_rooms && !page.user.administrator?
-    end
-
-    def self.show_new_room(type)
-      page = room_form_page("New chat room", "/")
-      allow_new_room!(page)
-      room = UI::Room.new(name: "New room", type: type, creator_id: page.user.id)
-      users = Store::Users.active
-      show page, type == Store::Rooms::OPEN ? Views.rooms_opens_new(page: page, room: room, users: users) : Views.rooms_closeds_new(page: page, room: room, users: users)
-    end
-
-    def self.create_room(type)
-      allow_new_room!(new_page(""))
-      change = Store::Rooms.create(type, room_name, current_user_id, user_ids)
-      Cable::Live.room_changed(change.room_id)
-      redirect "/rooms/#{change.room_id}", 303
-    end
-
-    def self.update_room(id, type)
-      user = new_page("").user
-      room = shared_room(id)
-      halt 403, {error: "forbidden"} unless user.can_administer?(room.creator_id)
-      change = Store::Rooms.update(id, type, room_name, user.id, user_ids)
-      Cable::Live.room_changed(id)
-      redirect change.lost.include?(user.id) ? "/" : "/rooms/#{id}", 303
-    end
-
-    def self.room_name
-      name = form["room[name]"].to_s
-      halt 422, {error: "encoding"} unless name.valid_encoding?
-      name = name.strip
-      halt 422, {error: "name"} if name.empty? || name.length > NAME_LENGTH
-      name
-    end
-
-    # Every user_ids[] in the body and the query. form and query keep only the last one.
-    def self.user_ids
-      "#{body}&#{req.query_string}".split("&").filter_map { |pair|
-        key, value = pair.split("=", 2)
-        value.to_i if Road.unescape(key.to_s) == "user_ids[]" && value.to_s.match?(/\A\d{1,18}\z/)
-      }.uniq
     end
   end
 end

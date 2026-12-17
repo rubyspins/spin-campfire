@@ -4,13 +4,12 @@ require "json"
 require_relative "../app"
 
 module Campfire
-  class App < Road
+  module FrontendHelpers
     # Where the files in public/ are. Relative to the working directory by default.
     PUBLIC_DIR = ENV.fetch("PUBLIC_DIR", "public")
-    FOREVER = "public, max-age=31536000, immutable"
     TYPES = {"mp3" => "audio/mpeg"}.freeze
 
-    def self.public_file(name, type, cache)
+    def public_file(name, type, cache)
       not_found! unless Road.safe_path?(name)
       path = "#{PUBLIC_DIR}/#{name}"
       not_found! unless File.file?(path)
@@ -19,10 +18,16 @@ module Campfire
       nil
     end
 
-    def self.type_of(name)
+    def type_of(name)
       extension = name.split(".").last.to_s
       TYPES.fetch(extension) { Road::MIME_TYPES.fetch(extension, "application/octet-stream") }
     end
+  end
+
+  class App < Road
+    extend FrontendHelpers
+
+    FOREVER = "public, max-age=31536000, immutable"
 
     get("/assets/*file") { |file| public_file("assets/#{file}", type_of(file), FOREVER) }
     get("/service-worker") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }

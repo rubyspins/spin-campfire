@@ -6,16 +6,18 @@ module Campfire
   # Signed values for avatar links, mentions, streams and transfers. A token is valid only
   # for the purpose it was made for, so an avatar link can't sign anyone in.
   module Tokens
+    extend self
+
     KEY = OpenSSL::HMAC.digest("SHA256", ENV.fetch("SECRET_KEY_BASE"), "campfire.signed-identifiers.v1")
 
     # expires_at is in seconds since the epoch. 0 never expires.
-    def self.generate(value, purpose, expires_at = 0)
+    def generate(value, purpose, expires_at = 0)
       payload = ["#{expires_at}:#{value}"].pack("m0").tr("+/", "-_").delete("=")
       "#{payload}--#{signature(payload, purpose)}"
     end
 
     # The signed value, or "" when the token is damaged, expired or made for something else.
-    def self.verify(token, purpose)
+    def verify(token, purpose)
       return "" if token.bytesize > 4096
       cut = token.index("--")
       return "" if cut.nil?
@@ -34,6 +36,6 @@ module Campfire
       ""
     end
 
-    def self.signature(payload, purpose) = OpenSSL::HMAC.hexdigest("SHA256", KEY, "#{purpose}:#{payload}")
+    def signature(payload, purpose) = OpenSSL::HMAC.hexdigest("SHA256", KEY, "#{purpose}:#{payload}")
   end
 end

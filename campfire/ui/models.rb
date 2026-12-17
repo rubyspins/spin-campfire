@@ -10,13 +10,15 @@ module Campfire
 
     # Database timestamps ("2026-01-02 03:04:05.678901", UTC) in the forms pages use.
     module Clock
-      def self.database(milliseconds)
+      extend self
+
+      def database(milliseconds)
         "#{Time.at(milliseconds / 1000).utc.strftime("%Y-%m-%d %H:%M:%S")}.#{(milliseconds % 1000).to_s.rjust(3, "0")}000"
       end
 
-      def self.iso(text) = text.empty? ? "" : "#{text[0, 10]}T#{text[11, 8]}Z"
+      def iso(text) = text.empty? ? "" : "#{text[0, 10]}T#{text[11, 8]}Z"
 
-      def self.milliseconds(text)
+      def milliseconds(text)
         return 0 if text.length < 19
         seconds = Time.utc(text[0, 4].to_i, text[5, 2].to_i, text[8, 2].to_i, text[11, 2].to_i, text[14, 2].to_i, text[17, 2].to_i).to_i
         seconds * 1000 + text[20, 3].to_s.ljust(3, "0").to_i

@@ -14,11 +14,13 @@ module Campfire
     end
 
     module Users
+      extend self
+
       ACTIVE = 0
       # Compared when the address is unknown, so a miss costs as much as a wrong password.
       NO_PASSWORD = "$2a$12$C6UzMDM.H6dfI/f/IKcEeO7ZBYXbmYGPBnLk5dCjbkrKNlPxQ0bWG"
 
-      def self.authenticate(email, password)
+      def authenticate(email, password)
         row = Store.row("SELECT id, password_digest FROM users WHERE email_address = ? AND status = ?", [email, ACTIVE])
         digest = row.nil? ? "" : row["password_digest"].to_s
         matches = BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password)
@@ -26,17 +28,17 @@ module Campfire
         row["id"].to_i
       end
 
-      def self.digest(password) = BCrypt::Password.create(password).to_s
+      def digest(password) = BCrypt::Password.create(password).to_s
 
       # A new person's id. Call it in the transaction that adds them to rooms.
-      def self.create(name, email, digest, role)
+      def create(name, email, digest, role)
         now = Store.now
         Store.db[:users].insert(name: name, email_address: email, password_digest: digest, role: role, status: ACTIVE,
           created_at: now, updated_at: now)
       end
 
       # Adds a member to every open room. 0 when the email address is taken.
-      def self.join(name, email, digest)
+      def join(name, email, digest)
         user_id = 0
         Store.db.transaction(immediate: true) do
           if Store.row("SELECT 1 AS found FROM users WHERE email_address = ?", [email]).nil?
@@ -52,7 +54,7 @@ module Campfire
 
       # Counts a sign-in attempt from ip in this three-minute period, in the database, so
       # every worker sees it. True when the address is over the limit.
-      def self.too_many_attempts?(ip)
+      def too_many_attempts?(ip)
         period = Time.now.to_i / SIGN_IN_PERIOD
         attempts = 0
         Store.db.transaction(immediate: true) do
@@ -65,13 +67,13 @@ module Campfire
       end
 
       # A successful sign-in doesn't count against the limit.
-      def self.forget_attempt(ip)
+      def forget_attempt(ip)
         Store.rows("UPDATE campfire_sign_in_attempts SET attempts = attempts - 1 WHERE ip_address = ? AND attempts > 0", [ip])
       end
 
-      def self.banned?(ip) = !Store.row("SELECT 1 AS found FROM bans WHERE ip_address = ? LIMIT 1", [ip]).nil?
+      def banned?(ip) = !Store.row("SELECT 1 AS found FROM bans WHERE ip_address = ? LIMIT 1", [ip]).nil?
 
-      def self.start_session(user_id, ip, user_agent)
+      def start_session(user_id, ip, user_agent)
         token = SecureRandom.hex(32)
         now = Store.now
         Store.db[:sessions].insert(user_id: user_id, token: token, ip_address: ip, user_agent: user_agent,
@@ -79,41 +81,41 @@ module Campfire
         token
       end
 
-      def self.end_session(token) = Store.db[:sessions].where(token: token).delete
+      def end_session(token) = Store.db[:sessions].where(token: token).delete
 
       # The person with this id, or nil.
-      def self.find(id)
+      def find(id)
         row = Store.row("SELECT * FROM users WHERE id = ?", [id])
         row.nil? ? nil : UI::Person.from(row)
       end
 
       # Everyone who can still sign in, and the bots, by name.
-      def self.active
+      def active
         Store.rows("SELECT * FROM users WHERE status = ? ORDER BY LOWER(name), id", [ACTIVE]).map { |row| UI::Person.from(row) }
       end
 
       SUGGESTED = 20
 
       # People whose name has the typed text in it, from one room or, with 0, from all.
-      def self.matching(text, room_id)
+      def matching(text, room_id)
         Store.rows("SELECT * FROM users WHERE status = ? AND INSTR(LOWER(name), LOWER(?)) > 0 " \
                    "AND (? = 0 OR id IN (SELECT user_id FROM memberships WHERE room_id = ?)) ORDER BY LOWER(name), id LIMIT ?",
           [ACTIVE, text, room_id, room_id, SUGGESTED]).map { |row| UI::Person.from(row) }
       end
 
       # The name behind a mention's signed id, or "".
-      def self.mentioned_name(sgid)
+      def mentioned_name(sgid)
         person = find(Tokens.verify(sgid, "mention").to_i)
         person.nil? ? "" : person.name
       end
 
       # Whether this session still signs someone in. Doesn't count as activity.
-      def self.session?(token)
+      def session?(token)
         !Store.row("SELECT 1 AS found FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.status = ?", [token, ACTIVE]).nil?
       end
 
       # The signed-in user's id, or 0. Marks the session active at most once an hour.
-      def self.id_for_session(token)
+      def id_for_session(token)
         return 0 if token.empty?
         row = Store.row("SELECT u.id, s.last_active_at FROM sessions s JOIN users u ON u.id = s.user_id " \
                         "WHERE s.token = ? AND u.status = ?", [token, ACTIVE])

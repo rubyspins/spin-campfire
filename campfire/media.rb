@@ -10,6 +10,8 @@ module Campfire
   # Image inspection and variant generation over libvips. Blocks untrusted loaders
   # and caps dimensions before decoding pixels.
   module Media
+    extend self
+
     Vips.block_untrusted(true)
     Vips.block("VipsForeignLoadOpenslide", true)
 
@@ -33,17 +35,17 @@ module Campfire
       small_logo: VariantSpec.new(:small_logo, 192, 192, "png", "image/png", Digest::SHA256.base64digest("resize_to_limit:192x192:png"))
     }.freeze
 
-    def self.image_type?(content_type) = IMAGE_TYPES.include?(content_type)
-    def self.inline_allowed?(content_type) = SAFE_INLINE_TYPES.include?(content_type)
-    def self.thumb_digest = VARIANTS.fetch(:thumb).digest
+    def image_type?(content_type) = IMAGE_TYPES.include?(content_type)
+    def inline_allowed?(content_type) = SAFE_INLINE_TYPES.include?(content_type)
+    def thumb_digest = VARIANTS.fetch(:thumb).digest
 
-    def self.dimensions_allowed?(width, height)
+    def dimensions_allowed?(width, height)
       width > 0 && height > 0 && width <= MAX_DIMENSION && height <= MAX_DIMENSION && width * height <= MAX_PIXELS
     end
 
     # Reads image dimensions lazily from the header without decoding pixels.
     # Damaged images stay downloadable without a thumbnail.
-    def self.analyze(path, content_type)
+    def analyze(path, content_type)
       return {"identified" => true} unless image_type?(content_type)
       image = Vips::Image.new_from_file(path)
       width = image.width
@@ -61,7 +63,7 @@ module Campfire
 
     # Returns the cached variant blob, generating and storing it on demand if allowed.
     # Returns nil when the source isn't a decodable image within dimension limits.
-    def self.variant(blob, name)
+    def variant(blob, name)
       spec = VARIANTS.fetch(name)
       existing = Store::Files.find_variant_blob(blob.id, spec.digest)
       return existing if existing && !existing.path.empty? && File.file?(existing.path)
@@ -97,7 +99,7 @@ module Campfire
     # Generates the message thumbnail on upload; marks preview false if pixel decoding fails.
     # The thumbnail follows the camera's orientation and the header's size doesn't, so a
     # thumbnail turned the other way swaps the stored width and height.
-    def self.prepare_thumbnail(blob)
+    def prepare_thumbnail(blob)
       return nil unless image_type?(blob.content_type)
       return nil if blob.metadata["preview"] == false
       result = variant(blob, :thumb)
@@ -111,11 +113,11 @@ module Campfire
       result
     end
 
-    def self.turned?(original, thumb)
+    def turned?(original, thumb)
       (original["width"].to_i <=> original["height"].to_i) * (thumb["width"].to_i <=> thumb["height"].to_i) < 0
     end
 
-    def self.variant_filename(filename, ext)
+    def variant_filename(filename, ext)
       stem = filename.sub(/\.[^.]+\z/, "")
       stem = "image" if stem.empty?
       "#{stem}.#{ext}"

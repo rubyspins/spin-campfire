@@ -10,11 +10,74 @@ require_relative "../store/rooms"
 require_relative "../store/messages"
 
 module Campfire
+  module MessageHelpers
+    MAX_QUERY = 500
+
+    def reachable_message(id)
+      message = Store::Messages.find_for(current_user_id, id)
+      not_found! if message.nil?
+      message
+    end
+
+    def room_message(room_id, id)
+      message = reachable_message(id)
+      not_found! unless message.room.id == room_id
+      message
+    end
+
+    # The author's, or an administrator's.
+    def allow_change!(message)
+      halt 403, {error: "forbidden"} unless Store::Users.find(current_user_id).can_administer?(message.creator.id)
+    end
+
+    def show_message(message)
+      show_frame "Message", Views.messages_message(message: message, base_url: base_url)
+    end
+
+    def edit_message(message)
+      allow_change!(message)
+      show_frame "Edit message", Views.messages_edit(message: message)
+    end
+
+    def update_message(message)
+      allow_change!(message)
+      content = submitted_content
+      Store::Messages.update(message.id, content.html, content.text)
+      announce(message.room.id, "update", message.id)
+      redirect message.path, 303
+    end
+
+    def delete_message(message)
+      allow_change!(message)
+      Store::Messages.delete(message.id, message.room.id)
+      announce(message.room.id, "delete", message.id)
+      turbo_streams Views.turbo_stream("remove", "message_#{message.id}", "")
+    end
+
+    # The cleaned message[body], with mentions by name in its plain text.
+    def submitted_content
+      body = form["message[body]"].to_s
+      halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
+      halt 422, {error: "encoding"} unless body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+      content = Content.new(body) { |sgid| Store::Users.mentioned_name(sgid) }
+      halt 422, {error: "empty"} if content.empty?
+      content
+    end
+
+    def search_text(value) = value.valid_encoding? ? value[0, MAX_QUERY].to_s : ""
+
+    # Tells open pages what happened to a message.
+    def announce(room_id, kind, message_id, boost_id = 0)
+      Cable::Live.message_changed(room_id, kind, message_id, boost_id)
+    end
+  end
+
   class App < Road
+    extend MessageHelpers
+
     # Above Content's limit after form encoding. Road's default is 64 KiB.
     MAX_MESSAGE_BODY = 320 * 1024
     MAX_BOOST = 16
-    MAX_QUERY = 500
 
     post "/rooms/:id(int)/messages", max_body: Store::Files::MAX_BODY_BYTES do |id|
       user_id = current_user_id
@@ -158,64 +221,6 @@ module Campfire
     delete "/searches/clear" do
       Store::Messages.clear_searches(current_user_id)
       redirect "/searches", 303
-    end
-
-    def self.reachable_message(id)
-      message = Store::Messages.find_for(current_user_id, id)
-      not_found! if message.nil?
-      message
-    end
-
-    def self.room_message(room_id, id)
-      message = reachable_message(id)
-      not_found! unless message.room.id == room_id
-      message
-    end
-
-    # The author's, or an administrator's.
-    def self.allow_change!(message)
-      halt 403, {error: "forbidden"} unless Store::Users.find(current_user_id).can_administer?(message.creator.id)
-    end
-
-    def self.show_message(message)
-      show_frame "Message", Views.messages_message(message: message, base_url: base_url)
-    end
-
-    def self.edit_message(message)
-      allow_change!(message)
-      show_frame "Edit message", Views.messages_edit(message: message)
-    end
-
-    def self.update_message(message)
-      allow_change!(message)
-      content = submitted_content
-      Store::Messages.update(message.id, content.html, content.text)
-      announce(message.room.id, "update", message.id)
-      redirect message.path, 303
-    end
-
-    def self.delete_message(message)
-      allow_change!(message)
-      Store::Messages.delete(message.id, message.room.id)
-      announce(message.room.id, "delete", message.id)
-      turbo_streams Views.turbo_stream("remove", "message_#{message.id}", "")
-    end
-
-    # The cleaned message[body], with mentions by name in its plain text.
-    def self.submitted_content
-      body = form["message[body]"].to_s
-      halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
-      halt 422, {error: "encoding"} unless body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
-      content = Content.new(body) { |sgid| Store::Users.mentioned_name(sgid) }
-      halt 422, {error: "empty"} if content.empty?
-      content
-    end
-
-    def self.search_text(value) = value.valid_encoding? ? value[0, MAX_QUERY].to_s : ""
-
-    # Tells open pages what happened to a message.
-    def self.announce(room_id, kind, message_id, boost_id = 0)
-      Cable::Live.message_changed(room_id, kind, message_id, boost_id)
     end
   end
 end
