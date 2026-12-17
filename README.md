@@ -7,8 +7,9 @@ Campfire's Rails database schema.
 
 **Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
 messages, mentions, boosts, search and files work behind it, and open pages follow
-messages, typing, unread rooms and the sidebar live. Links to other pages, such as
-settings, lead nowhere until their routes are ported.
+messages, typing, unread rooms and the sidebar live. Profiles, account settings, custom
+styles, bans, chat bots and session transfer by QR code work too. Chat bots can post
+text, but Campfire doesn't call their webhooks yet.
 
 ## Build and test
 
