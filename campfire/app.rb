@@ -73,7 +73,8 @@ module Campfire
              "base-uri 'none'; form-action 'self'"
 
     method_override
-    sessions secret: ENV.fetch("SECRET_KEY_BASE"), secure: ENV["DISABLE_SSL"] != "true"
+    # Named like the Rails app's cookie, which clients of it look for after signing in.
+    sessions secret: ENV.fetch("SECRET_KEY_BASE"), cookie: "session_token", secure: ENV["DISABLE_SSL"] != "true"
     default_headers "x-content-type-options" => "nosniff", "x-frame-options" => "DENY", "referrer-policy" => "same-origin",
       "content-security-policy" => POLICY, "cache-control" => "private, no-store"
 

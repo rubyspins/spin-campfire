@@ -116,6 +116,11 @@ class SessionsTest < CampfireTest
     refute_match(/secure/i, res["set-cookie"])
   end
 
+  def test_the_session_cookie_has_the_rails_name
+    res = post("/session", credentials("ada"))
+    assert_equal ["302", "session_token"], [res.code, res["set-cookie"][/\A[^=]+/]]
+  end
+
   private
 
   def credentials(name) = {email_address: "#{name}@example.test", password: Server::PASSWORD}
