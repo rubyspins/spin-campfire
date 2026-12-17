@@ -3,3 +3,5 @@ vendor/
 notes/
 storage/
 spin.lock
+campfire/views.rb
+campfire/ui/assets.rb

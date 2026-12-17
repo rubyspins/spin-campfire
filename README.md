@@ -46,8 +46,8 @@ bans go by the first, and without it everyone counts as one address.
 | `campfire/store/` | SQL, schema and triggers |
 | `campfire/cable/` | Action Cable protocol and channels. Routes tell open pages what changed through `Live` |
 | `campfire/ui/` | What templates read (`models.rb`) and call (`helpers.rb`). No queries |
-| `views/` | Templates. `bin/views` compiles them into `campfire/views.rb`, which is committed |
-| `frontend/` | Campfire's JavaScript. After a change, `bin/frontend` fingerprints it into `public/assets/` |
+| `views/` | Templates. `bin/generate` compiles them into `campfire/views.rb`, and setup, build and test run it |
+| `frontend/` | Campfire's JavaScript. After a change, `bin/frontend` fingerprints it into `public/assets/`: commit both |
 
 A new template needs a line in `test/templates.rb`, which renders each one on both runtimes.
 

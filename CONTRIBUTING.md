@@ -29,7 +29,7 @@ The native build needs Spinel, which takes over 10 minutes to compile. You don't
 4. Push when `bin/test cruby` passes. Wait for CI, because native failures show up only there.
 5. When CI is green, update the README if it is out of date, mark the pull request ready and stop. The owner merges.
 
-After merging `main` into your branch, run `bin/views` again: `campfire/views.rb` is generated.
+`campfire/views.rb` and `campfire/ui/assets.rb` are generated, not in Git. After editing a template, run `bin/generate` before starting the app.
 
 ## What native builds don't allow
 

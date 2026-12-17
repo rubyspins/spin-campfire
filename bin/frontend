@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Fingerprints frontend/**/*.js into public/assets and writes campfire/ui/assets.rb from the
-# manifest. --check only reports a stale file. Other assets are committed as 37signals built them.
+# manifest. --check fails when a script changed since. Other assets are committed as 37signals built them.
 require "digest"
 require "fileutils"
 require "json"
@@ -60,8 +60,8 @@ source = <<~RUBY
     end
   end
 RUBY
-current = File.exist?(OUTPUT) && File.read(OUTPUT) == source
-abort "#{OUTPUT} is stale: run bin/frontend" if ARGV.include?("--check") && !current
-File.write(OUTPUT, source)
-File.write(MANIFEST, "#{JSON.pretty_generate(manifest.sort.to_h)}\n")
-puts "#{OUTPUT} is current"
+{OUTPUT => source, MANIFEST => "#{JSON.pretty_generate(manifest.sort.to_h)}\n"}.each do |file, text|
+  next if File.exist?(file) && File.read(file) == text
+  File.write(file, text)
+  puts "wrote #{file}"
+end
