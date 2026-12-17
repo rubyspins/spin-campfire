@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require "road/server"
+require "road/session"
 require_relative "../vendor/road/lib/road/conditional_get"
-require_relative "../vendor/road/lib/road/session"
 require_relative "store/accounts"
 require_relative "store/users"
 require_relative "ui/helpers"
@@ -17,6 +17,7 @@ module Campfire
              "img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; " \
              "base-uri 'none'; form-action 'self'"
 
+    method_override
     sessions secret: ENV.fetch("SECRET_KEY_BASE"), secure: ENV["DISABLE_SSL"] != "true"
     default_headers "x-content-type-options" => "nosniff", "x-frame-options" => "DENY", "referrer-policy" => "same-origin",
       "content-security-policy" => POLICY, "cache-control" => "private, no-store"

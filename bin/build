@@ -7,4 +7,5 @@ cd "$(dirname "$0")/.."
 rev=$(git -C "$SPINEL_ROOT" rev-parse HEAD)
 [ "$rev" = "$SPINEL_REV" ] || { echo "Spinel is at ${rev:0:10}, deps.env wants ${SPINEL_REV:0:10}" >&2; exit 1; }
 bin/views
-PATH="$SPINEL_ROOT/bin:$PATH" spin build
+# Forced inlining costs compile time and 1 MB, and pages are no faster with it.
+PATH="$SPINEL_ROOT/bin:$PATH" spin build -- --no-inline-hot
