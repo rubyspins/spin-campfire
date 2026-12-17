@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "uri"
 require "road"
 require_relative "../content"
 require_relative "../tokens"
