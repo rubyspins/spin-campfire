@@ -154,6 +154,13 @@ module Campfire
         allowed
       end
 
+      RECENT = 100
+
+      # The newest messages, which open pages may show and have to drop after a ban.
+      def recent_messages(user_id)
+        Store[:messages].where(creator_id: user_id).reverse_order(:id).limit(RECENT).select(:id, :room_id).all
+      end
+
       # A batch per transaction, so a prolific author doesn't hold the write lock.
       def remove_messages(user_id)
         room_ids = []

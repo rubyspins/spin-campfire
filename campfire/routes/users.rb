@@ -3,8 +3,10 @@
 require "rqrcode"
 require_relative "../app"
 require_relative "../tokens"
+require_relative "../cable/live"
 require_relative "../store/settings"
 require_relative "accounts"
+require_relative "messages"
 require_relative "sessions"
 
 module Campfire
@@ -62,6 +64,7 @@ module Campfire
       digest = password.empty? ? "" : Store::Users.digest(password)
       save_avatar user_id
       Store::Settings.update_profile(user_id, changes, digest, session["token"].to_s)
+      Cable::Live.sessions_ended(user_id) unless digest.empty?
       redirect "/users/me/profile", 303
     end
 
@@ -101,7 +104,10 @@ module Campfire
       administrator = administrator!
       not_found! if Store::Users.find(id).nil?
       halt 422, {error: "self"} if id == administrator.id
+      recent = Store::Settings.recent_messages(id)
       halt 422, {error: "last_administrator"} unless Store::Settings.ban(id)
+      Cable::Live.sessions_ended(id)
+      recent.each { |row| announce(row["room_id"].to_i, "delete", row["id"].to_i) }
       redirect "/users/#{id}", 303
     end
 
