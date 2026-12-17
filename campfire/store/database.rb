@@ -1,28 +1,40 @@
 # frozen_string_literal: true
 
+require "road"
 require "spin-off"
 require_relative "schema"
 
 module Campfire
-  # One SQLite connection per process. Workers fork, so a connection is never inherited.
+  # One SQLite connection per process and thread: workers fork, so a connection is never
+  # inherited, and a Spinoff connection belongs to the thread that opened it (road/threads).
   module Store
     extend self
 
     @pid = 0
+    @dbs = {}
+    @lock = Road::Lock.new
 
     def path = ENV.fetch("DATABASE_PATH", "storage/db/production.sqlite3")
 
     def db
-      if @pid != Process.pid
-        @db = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000)
-        @pid = Process.pid
+      id = Road.thread_id
+      @lock.synchronize do
+        if @pid != Process.pid
+          @dbs = {}
+          @pid = Process.pid
+        end
+        found = @dbs[id]
+        return found unless found.nil?
+        Road.finished_threads(@dbs.keys).each { |gone| @dbs.delete(gone)&.close }
+        opened = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000)
+        @dbs[id] = opened
+        opened
       end
-      @db
     end
 
+    # Closes this thread's connection.
     def close
-      @db.close
-      @pid = 0
+      @lock.synchronize { @dbs.delete(Road.thread_id)&.close }
     end
 
     # Creates a missing schema and refreshes the index and triggers. Safe on a Rails database. Closes
