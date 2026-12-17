@@ -36,10 +36,8 @@ module Campfire
       end
 
       def closed(_socket)
-        @feeds.each_value { |entry| Road::BROADCAST.unsubscribe(entry.channel, entry.feed) }
+        @feeds.clear
       end
-
-      Entry = Struct.new(:channel, :feed)
 
       private
 
@@ -57,9 +55,8 @@ module Campfire
         room_id = room_for(params["signed_stream_name"].to_s)
         allowed = channel == "RoomMessagesChannel" && Store::Rooms.member?(@user_id, room_id)
         if allowed
-          entry = Entry.new("room:#{room_id}:messages", RoomFeed.new(socket, identifier, @base_url))
-          @feeds[identifier] = entry
-          Road::BROADCAST.subscribe(entry.channel, entry.feed)
+          feed = RoomFeed.new(socket, identifier, @base_url)
+          @feeds[identifier] = socket.subscribe("room:#{room_id}:messages") { |message| feed.deliver(message) }
         end
         answer(socket, identifier, allowed ? "confirm_subscription" : "reject_subscription")
       end

@@ -16,6 +16,15 @@ class UploadsTest < CampfireTest
     @eve = sign_in("eve")
   end
 
+  def test_a_portrait_photo_keeps_its_shape
+    res = upload_file("/rooms/1/messages", make_portrait_photo(600, 900), filename: "phone.jpg", content_type: "image/jpeg", as: @ada)
+    id = res.body[%r{/attachments/(\d+)\?variant=thumb}, 1].to_i
+    thumb = Vips::Image.new_from_buffer(get_binary("/attachments/#{id}?variant=thumb", as: @ada).body.b, "")
+    metadata = JSON.parse(Server.db.execute("SELECT b.metadata FROM active_storage_attachments a " \
+      "JOIN active_storage_blobs b ON b.id = a.blob_id WHERE a.id = ?", [id]).flatten.first)
+    assert_equal [[533, 800], [600, 900]], [[thumb.width, thumb.height], metadata.values_at("width", "height")]
+  end
+
   def test_image_upload_stores_active_storage_layout_and_serves_thumbnail_and_original
     png = make_image(1600, 1000, ".png")
     res = upload_file("/rooms/1/messages", png, filename: "photo.png", content_type: "image/png", as: @ada)
@@ -367,12 +376,12 @@ class UploadsTest < CampfireTest
         sampling = false
         sampler.join
 
-        peak_mb = peak_kb / 1024.0
+        growth_mb = (peak_kb - rss_before_kb) / 1024.0
         download_growth_mb = (rss_after_download_kb - rss_after_upload_kb) / 1024.0
-        # Road's membench ceilings: native stays flat (<= 64 MB peak), while CRuby's malloc
-        # retains freed chunk buffers on upload (<= 200 MB) and stays flat on download.
-        ceiling_mb = ENV.fetch("CAMPFIRE_RUNTIME", "cruby") == "native" ? 64.0 : 200.0
-        assert_operator peak_mb, :<, ceiling_mb,
+        # Growth, not the total: a worker starts at 43 MB on Linux. CRuby's malloc keeps
+        # freed chunk buffers after the upload.
+        ceiling_mb = ENV.fetch("CAMPFIRE_RUNTIME", "cruby") == "native" ? 40.0 : 160.0
+        assert_operator growth_mb, :<, ceiling_mb,
           "expected flat worker RSS on 100 MiB transfer; before=#{rss_before_kb}KB upload=#{rss_after_upload_kb}KB download=#{rss_after_download_kb}KB peak=#{peak_kb}KB"
         assert_operator download_growth_mb, :<, 15.0,
           "expected streaming download to stay flat; upload=#{rss_after_upload_kb}KB download=#{rss_after_download_kb}KB"
@@ -415,6 +424,12 @@ class UploadsTest < CampfireTest
     res.body&.force_encoding(Encoding::UTF_8)
     refute_equal "500", res.code, "POST #{path}\n#{Server.log.lines.last(10).join}"
     res
+  end
+
+  # Stored lying down, with the camera's note to turn it upright.
+  def make_portrait_photo(width, height)
+    turned = Vips::Image.black(height, width, bands: 3).cast(:uchar).copy(interpretation: :srgb)
+    turned.mutate { |image| image.set_type!(GObject::GINT_TYPE, "orientation", 6) }.write_to_buffer(".jpg").b
   end
 
   def make_image(width, height, ext)

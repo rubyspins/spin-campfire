@@ -16,10 +16,7 @@ module Campfire
         @base_url = base_url
       end
 
-      def closed? = @socket.closed?
-
-      # Called by Road's broadcast registry.
-      def deliver_broadcast(message, _event = nil, _id = nil)
+      def deliver(message)
         stream = stream_for(message)
         return false if stream.empty?
         @socket.send_text(JSON.generate({"identifier" => @identifier, "message" => stream}))

@@ -95,6 +95,8 @@ module Campfire
     end
 
     # Generates the message thumbnail on upload; marks preview false if pixel decoding fails.
+    # The thumbnail follows the camera's orientation and the header's size doesn't, so a
+    # thumbnail turned the other way swaps the stored width and height.
     def self.prepare_thumbnail(blob)
       return nil unless image_type?(blob.content_type)
       return nil if blob.metadata["preview"] == false
@@ -102,8 +104,15 @@ module Campfire
       if result.nil?
         updated = blob.metadata.merge("preview" => false)
         Store::Files.update_metadata(blob.id, JSON.generate(updated))
+      elsif turned?(blob.metadata, result.metadata)
+        updated = blob.metadata.merge("width" => blob.metadata["height"], "height" => blob.metadata["width"])
+        Store::Files.update_metadata(blob.id, JSON.generate(updated))
       end
       result
+    end
+
+    def self.turned?(original, thumb)
+      (original["width"].to_i <=> original["height"].to_i) * (thumb["width"].to_i <=> thumb["height"].to_i) < 0
     end
 
     def self.variant_filename(filename, ext)

@@ -6,9 +6,8 @@ The same source runs on CRuby and compiles to one native binary with Spinel. It 
 Campfire's Rails database schema.
 
 **Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
-messages, mentions, boosts, search and live messages work behind it. Forms that edit or delete wait
-for Road's form method override. Links to other pages, such as settings, lead nowhere until
-their routes are ported.
+messages, mentions, boosts, search and live messages work behind it. Links to other pages,
+such as settings, lead nowhere until their routes are ported.
 
 ## Build and test
 
@@ -31,7 +30,12 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 ```
 
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to
-`storage/db/production.sqlite3`, `STORAGE_PATH` to the sibling `files` directory, and `PUBLIC_DIR`, which holds the assets, to `public`. There is no first-run setup yet, so a new database has no users.
+`storage/db/production.sqlite3`, `STORAGE_PATH` to the `files` directory beside `db`, and
+`PUBLIC_DIR`, which holds the assets, to `public`. `MAX_UPLOAD_BYTES` is 25 MiB. On a new database, `/first_run` creates the account and its administrator, who invites people with the
+account's join link. The session cookie is `Secure`: without TLS in front, set `DISABLE_SSL=true`.
+
+Run it behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto`. Sign-in limits and
+bans go by the first, and without it everyone counts as one address.
 
 ## Layout
 
