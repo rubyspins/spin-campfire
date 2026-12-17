@@ -15,13 +15,14 @@ module Server
   NOW = "2026-01-01 00:00:00.000000"
 
   class << self
-    attr_reader :port, :pid, :db
+    attr_reader :port, :pid, :db, :storage_dir
 
     def start
       @dir = Dir.mktmpdir("campfire")
+      @storage_dir = "#{@dir}/files"
       @port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
-      env = {"DATABASE_PATH" => "#{@dir}/campfire.sqlite3", "SECRET_KEY_BASE" => "s" * 64,
-             "PORT" => @port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "2"}
+      env = {"DATABASE_PATH" => "#{@dir}/campfire.sqlite3", "STORAGE_PATH" => @storage_dir,
+             "SECRET_KEY_BASE" => "s" * 64, "PORT" => @port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "2"}
       log = {out: ["#{@dir}/log", "a"], err: %i[child out], chdir: ROOT}
       system(env, "#{ROOT}/#{COMMAND}", "migrate", **log) or abort "migrate failed:\n#{self.log}"
       @db = SQLite3::Database.new(env["DATABASE_PATH"])

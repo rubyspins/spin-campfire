@@ -28,25 +28,6 @@ module Campfire
     get("/service-worker") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
     get("/service-worker.js") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
 
-    # Generated pictures until uploads.md adds the uploaded ones.
-    get("/account/logo") do
-      name = query["size"].to_s == "small" ? "logos/app-icon-192.png" : "logos/app-icon.png"
-      public_file(Views.asset(name).delete_prefix("/"), "image/png", "public, max-age=300, stale-while-revalidate=604800")
-    end
-
-    get "/users/:token/avatar" do |token|
-      person = Store::Users.find(Tokens.verify(token, "avatar").to_i)
-      not_found! if person.nil?
-      set_header "cache-control", "public, max-age=1800, stale-while-revalidate=604800"
-      content_type "image/svg+xml"
-      if person.bot?
-        public_file(Views.asset("default-bot-avatar.svg").delete_prefix("/"), "image/svg+xml", "public, max-age=1800")
-      else
-        res.body = Views.initials_svg(person)
-        nil
-      end
-    end
-
     get "/webmanifest" do
       account = Store::Accounts.current
       logo = account.logo_url
