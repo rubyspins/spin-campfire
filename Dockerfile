@@ -41,17 +41,37 @@ RUN mkdir -p /out/licenses/vendor \
            [ -f "$f" ] && mkdir -p "/out/licenses/vendor/$n" && cp "$f" "/out/licenses/vendor/$n/"; \
          done; done; true
 
+# A small ffmpeg for video stills: reads MP4, MOV and WebM, writes PNG. Ubuntu's adds about 500 MB.
+FROM docker.io/library/ubuntu:24.04 AS ffmpeg
+ARG FFMPEG_REV=b591b1fc0f69af869a2462963b96ef8aeeb456b6 # n8.1.4
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential ca-certificates git nasm zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN git init -q /src && git -C /src fetch -q --depth 1 https://github.com/FFmpeg/FFmpeg.git "$FFMPEG_REV" \
+    && git -C /src checkout -q FETCH_HEAD && cd /src \
+    && ./configure --prefix=/opt/ffmpeg --disable-everything --disable-autodetect --disable-network \
+       --disable-doc --disable-debug --disable-ffplay --disable-ffprobe --disable-avdevice --disable-swresample \
+       --enable-zlib --enable-protocol=file --enable-demuxer=mov,matroska \
+       --enable-decoder=h264,hevc,vp8,vp9,av1,mpeg4,mjpeg,prores \
+       --enable-parser=h264,hevc,vp8,vp9,av1,mpeg4video \
+       --enable-filter=scale,format,null --enable-encoder=png --enable-muxer=image2 \
+    && make -j"$(nproc)" && make install && strip /opt/ffmpeg/bin/ffmpeg \
+    && mkdir -p /opt/ffmpeg/licenses && cp LICENSE.md COPYING.LGPLv2.1 /opt/ffmpeg/licenses/
+
 FROM docker.io/library/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates libsqlite3-0 libssl3t64 libvips42t64 \
+      ca-certificates libsqlite3-0 libssl3t64 libvips42t64 poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /rails
 COPY --from=build /app/build/bin/campfire /rails/bin/campfire
 COPY --from=build /app/public /rails/public
 COPY --from=build /out/licenses /rails/licenses
+COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /usr/local/bin/ffmpeg
+COPY --from=ffmpeg /opt/ffmpeg/licenses /rails/licenses/ffmpeg
 COPY bin/harness /rails/bin/harness
-RUN ldd /rails/bin/campfire | { ! grep 'not found'; } \
+RUN ldd /rails/bin/campfire | { ! grep 'not found'; } && ffmpeg -version >/dev/null && pdftoppm -v 2>/dev/null \
     && mkdir -p /rails/storage/db /rails/storage/files && chmod -R 1777 /rails/storage
 ENV HTTP_PORT=80
 EXPOSE 80

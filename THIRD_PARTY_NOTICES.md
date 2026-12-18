@@ -10,6 +10,11 @@
 
 Both ports ship Campfire's own license file. Add a row here when you copy from another source.
 
+## Programs in the container image
+
+The image builds a small [FFmpeg](https://github.com/FFmpeg/FFmpeg) (LGPL 2.1 or later) for video stills and
+ships its license in `licenses/ffmpeg/`. `pdftoppm` comes from Ubuntu's poppler-utils (GPL).
+
 ## Browser libraries in `public/assets/`
 
 | Library | License |
