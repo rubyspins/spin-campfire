@@ -174,7 +174,8 @@ class WebhooksTest < CampfireTest
     replies = nil
     wait_until { (replies = db.execute("SELECT client_message_id FROM messages WHERE creator_id = 2 ORDER BY id").flatten).size == 2 }
     assert_equal %w[webhook-1 webhook-2], replies.sort
-    assert_equal %w[done done], db.execute("SELECT state FROM spin_jobs ORDER BY id").flatten
+    # A job is done once its reply is in, a moment after it.
+    wait_until { db.execute("SELECT state FROM spin_jobs ORDER BY id").flatten == %w[done done] }
   ensure
     app&.stop
   end

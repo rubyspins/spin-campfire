@@ -27,7 +27,7 @@ bin/test                         # both runtimes; or: bin/test cruby test/rooms_
 ## Run
 
 ```sh
-SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
+SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 THREADS=4 SPINEL_FIBER_STACK=1M build/bin/campfire
 ```
 
 Beside its `WORKERS`, the server runs one more process that calls chat bots' webhooks, when
@@ -62,9 +62,9 @@ podman run -p 3000:80 -v campfire:/rails/storage -e SECRET_KEY_BASE=$(openssl ra
 `PUBLIC_DIR`, which holds the assets, to `public`. `MAX_UPLOAD_BYTES` is 25 MiB. On a new database, `/first_run` creates the account and its administrator, who invites people with the
 account's join link. The session cookie is `Secure`: without TLS in front, set `DISABLE_SSL=true`.
 
-A link preview waits up to 5 seconds on the linked site and holds its worker meanwhile.
-`THREADS=4` would let the worker serve others, but natively threads still fail now and then
-with "database is locked" when many people post at once, so they are off by default.
+A link preview waits up to 5 seconds on the linked site. With `THREADS=4`, the container's
+default, each worker serves other requests meanwhile. Natively give threads a 1 MB stack
+(`SPINEL_FIBER_STACK=1M`, also the container's default): 256 KB runs out under load.
 
 Run it behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto`. Sign-in limits and
 bans go by the first, and without it everyone counts as one address.

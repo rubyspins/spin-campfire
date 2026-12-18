@@ -343,7 +343,8 @@ class CableTest < CampfireTest
     workers = Server.workers
     assert_equal 2, workers.size
     workers.map do |paused|
-      Process.kill("STOP", paused.to_i)
+      # Paused while it held the write lock, it would stall the other worker past the welcome.
+      Server.db.transaction(:immediate) { Process.kill("STOP", paused.to_i) }
       connect(cookie).tap { |tab| assert tab.wait_type("welcome") }
     ensure
       Process.kill("CONT", paused.to_i)
