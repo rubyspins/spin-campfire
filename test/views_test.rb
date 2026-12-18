@@ -40,6 +40,10 @@ class ViewsTest < Minitest::Test
     end
   end
 
+  def test_names_push_subscriptions_as_rails_does
+    assert_includes pages["users/push_subscriptions/_push_subscription"], "<strong>Safari 17.5 on iPhone</strong>"
+  end
+
   def test_escapes_names_and_cleans_stored_messages
     all = pages.values.join
     ["Ada <Lovelace>", "<Engines>", "<nice>", "cat <1>", "A <title>", "alert(1)", "javascript:x", "</style>\" "].each { |raw| refute_includes all, raw }

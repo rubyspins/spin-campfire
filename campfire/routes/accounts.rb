@@ -31,9 +31,21 @@ module Campfire
 
     def join_refused(code)
       status code
-      page = new_page("Join")
-      show page, Views.users_new(account: page.account)
+      show_join
       halt
+    end
+
+    def show_first_run
+      page = new_page("Set up Campfire")
+      page.body_class = "signup"
+      show page, Views.first_runs_show
+    end
+
+    def show_join
+      page = new_page("Sign up")
+      page.body_class = "signup"
+      page.nav = Views.users_new_nav
+      show page, Views.users_new(account: page.account)
     end
   end
 
@@ -45,7 +57,7 @@ module Campfire
 
     get "/first_run" do
       redirect "/" if Store::Accounts.exists?
-      show new_page("Set up Campfire"), Views.first_runs_show
+      show_first_run
     end
 
     post "/first_run", max_body: MAX_AVATAR_BODY do
@@ -55,7 +67,7 @@ module Campfire
       password = form["user[password]"].to_s
       unless person_valid?(name, email, password)
         status 422
-        show new_page("Set up Campfire"), Views.first_runs_show
+        show_first_run
         halt
       end
       user_id = Store::Accounts.set_up(name, email, Store::Users.digest(password))
@@ -67,8 +79,7 @@ module Campfire
 
     get "/join/:code" do |code|
       not_found! unless Store::Accounts.join_code?(code)
-      page = new_page("Join")
-      show page, Views.users_new(account: page.account)
+      show_join
     end
 
     post "/join/:code", max_body: MAX_AVATAR_BODY do |code|

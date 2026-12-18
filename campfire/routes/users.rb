@@ -27,13 +27,14 @@ module Campfire
     # The signed-in administrator. 403 for anyone else.
     def administrator!
       user = Store::Users.find(current_user_id)
-      halt 403, {error: "forbidden"} if user.nil? || !user.administrator?
+      halt 403, "" if user.nil? || !user.administrator?
       user
     end
 
     def show_profile(page)
       user = page.user
       user.avatar_attached = Store::Settings.avatar?(user.id)
+      page.title = user.name
       page.nav = Views.users_profiles_show_nav(page: page)
       show page, Views.users_profiles_show(page: page, shared: Store::Settings.rooms(user.id, false), directs: Store::Settings.rooms(user.id, true))
     end
@@ -121,7 +122,7 @@ module Campfire
     # The link from a profile, opened on another device. The page sends it back as a PUT,
     # so a link preview that only fetches it signs nobody in.
     get "/session/transfers/:token" do |token|
-      page = new_page("Sign in")
+      page = new_page("Campfire")
       page.head = %(<meta name="turbo-visit-control" content="reload">)
       show page, Views.sessions_transfers_show(token: token)
     end

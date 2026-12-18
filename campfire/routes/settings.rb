@@ -67,7 +67,7 @@ module Campfire
 
     # Everyone sees the account and its people. Only administrators change them.
     get "/account/edit" do
-      page = new_page("Account")
+      page = new_page("Account settings")
       page.nav = Views.accounts_edit_nav(page: page)
       page.footer = Views.accounts_edit_footer
       include_banned = page.user.administrator?
