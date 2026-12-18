@@ -200,7 +200,9 @@ module Campfire
     get "/users/me/sidebar" do
       page = new_page("Campfire")
       id = page.user.id
-      html Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
+      sidebar = Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
+      # Alone for the frame that loads it; a whole page when opened directly, as in Rails.
+      header("turbo-frame").to_s.empty? ? show(page, sidebar) : html(sidebar)
     end
   end
 end

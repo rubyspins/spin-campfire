@@ -29,6 +29,14 @@ class RoomsTest < CampfireTest
     assert_includes get("/users/me/sidebar", as: @eve).body, "list_room_#{room}"
   end
 
+  def test_the_sidebar_is_a_page_unless_a_frame_asks
+    page = get("/users/me/sidebar", as: @eve).body
+    assert_match(/\A<!DOCTYPE html>.*<turbo-frame id="user_sidebar".*<\/html>\s*\z/m, page)
+    frame = get("/users/me/sidebar", as: @eve, turbo_frame: "user_sidebar").body
+    assert_match(/\A<turbo-frame id="user_sidebar"/, frame)
+    refute_includes frame, "</html>"
+  end
+
   def test_a_closed_room_has_its_creator_and_the_chosen_people
     gone = person("gone#{rand(10**9)}", status: 1)
     assert_equal [1, 2], members(create("closeds", "Chosen", 2, gone, 999))
