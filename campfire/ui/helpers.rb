@@ -142,24 +142,5 @@ module Views
       %(<button class="btn btn--plain" data-action="sound#play">🔊</button>#{shown}</div>)
   end
 
-  def attachment_content(file)
-    return messages_attachment_link(file: file) unless file.video? || file.preview
-    width = file.width
-    height = file.height
-    open = %(<div class="max-inline-size center overflow-clip">)
-    if width > 0 && height > 0
-      scale = [1.0, 1200.0 / width, 800.0 / height].min
-      width = (width * scale).round
-      height = (height * scale).round
-      open = %(<div class="max-inline-size center flex overflow-clip" style="width: #{width / 2}px; aspect-ratio: #{width} / #{height};">)
-    end
-    thumbnail = "#{file.path}?variant=thumb"
-    if file.video?
-      poster = file.preview ? %( poster="#{thumbnail}") : ""
-      return %(#{open}<video src="#{file.path}?inline=1"#{poster} controls preload="none" width="100%" height="100%" class="message__attachment"></video></div>)
-    end
-    size = width > 0 && height > 0 ? %( width="#{width}" height="#{height}") : ""
-    %(#{open}<a href="#{file.path}?inline=1" class="flex" data-lightbox-target="image" data-action="lightbox#open" data-lightbox-url-value="#{file.path}">) +
-      %(<img src="#{thumbnail}"#{size} class="message__attachment" loading="lazy"></a></div>)
-  end
+  def attachment_content(file) = messages_attachment(file: file)
 end

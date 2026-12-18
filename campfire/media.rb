@@ -4,6 +4,7 @@ require "digest"
 require "json"
 require "securerandom"
 require "vips"
+require_relative "jobs/preview_queue"
 require_relative "store/files"
 
 module Campfire
@@ -23,6 +24,9 @@ module Campfire
       application/pdf
     ].freeze
 
+    # Types that get a still from a job (preview.rb).
+    PREVIEWABLE_TYPES = %w[video/mp4 video/quicktime video/webm application/pdf].freeze
+
     MAX_PIXELS = 250_000_000
     MAX_DIMENSION = 65_535
 
@@ -36,6 +40,7 @@ module Campfire
     }.freeze
 
     def image_type?(content_type) = IMAGE_TYPES.include?(content_type)
+    def previewable?(content_type) = PREVIEWABLE_TYPES.include?(content_type)
     def inline_allowed?(content_type) = SAFE_INLINE_TYPES.include?(content_type)
     def thumb_digest = VARIANTS.fetch(:thumb).digest
 
@@ -98,8 +103,13 @@ module Campfire
 
     # Generates the message thumbnail on upload; marks preview false if pixel decoding fails.
     # The thumbnail follows the camera's orientation and the header's size doesn't, so a
-    # thumbnail turned the other way swaps the stored width and height.
+    # thumbnail turned the other way swaps the stored width and height. A video or a PDF
+    # gets its still from a job instead.
     def prepare_thumbnail(blob)
+      if previewable?(blob.content_type)
+        Jobs::PreviewQueue.enqueue(blob.id)
+        return nil
+      end
       return nil unless image_type?(blob.content_type)
       return nil if blob.metadata["preview"] == false
       result = variant(blob, :thumb)

@@ -1,0 +1,27 @@
+<%# locals: (file:) %>
+<%# As Rails' Messages::AttachmentPresentation: audio plays in place, a video plays with its still, an image opens in the lightbox, a PDF's still opens the PDF, anything else is a link. %>
+<% if file.content_type.start_with?("audio/") %>
+<audio src="<%= file.path %>?inline=1" controls preload="none"></audio>
+<% elsif file.video? || file.preview %>
+<% width = file.width %>
+<% height = file.height %>
+<% thumbnail = "#{file.path}?variant=thumb" %>
+<% if width > 0 && height > 0 %>
+<% scale = [1.0, 1200.0 / width, 800.0 / height].min %>
+<% width = (width * scale).round %>
+<% height = (height * scale).round %>
+<div class="max-inline-size center flex overflow-clip" style="width: <%= width / 2 %>px; aspect-ratio: <%= width %> / <%= height %>;">
+<% else %>
+<div class="max-inline-size center overflow-clip">
+<% end %>
+<% if file.video? %>
+<video src="<%= file.path %>?inline=1"<% if file.preview %> poster="<%= thumbnail %>"<% end %> controls preload="none" width="100%" height="100%" class="message__attachment"></video>
+<% elsif file.content_type == "application/pdf" %>
+<a href="<%= file.path %>?inline=1" class="flex" target="_blank" rel="noopener"><img src="<%= thumbnail %>"<% if width > 0 && height > 0 %> width="<%= width %>" height="<%= height %>"<% end %> class="message__attachment" loading="lazy" alt="<%= file.filename %>"></a>
+<% else %>
+<a href="<%= file.path %>?inline=1" class="flex" data-lightbox-target="image" data-action="lightbox#open" data-lightbox-url-value="<%= file.path %>"><img src="<%= thumbnail %>"<% if width > 0 && height > 0 %> width="<%= width %>" height="<%= height %>"<% end %> class="message__attachment" loading="lazy"></a>
+<% end %>
+</div>
+<% else %>
+<%== messages_attachment_link(file: file) %>
+<% end %>

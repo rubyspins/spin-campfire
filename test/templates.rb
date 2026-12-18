@@ -129,6 +129,11 @@ show "layouts/_nav_start", Views.layouts_nav_start(content: Views.link_back("/ro
 show "messages/_actions", Views.messages_actions(message: TEXT, url: "http://campfire.test/rooms/1/@1")
 show "messages/_actions file", Views.messages_actions(message: Sample::IMAGE, url: "http://campfire.test/rooms/1/@6")
 show "messages/_attachment_link", Views.messages_attachment_link(file: Sample::IMAGE.attachment)
+[["image", Sample::IMAGE], ["video", Sample.file(12, "clip <2>.mp4", "video/mp4", 1920, 1080, true)],
+ ["pdf", Sample.file(13, "plan <3>.pdf", "application/pdf", 618, 800, true)], ["audio", Sample.file(14, "song <4>.mp3", "audio/mpeg", 0, 0, false)],
+ ["other", Sample.file(15, "notes.txt", "text/plain", 0, 0, false)]].each do |kind, message|
+  show "messages/_attachment #{kind}", Views.messages_attachment(file: message.attachment)
+end
 show "messages/_mention_prompt", Views.messages_mention_prompt(room_id: 1)
 Sample::MESSAGES.each { |message| show "messages/_message #{message.id}", Views.messages_message(message: message, base_url: admin.base_url) }
 show "messages/_presentation", Views.messages_presentation(message: TEXT)

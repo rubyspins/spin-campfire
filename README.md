@@ -47,6 +47,9 @@ openssl ec -in vapid.pem -outform DER | tail -c +8 | head -c 32 | base64 | tr '+
 Bots use Rails' bot API with their key in the path (`/rooms/ID/KEY/messages`) or as a bearer token
 (`/rooms/ID/bot/messages`): list messages 40 at a time, post, edit and delete their own, and boost.
 
+That jobs process also makes stills for videos (with `ffmpeg`) and PDFs (with `pdftoppm`, from
+poppler-utils). Both are optional: without them a video plays with no still and a PDF is a link.
+
 Or in a container (Podman or Docker), with its data in a volume. `HTTP_PORT` changes the port inside from 80:
 
 ```sh
