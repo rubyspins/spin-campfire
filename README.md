@@ -8,8 +8,7 @@ Campfire's Rails database schema.
 **Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
 messages, mentions, boosts, search and files work behind it, and open pages follow
 messages, typing, unread rooms and the sidebar live. Profiles, account settings, custom
-styles, bans, chat bots and session transfer by QR code work too. Chat bots can post
-text, but Campfire doesn't call their webhooks yet.
+styles, bans, chat bots and session transfer by QR code work too.
 
 ## Build and test
 
@@ -30,6 +29,10 @@ bin/test                         # both runtimes; or: bin/test cruby test/rooms_
 ```sh
 SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 build/bin/campfire
 ```
+
+Beside its `WORKERS`, the server runs one more process that calls chat bots' webhooks, when
+someone mentions a bot or writes to it in a direct room. The jobs wait in the database, so
+they survive a restart. A bot has 7 seconds and 1 MB to answer, as text or a file.
 
 Or in a container (Podman or Docker), with its data in a volume. `HTTP_PORT` changes the port inside from 80:
 

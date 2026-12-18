@@ -12,10 +12,15 @@ require_relative "../campfire/routes/settings"
 require_relative "../campfire/routes/bots"
 require_relative "../campfire/routes/cable"
 require_relative "../campfire/routes/frontend"
+require_relative "../campfire/jobs/webhooks"
 
 Campfire::Store.prepare
+Campfire::Jobs::WebhookQueue.prepare
 Campfire::UI::RichText.people = Campfire::Store::People.new
 exit if ARGV.first == "migrate"
 Campfire::Store::Presence.reset
 Campfire::Store.close
-Road::Server.from_env(Campfire::App.handler).run
+server = Road::Server.from_env(Campfire::App.handler)
+# Chat bots' webhooks, in the server's jobs process: a slow bot never holds up a request.
+server.every(0.5) { Campfire::Jobs::Webhooks.work }
+server.run

@@ -46,7 +46,8 @@ module Server
     end
 
     def log = File.read("#{@dir}/log")
-    def workers = `pgrep -P #{@pid}`.split
+    # The processes that serve requests. Road forks them before its jobs process.
+    def workers = `pgrep -P #{@pid}`.split.sort_by(&:to_i).first(@env["WORKERS"].to_i)
 
     private
 
