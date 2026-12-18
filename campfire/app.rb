@@ -66,8 +66,8 @@ module Campfire
 
     UNSAFE = %w[POST PUT PATCH DELETE].freeze
     PUBLIC = ["/up", "/first_run", "/session/new", "/session", "/service-worker", "/service-worker.js", "/webmanifest", "/account/logo"].freeze
-    # A bot posts with its key in the path and no session. Only this route takes a key.
-    BOT_MESSAGES = %r{\A/rooms/\d+/\d+-[A-Za-z0-9]+/messages\z}
+    # The bot API: a key in the path or a bearer token, and no session. routes/bots.rb checks it.
+    BOT_API = %r{\A/rooms/\d+/(?:bot|\d+-[A-Za-z0-9]*)/messages(?:/\d+(?:/boosts(?:/\d+)?)?)?\z}
     POLICY = "default-src 'self'; script-src 'self' #{UI::Assets::SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; " \
              "img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; " \
              "base-uri 'none'; form-action 'self'"
@@ -95,7 +95,7 @@ module Campfire
 
     before do
       next if PUBLIC.include?(path) || path.start_with?("/assets/") || path.start_with?("/join/") || path.start_with?("/session/transfers/")
-      next if request_method == "POST" && path.match?(BOT_MESSAGES)
+      next if path.match?(BOT_API)
       if current_user_id.zero?
         if request_method == "GET" && path != "/cable"
           redirect "/first_run" unless Store::Accounts.exists?

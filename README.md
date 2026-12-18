@@ -34,6 +34,9 @@ Beside its `WORKERS`, the server runs one more process that calls chat bots' web
 someone mentions a bot or writes to it in a direct room. The jobs wait in the database, so
 they survive a restart. A bot has 7 seconds and 1 MB to answer, as text or a file.
 
+Bots use Rails' bot API with their key in the path (`/rooms/ID/KEY/messages`) or as a bearer token
+(`/rooms/ID/bot/messages`): list messages 40 at a time, post, edit and delete their own, and boost.
+
 Or in a container (Podman or Docker), with its data in a volume. `HTTP_PORT` changes the port inside from 80:
 
 ```sh
