@@ -41,7 +41,7 @@ class BotApiTest < CampfireTest
   end
 
   def test_index_pages_with_link_before_and_after
-    ids = Array.new(42) { |i| insert_message(@room, "<p>filler #{i}</p>", "2026-02-01 00:00:#{i.to_s.rjust(2, "0")}.000000") }
+    ids = Array.new(42) { |i| insert_message(@room, "filler #{i}", "2026-02-01 00:00:#{i.to_s.rjust(2, "0")}.000000") }
     res = bot_request(:Get, "/messages")
     assert_equal "42", res["x-total-count"]
     assert_equal ids.last(40), JSON.parse(res.body).map { |item| item["id"] }
@@ -204,10 +204,10 @@ class BotApiTest < CampfireTest
     id
   end
 
-  def insert_message(room, html, at)
+  def insert_message(room, text, at)
     id = Server.insert(:messages, room_id: room, creator_id: 1, client_message_id: SecureRandom.uuid, created_at: at, updated_at: at)
-    Server.insert(:action_text_rich_texts, name: "body", body: html, record_type: "Message", record_id: id, created_at: at, updated_at: at)
-    Server.db.execute("INSERT INTO message_search_index (rowid, body) VALUES (?, ?)", [id, html.gsub(/<[^>]*>/, "")])
+    Server.insert(:action_text_rich_texts, name: "body", body: "<p>#{text}</p>", record_type: "Message", record_id: id, created_at: at, updated_at: at)
+    Server.db.execute("INSERT INTO message_search_index (rowid, body) VALUES (?, ?)", [id, text])
     id
   end
 
