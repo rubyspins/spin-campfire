@@ -138,7 +138,7 @@ class PushTest < CampfireTest
 
   def test_the_rfc_8291_example
     push = Campfire::Push
-    scalar = push.decode64("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw").unpack1("H*").to_i(16)
+    scalar = push.number(push.decode64("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"))
     body = push.encrypt("When I grow up, I want to be a watermelon",
       "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "BTBZMqHH6r4Tts7J_aSIgg",
       push.decode64("DGv6ra1nlYgDCS1FRnbzlw"), scalar)

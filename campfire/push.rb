@@ -111,10 +111,14 @@ module Campfire
 
     def hkdf(ikm, salt, info, length) = OpenSSL::KDF.hkdf(ikm, salt: salt, info: info, length: length, hash: "SHA256")
 
+    # 32 big-endian bytes as an Integer. Through OpenSSL::BN, since String#to_i(16) stops at
+    # 64 bits when compiled.
+    def number(bytes) = OpenSSL::BN.new(bytes, 2).to_i
+
     def random_scalar
       order = group.order.to_i
       loop do
-        scalar = OpenSSL::Random.random_bytes(32).unpack1("H*").to_i(16)
+        scalar = number(OpenSSL::Random.random_bytes(32))
         return scalar if scalar > 0 && scalar < order
       end
     end
@@ -139,7 +143,7 @@ module Campfire
       point = decode64(public_text)
       scalar = decode64(private_text)
       if point.bytesize == 65 && scalar.bytesize == 32
-        made = group.generator.mul(scalar.unpack1("H*").to_i(16)).to_octet_string(:uncompressed)
+        made = group.generator.mul(number(scalar)).to_octet_string(:uncompressed)
         return [public_text, private_text] if made == point
       end
       warn "Web Push is off: VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not a P-256 key pair"
