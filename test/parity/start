@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Starts Rails Campfire on :3001 and this port on :3000, each on its own copy of a seed from
+# once-campfire-verification's bin/seed. Usage: test/parity/start SEED_DIR [RAILS_IMAGE] [OUR_IMAGE]
+set -euo pipefail
+seed=$(cd "$1" && pwd -P)
+rails_image=${2:-once-campfire-verification:reference-90b3300}
+our_image=${3:-campfire}
+docker=${DOCKER:-$(command -v podman || command -v docker)}
+work=$(mktemp -d "${TMPDIR:-/tmp}/parity.XXXXXX")
+for app in rails ours; do
+  cp -R "$seed" "$work/$app" && chmod -R a+rwX "$work/$app"
+  "$docker" rm -f "parity-$app" >/dev/null 2>&1 || true
+done
+"$docker" run -d --name parity-rails -p 3001:80 --env-file "$seed/reference.env" \
+  -v "$work/rails/db:/rails/storage/db" -v "$work/rails/storage:/rails/storage/files" "$rails_image" >/dev/null
+"$docker" run -d --name parity-ours -p 3000:80 --env-file "$seed/reference.env" \
+  -v "$work/ours/db:/rails/storage/db" -v "$work/ours/storage:/rails/storage/files" "$our_image" >/dev/null
+for port in 3001 3000; do
+  for _ in $(seq 60); do curl -fsS -o /dev/null "http://127.0.0.1:$port/up" && break; sleep 1; done
+done
+echo "Rails http://127.0.0.1:3001, ours http://127.0.0.1:3000, data in $work"
