@@ -4,6 +4,7 @@ require "json"
 require_relative "database"
 require_relative "files"
 require_relative "rooms"
+require_relative "../jobs/push_queue"
 require_relative "../jobs/webhook_queue"
 require_relative "../media"
 require_relative "../ui/models"
@@ -113,6 +114,7 @@ module Campfire
           Store[:action_text_rich_texts].insert(name: "body", body: html, record_type: "Message", record_id: id, created_at: now, updated_at: now)
           Store[:message_search_index].insert(rowid: id, body: text)
           Jobs::WebhookQueue.enqueue(id, room_id, creator_id, html)
+          Jobs::PushQueue.enqueue(id, room_id, creator_id, html)
         end
         Posted.new(id, created)
       end
@@ -136,6 +138,7 @@ module Campfire
           blob_id = Files.insert_blob(staged, metadata_json)
           Files.attach("Message", id, "attachment", blob_id)
           Jobs::WebhookQueue.enqueue(id, room_id, creator_id, "")
+          Jobs::PushQueue.enqueue(id, room_id, creator_id, "")
         end
         unless created
           Files.discard(staged)

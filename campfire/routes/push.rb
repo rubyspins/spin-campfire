@@ -1,0 +1,72 @@
+# frozen_string_literal: true
+
+require_relative "../app"
+require_relative "../push"
+require_relative "../jobs/push_queue"
+
+module Campfire
+  # A browser's push subscriptions, from Rails' Users::PushSubscriptionsController. Without
+  # VAPID keys none of this exists.
+  module PushHelpers
+    def push!
+      not_found! unless Push.enabled?
+    end
+
+    # The browser posts {"push_subscription": {"endpoint", "p256dh_key", "auth_key"}}. A
+    # subscription it already has is touched, so it stays one row.
+    def subscribe
+      push!
+      params = json_body
+      fields = params.is_a?(Hash) ? params["push_subscription"] : nil
+      halt 422, {error: "push_subscription"} unless fields.is_a?(Hash)
+      endpoint = fields["endpoint"].to_s
+      p256dh = fields["p256dh_key"].to_s
+      auth = fields["auth_key"].to_s
+      halt 422, {error: "endpoint"} unless Push.permitted_endpoint?(endpoint)
+      halt 422, {error: "keys"} unless Push.valid_keys?(p256dh, auth)
+      user_id = current_user_id
+      now = Store.now
+      Store.db.transaction(immediate: true) do
+        mine = Store[:push_subscriptions].where(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth)
+        if mine.any?
+          mine.update(updated_at: now)
+        else
+          Store[:push_subscriptions].insert(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth,
+            user_agent: header("user-agent").to_s, created_at: now, updated_at: now)
+        end
+      end
+      halt 200
+    end
+
+    def own_subscription(id) = Store[:push_subscriptions].where(id: id, user_id: current_user_id)
+  end
+
+  class App < Road
+    extend PushHelpers
+
+    get "/users/me/push_subscriptions" do
+      push!
+      rows = Store[:push_subscriptions].where(user_id: current_user_id).order(:id).select(:id, :endpoint, :user_agent).all
+      subscriptions = rows.map { |row| UI::PushSubscription.new(id: row["id"].to_i, endpoint: row["endpoint"].to_s, user_agent: row["user_agent"].to_s) }
+      page = new_page("Push Notification Subscriptions")
+      page.back = "/users/me/profile"
+      page.nav = Views.link_back(page.back)
+      show page, Views.users_push_subscriptions_index(subscriptions: subscriptions)
+    end
+
+    post("/users/me/push_subscriptions") { subscribe }
+
+    delete "/users/me/push_subscriptions/:id(int)" do |id|
+      push!
+      own_subscription(id).delete
+      redirect "/users/me/push_subscriptions", 303
+    end
+
+    post "/users/me/push_subscriptions/:id(int)/test_notifications" do |id|
+      push!
+      not_found! if own_subscription(id).empty?
+      Jobs::PushQueue.enqueue_test(id)
+      redirect "/users/me/push_subscriptions", 303
+    end
+  end
+end

@@ -1,4 +1,10 @@
 <%# locals: (page:, room:) %>
+<% if page.push_key.empty? %>
+<%# Without push the bell is only the room's involvement setting. %>
+<turbo-frame id="involvement_room_<%= room.id %>" src="/rooms/<%= room.id %>/involvement">
+  <span class="btn"><%== icon("notification-bell-loading.svg", 20) %></span>
+</turbo-frame>
+<% else %>
 <span>
   <span class="button_to_change_notifying" data-controller="notifications" data-notifications-subscriptions-url-value="/users/me/push_subscriptions" data-notifications-attention-class="btn--pulsing">
     <turbo-frame id="involvement_room_<%= room.id %>" data-controller="turbo-frame" data-action="notifications:ready@window->turbo-frame#load" data-turbo-frame-url-param="/rooms/<%= room.id %>/involvement">
@@ -35,3 +41,4 @@
     </dialog>
   </span>
 </span>
+<% end %>
