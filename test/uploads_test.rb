@@ -403,9 +403,10 @@ class UploadsTest < CampfireTest
 
         growth_mb = (peak_kb - rss_before_kb) / 1024.0
         download_growth_mb = (rss_after_download_kb - rss_after_upload_kb) / 1024.0
-        # Growth, not the total: a worker starts at 43 MB on Linux. CRuby's malloc keeps
-        # freed chunk buffers after the upload.
-        ceiling_mb = ENV.fetch("CAMPFIRE_RUNTIME", "cruby") == "native" ? 40.0 : 160.0
+        # Growth, not the total: a worker starts at 43 MB on Linux. Natively it grows 25 to
+        # 36 MB (more on macOS), far below the 100 MiB file. CRuby's malloc keeps freed chunk
+        # buffers after the upload.
+        ceiling_mb = ENV.fetch("CAMPFIRE_RUNTIME", "cruby") == "native" ? 50.0 : 160.0
         assert_operator growth_mb, :<, ceiling_mb,
           "expected flat worker RSS on 100 MiB transfer; before=#{rss_before_kb}KB upload=#{rss_after_upload_kb}KB download=#{rss_after_download_kb}KB peak=#{peak_kb}KB"
         assert_operator download_growth_mb, :<, 15.0,
