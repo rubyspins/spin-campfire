@@ -98,6 +98,21 @@ module Campfire
         return 0 unless !expected.empty? && expected.bytesize == token.bytesize && OpenSSL.fixed_length_secure_compare(expected, token)
         row["id"].to_i
       end
+
+      # For the bot API's paging headers.
+      def message_count(room_id) = Store[:messages].where(room_id: room_id).count
+
+      def earlier?(message)
+        !Store.row("SELECT 1 AS found FROM messages WHERE room_id = ? AND (created_at, id) < (?, ?) LIMIT 1",
+          [message.room.id, message.created_at, message.id]).nil?
+      end
+
+      def later?(message)
+        !Store.row("SELECT 1 AS found FROM messages WHERE room_id = ? AND (created_at, id) > (?, ?) LIMIT 1",
+          [message.room.id, message.created_at, message.id]).nil?
+      end
+
+      def boost(id) = Store[:boosts].where(id: id).select(:id, :message_id, :booster_id, :content, :created_at).first
     end
   end
 end

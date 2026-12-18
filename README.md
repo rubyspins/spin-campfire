@@ -34,7 +34,10 @@ Beside its `WORKERS`, the server runs one more process that calls chat bots' web
 someone mentions a bot or writes to it in a direct room. The jobs wait in the database, so
 they survive a restart. A bot has 7 seconds and 1 MB to answer, as text or a file.
 
-The same process makes stills for videos (with `ffmpeg`) and PDFs (with `pdftoppm`, from
+Bots use Rails' bot API with their key in the path (`/rooms/ID/KEY/messages`) or as a bearer token
+(`/rooms/ID/bot/messages`): list messages 40 at a time, post, edit and delete their own, and boost.
+
+That jobs process also makes stills for videos (with `ffmpeg`) and PDFs (with `pdftoppm`, from
 poppler-utils). Both are optional: without them a video plays with no still and a PDF is a link.
 
 Or in a container (Podman or Docker), with its data in a volume. `HTTP_PORT` changes the port inside from 80:

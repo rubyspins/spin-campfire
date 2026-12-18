@@ -80,11 +80,10 @@ class BotsTest < CampfireTest
     k = key(bot)
     ["/rooms/#{LOBBY}/#{k}", "/rooms/#{LOBBY}/#{k}/messages/1", "/rooms/#{LOBBY}/#{k}/messages/x", "/#{k}/rooms/#{LOBBY}/messages"].each do |path|
       res = post(path, {"body" => "hi"})
-      assert_includes ["302", "401", "404"], res.code, path
+      assert_includes ["302", "401", "404", "405"], res.code, path
       refute_equal "201", res.code
     end
     assert_equal [0], Server.db.execute("SELECT COUNT(*) FROM messages WHERE creator_id = ?", [bot]).flatten
-    assert_equal "/session/new", get("/rooms/#{LOBBY}/#{k}/messages")["location"]
     assert_equal "/session/new", get("/rooms/#{LOBBY}")["location"]
     assert_equal "/session/new", get("/users/me/profile?bot_key=#{k}")["location"]
     assert_equal "401", post("/rooms/#{LOBBY}/messages?bot_key=#{k}", {"message[body]" => "hi"}).code
