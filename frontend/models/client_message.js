@@ -22,8 +22,10 @@ export default class ClientMessage {
     })
   }
 
+  // The placeholder is gone once the server's message replaces it (see
+  // messages_controller#reconcilePendingMessage), and progress can still arrive after that.
   update(clientMessageId, body) {
-    const element = this.#findWithId(clientMessageId).querySelector(".message__body-content")
+    const element = this.#findWithId(clientMessageId)?.querySelector(".message__body-content")
 
     if (element) {
       element.innerHTML = body
