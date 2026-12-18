@@ -12,6 +12,7 @@ require_relative "../store/files"
 require_relative "../store/messages"
 require_relative "../store/users"
 require_relative "previews"
+require_relative "push"
 require_relative "webhook_queue"
 
 module Campfire
@@ -30,9 +31,10 @@ module Campfire
                     "audio/ogg" => "ogg", "video/mp4" => "mp4", "video/webm" => "webm"}.freeze
 
       # Runs what is due, at most ten jobs, so the jobs process can stop between passes.
-      # Video and PDF stills (jobs/previews.rb) share the queue.
+      # Push notifications (jobs/push.rb) and video and PDF stills (jobs/previews.rb) share the queue.
       def work
         registry = SpinJobs::Registry.new.register(WebhookQueue::HANDLER, Delivery.new)
+        registry.register(PushQueue::HANDLER, PushDelivery.new)
         registry.register(PreviewQueue::HANDLER, Previews::Still.new)
         worker = SpinJobs::Worker.new(SpinJobs::Queue.new(Store.db), registry, lease_ms: 30_000, poll_ms: 0)
         10.times do

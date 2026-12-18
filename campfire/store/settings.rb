@@ -85,13 +85,15 @@ module Campfire
         Store[:users].where(email_address: email).exclude(id: user_id).any?
       end
 
-      # Only the columns given change. A new password ends every session but keep_token's.
+      # Only the columns given change. A new password ends every session but keep_token's, and
+      # every push subscription: browsers still signed in post theirs again.
       def update_profile(user_id, changes, digest, keep_token)
         Store.db.transaction(immediate: true) do
           person(user_id).update(changes.merge({"updated_at" => Store.now}))
           unless digest.empty?
             person(user_id).update(password_digest: digest)
             Store[:sessions].where(user_id: user_id).exclude(token: keep_token).delete
+            Store[:push_subscriptions].where(user_id: user_id).delete
           end
         end
       end

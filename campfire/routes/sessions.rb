@@ -49,6 +49,9 @@ module Campfire
 
     delete "/session" do
       user_id = current_user_id
+      # Rails' SessionsController: the browser signing out names its push subscription.
+      endpoint = form["push_subscription_endpoint"].to_s
+      Store[:push_subscriptions].where(user_id: user_id, endpoint: endpoint).delete unless endpoint.empty?
       Store::Users.end_session(session["token"].to_s)
       Cable::Live.sessions_ended(user_id)
       session.delete("token")
