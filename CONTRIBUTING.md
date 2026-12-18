@@ -4,7 +4,7 @@ Read [README.md](README.md) for the layout. Each task comes as a handoff that sa
 
 ## Set up
 
-Linux or macOS with Ruby 4.0 and the SQLite and OpenSSL headers (`libsqlite3-dev libssl-dev`). Set `LANG=en_US.UTF-8`.
+Linux or macOS with Ruby 4.0, the SQLite, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm` (`libsqlite3-dev libssl-dev libvips-dev ffmpeg poppler-utils`). Set `LANG=en_US.UTF-8`.
 
 ```sh
 bin/setup && bundle install
@@ -28,6 +28,8 @@ The native build needs Spinel, which takes over 10 minutes to compile. You don't
 3. Edit only the files your handoff owns. Keep changes to shared files small: `bin/campfire.rb`, `views/layouts`, `deps.env`, `test/support/server.rb`.
 4. Push when `bin/test cruby` passes. Wait for CI, because native failures show up only there.
 5. When CI is green, update the README if it is out of date, mark the pull request ready and stop. The owner merges.
+
+To compare a page with Rails Campfire, see [test/parity/README.md](test/parity/README.md).
 
 `campfire/views.rb` and `campfire/ui/assets.rb` are generated, not in Git. After editing a template, run `bin/generate` before starting the app.
 

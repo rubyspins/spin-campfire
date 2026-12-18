@@ -5,14 +5,23 @@ An unofficial port of [37signals' Campfire](https://github.com/basecamp/once-cam
 The same source runs on CRuby and compiles to one native binary with Spinel. It uses
 Campfire's Rails database schema.
 
+It matches Campfire at revision [`90b3300`](https://github.com/basecamp/once-campfire/tree/90b3300).
+Newer upstream work (email, custom emoji, dark mode, imports) isn't in yet.
+
 **Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
 messages, mentions, boosts, search and files work behind it, and open pages follow
 messages, typing, unread rooms and the sidebar live. Profiles, account settings, custom
-styles, bans, chat bots, link previews and session transfer by QR code work too.
+styles, bans, chat bots and their API, push notifications, link previews, stills for videos
+and PDFs, and session transfer by QR code work too. Every page has been compared with Rails
+Campfire on the same data (`test/parity/`).
+
+Not done yet: a security review, load and benchmark numbers, checks in Safari, Firefox and on
+an iPhone (CI's browser run uses Chromium), and a published image.
 
 ## Build and test
 
-Needs Ruby 4.0, SQLite, OpenSSL and libvips headers, and a Spinel checkout at the revision in `deps.env`.
+Needs Ruby 4.0, SQLite, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm` for the preview
+tests, and a Spinel checkout at the revision in `deps.env`.
 
 ```sh
 bin/setup                        # dependencies into vendor/
@@ -29,6 +38,9 @@ bin/test                         # both runtimes; or: bin/test cruby test/rooms_
 ```sh
 SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 THREADS=4 SPINEL_FIBER_STACK=1M build/bin/campfire
 ```
+
+`WORKERS` (default 1) is how many processes serve requests.
+`THREADS` (default 0, 4 in the container) lets each serve more than one request at a time.
 
 Beside its `WORKERS`, the server runs one more process that calls chat bots' webhooks, when
 someone mentions a bot or writes to it in a direct room. The jobs wait in the database, so
@@ -73,8 +85,9 @@ bans go by the first, and without it everyone counts as one address.
 
 | Path | Holds |
 | --- | --- |
-| `campfire/routes/` | One file per area, with a matching file in `test/` |
+| `campfire/routes/` | One file per area, tested over HTTP in `test/` |
 | `campfire/store/` | Queries, schema and triggers |
+| `campfire/jobs/` | Bot webhooks, push and previews, run by the server's jobs process |
 | `campfire/cable/` | Action Cable protocol and channels. Routes tell open pages what changed through `Live` |
 | `campfire/ui/` | What templates read (`models.rb`) and call (`helpers.rb`). No queries |
 | `views/` | Templates. `bin/generate` compiles them into `campfire/views.rb`, and setup, build and test run it |
