@@ -318,8 +318,17 @@ class UploadsTest < CampfireTest
         assert_equal "302", login.code
         cookie = login["set-cookie"].split(";").first
 
+        # Road forks the worker before the jobs process, so it has the lower pid.
         worker_pids = `pgrep -P #{pid}`.split.map(&:to_i)
-        worker_pid = worker_pids.empty? ? pid : worker_pids.first
+        worker_pid = worker_pids.empty? ? pid : worker_pids.min
+        # A forked worker counts only the pages it has touched. Upload and fetch a small file
+        # first, so the baseline is a worker that has run this path, not one fresh from fork.
+        warm = upload_file("/rooms/1/messages", "x" * 1024 * 1024, filename: "warm.bin", content_type: "application/octet-stream", as: cookie, port: port)
+        assert_equal "200", warm.code
+        warm_id = warm.body[%r{href="/attachments/(\d+)"}, 1]
+        warm_get = Net::HTTP::Get.new("/attachments/#{warm_id}")
+        warm_get["cookie"] = cookie
+        assert_equal "200", Net::HTTP.start("127.0.0.1", port) { |http| http.request(warm_get) }.code
         rss_before_kb = rss_kb(worker_pid)
         peak_kb = rss_before_kb
         sampling = true
@@ -421,7 +430,7 @@ class UploadsTest < CampfireTest
     res
   end
 
-  def upload_file(path, data, filename:, content_type:, as: nil, fields: {}, name: "message[attachment]")
+  def upload_file(path, data, filename:, content_type:, as: nil, fields: {}, name: "message[attachment]", port: Server.port)
     boundary = "----CampfireTest#{SecureRandom.hex(8)}"
     body = +"".b
     fields.each do |name, value|
@@ -436,7 +445,7 @@ class UploadsTest < CampfireTest
     req["cookie"] = as if as
     req["content-type"] = "multipart/form-data; boundary=#{boundary}"
     req.body = body
-    res = Net::HTTP.start("127.0.0.1", Server.port) { |http| http.request(req) }
+    res = Net::HTTP.start("127.0.0.1", port) { |http| http.request(req) }
     res.body&.force_encoding(Encoding::UTF_8)
     refute_equal "500", res.code, "POST #{path}\n#{Server.log.lines.last(10).join}"
     res
