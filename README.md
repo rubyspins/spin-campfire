@@ -40,7 +40,7 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 THREADS=4 SPINEL_FIBER_STACK=1
 ```
 
 `WORKERS` (default 1) is how many processes serve requests.
-`THREADS` (default 0) lets each serve more than one request at a time, but see below.
+`THREADS` (default 0, 4 in the container) lets each serve more than one request at a time.
 
 Beside its `WORKERS`, the server runs one more process that calls chat bots' webhooks, when
 someone mentions a bot or writes to it in a direct room. The jobs wait in the database, so
