@@ -48,7 +48,7 @@ module Campfire
       push!
       rows = Store[:push_subscriptions].where(user_id: current_user_id).order(:id).select(:id, :endpoint, :user_agent).all
       subscriptions = rows.map { |row| UI::PushSubscription.new(id: row["id"].to_i, endpoint: row["endpoint"].to_s, user_agent: row["user_agent"].to_s) }
-      page = new_page("Push Notification Subscriptions")
+      page = new_page("Push notification subscriptions")
       page.back = "/users/me/profile"
       page.nav = Views.link_back(page.back)
       show page, Views.users_push_subscriptions_index(subscriptions: subscriptions)

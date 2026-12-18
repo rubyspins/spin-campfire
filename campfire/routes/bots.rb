@@ -203,7 +203,7 @@ module Campfire
 
     get "/account/bots/:id(int)/edit" do |id|
       administrator!
-      show bot_page("Edit chat bot", "/account/bots"), Views.accounts_bots_edit(bot: find_bot(id))
+      show bot_page("Edit bot", "/account/bots"), Views.accounts_bots_edit(bot: find_bot(id))
     end
 
     patch("/account/bots/:id(int)", max_body: MAX_AVATAR_BODY) { |id| update_bot(id) }
