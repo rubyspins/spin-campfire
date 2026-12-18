@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../tokens"
+require_relative "../push"
 require_relative "platform"
 require_relative "sounds"
 
@@ -224,6 +225,9 @@ module Campfire
     class Page
       attr_reader :account, :user, :base_url, :platform
       attr_accessor :title, :body_class, :head, :nav, :sidebar, :footer, :alert, :notice, :back
+
+      # The VAPID public key browsers subscribe with, or "" when push is off.
+      def push_key = Campfire::Push.public_key
 
       def initialize(account:, user:, base_url:, user_agent: "")
         @account = account

@@ -16,7 +16,9 @@
     <meta name="current-user-name" content="<%= page.user.name %>">
     <% end %>
     <meta name="action-cable-url" content="/cable">
-    <meta name="vapid-public-key" content="<%= ENV.fetch("VAPID_PUBLIC_KEY", "") %>">
+    <% unless page.push_key.empty? %>
+    <meta name="vapid-public-key" content="<%= page.push_key %>">
+    <% end %>
     <meta name="turbo-prefetch" content="true">
 
     <link rel="manifest" href="/webmanifest">

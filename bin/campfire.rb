@@ -12,6 +12,7 @@ require_relative "../campfire/routes/settings"
 require_relative "../campfire/routes/bots"
 require_relative "../campfire/routes/cable"
 require_relative "../campfire/routes/frontend"
+require_relative "../campfire/routes/push"
 require_relative "../campfire/jobs/webhooks"
 require_relative "../campfire/routes/unfurl"
 # Road at ROAD_REV has no road/threads.rb beside road/server.rb, so load it from lib/.
@@ -24,6 +25,7 @@ exit if ARGV.first == "migrate"
 Campfire::Store::Presence.reset
 Campfire::Store.close
 server = Road::Server.from_env(Campfire::App.handler)
-# Chat bots' webhooks, in the server's jobs process: a slow bot never holds up a request.
+# Chat bots' webhooks and push notifications, in the server's jobs process: a slow bot or
+# push service never holds up a request.
 server.every(0.5) { Campfire::Jobs::Webhooks.work }
 server.run
