@@ -89,7 +89,7 @@ class UnfurlTest < CampfireTest
   def self.app
     @app ||= begin
       origin = Origin.new
-      app = Server::Fresh.new("DISABLE_SSL" => "true", "WORKERS" => "1", "THREADS" => "4",
+      app = Server::Fresh.new("DISABLE_SSL" => "true", "WORKERS" => "1", "THREADS" => "4", "SPINEL_FIBER_STACK" => "1M",
         "CAMPFIRE_UNFURL_CONNECT_TO" => "page.test=127.0.0.1:#{origin.port},img.test=127.0.0.1:#{origin.port}")
       digest = BCrypt::Password.create(Server::PASSWORD, cost: 5).to_s
       app.db.execute("INSERT INTO accounts (name, join_code, created_at, updated_at) VALUES ('Campfire', 'code', ?, ?)", [Server::NOW, Server::NOW])
