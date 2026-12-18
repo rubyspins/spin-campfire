@@ -1,0 +1,20 @@
+# Parity screens
+
+Compares every page of Rails Campfire's routes with this port, on the same seed, as the
+seed's admin (David), a member (Kevin), a bot owner (Jason), someone in no rooms and signed out,
+at 1280×800 and 390×844. Not run in CI.
+
+Needs Docker or Podman, Node 22 and a checkout of
+[once-campfire-verification](https://github.com/roundhouse-rb/once-campfire-verification) beside this one.
+
+```sh
+(cd ../once-campfire-verification && npm ci && bin/seed --output tmp/parity-seed)
+docker build -t campfire .
+test/parity/start ../once-campfire-verification/tmp/parity-seed
+cd test/parity && npm install && npx playwright install chromium
+node screens.mjs --seed ../../../once-campfire-verification/tmp/parity-seed --out ../../tmp/parity
+```
+
+It prints the pages whose status, title, address or visible text differ, and writes
+`tmp/parity/report.json` and a pair of screenshots per page under `tmp/parity/SIZE/PERSON/`.
+`--only NAME` checks the pages whose name contains NAME. Times and tokens are masked.

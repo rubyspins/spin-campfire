@@ -5,3 +5,5 @@ storage/
 spin.lock
 campfire/views.rb
 campfire/ui/assets.rb
+tmp/
+node_modules/

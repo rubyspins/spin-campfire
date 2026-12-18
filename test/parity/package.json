@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "screens": "node screens.mjs" },
+  "dependencies": { "playwright": "1.66.1" }
+}
