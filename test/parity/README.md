@@ -18,3 +18,8 @@ node screens.mjs --seed ../../../once-campfire-verification/tmp/parity-seed --ou
 It prints the pages whose status, title, address or visible text differ, and writes
 `tmp/parity/report.json` and a pair of screenshots per page under `tmp/parity/SIZE/PERSON/`.
 `--only NAME` checks the pages whose name contains NAME. Times and tokens are masked.
+`--browser firefox` or `--browser webkit` runs it in another engine (`npx playwright install firefox webkit` first).
+
+`interactions.mjs` takes the same options and does the same things on both apps as David in
+Designers: sends a message, edits it, boosts it twice, attaches an image, searches for it and
+presses the notifications bell. It prints what each step showed and any script errors, side by side.

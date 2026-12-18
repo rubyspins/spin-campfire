@@ -2,7 +2,7 @@
 // seed's admin, a member and a bot owner, at 1280×800 and 390×844. Saves each pair of
 // screenshots and the visible text, and lists the pages whose title, status or text differ.
 // Not run in CI. See README.md beside it.
-import { chromium } from "playwright"
+import * as playwright from "playwright"
 import fs from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
@@ -11,6 +11,7 @@ const { values: opts } = parseArgs({ options: {
   rails: { type: "string", default: "http://127.0.0.1:3001" },
   ours: { type: "string", default: "http://127.0.0.1:3000" },
   seed: { type: "string" },
+  browser: { type: "string", default: "chromium" },
   out: { type: "string", default: "tmp/parity" },
   only: { type: "string" }
 } })
@@ -130,7 +131,7 @@ function lineDiff(a, b) {
   return { onlyRails: a.filter(l => !setB.has(l)), onlyOurs: b.filter(l => !setA.has(l)) }
 }
 
-const browser = await chromium.launch()
+const browser = await playwright[opts.browser].launch()
 const report = []
 for (const [ size, viewport ] of Object.entries(viewports)) {
   for (const person of people) {
