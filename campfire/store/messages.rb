@@ -74,7 +74,7 @@ module Campfire
         messages = rows.map do |row|
           UI::Message.new(id: row["id"].to_i, client_message_id: row["client_message_id"].to_s, body: row["body"].to_s, plain_text: row["plain_text"].to_s,
             created_at: row["created_at"].to_s, updated_at: row["updated_at"].to_s,
-            creator: people.fetch(row["creator_id"].to_i), room: rooms.fetch(row["room_id"].to_i))
+            creator: people[row["creator_id"].to_i] || UI::Person.new, room: rooms.fetch(row["room_id"].to_i))
         end
         by_id = {}
         messages.each { |message| by_id[message.id] = message }
@@ -198,7 +198,7 @@ module Campfire
         return [] if terms.empty?
         present(Store.rows(SELECT + "WHERE m.id IN (SELECT idx.rowid FROM message_search_index idx JOIN messages found ON found.id = idx.rowid " \
                                     "JOIN memberships mm ON mm.room_id = found.room_id WHERE mm.user_id = ? AND idx.body MATCH ? " \
-                                    "ORDER BY idx.rowid DESC LIMIT 100) ORDER BY m.id", [user_id, terms]))
+                                    "ORDER BY found.created_at DESC, found.id DESC LIMIT 100) ORDER BY m.created_at, m.id", [user_id, terms]))
       end
 
       # A trigger keeps each person's last ten.

@@ -243,6 +243,13 @@ class MessagesTest < CampfireTest
     refute_includes get("/searches?q=confidential", as: @eve).body, %(id="message_#{id}")
   end
 
+  def test_search_lists_messages_by_when_they_were_sent
+    newer = say(2, "<p>chronology</p>", as: @ada)
+    older = say(2, "<p>chronology</p>", as: @ada)
+    Server.db.execute("UPDATE messages SET created_at = '2020-01-01 00:00:00' WHERE id = ?", [older])
+    assert_equal [older, newer], found("chronology")
+  end
+
   private
 
   def listed(res) = res.body.scan(/<div id="message_(\d+)"/).flatten.map(&:to_i)

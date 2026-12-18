@@ -13,8 +13,48 @@ class RoomsTest < CampfireTest
 
   def test_hides_a_room_from_everyone_else
     eve = sign_in("eve")
-    assert_equal "404", get("/rooms/#{PRIVATE}", as: eve).code
-    assert_equal "404", get("/rooms/999", as: eve).code
+    [PRIVATE, 999].each do |id|
+      res = get("/rooms/#{id}", as: eve)
+      assert_equal ["302", "/"], [res.code, URI(res["location"]).path]
+      flashed = res["set-cookie"].split(";").first
+      assert_includes get("/rooms/#{LOBBY}", as: flashed).body, "Room not found or inaccessible"
+    end
+    refute_includes get("/rooms/#{LOBBY}", as: eve).body, "Room not found or inaccessible"
+    assert_equal "404", get("/rooms/#{PRIVATE}/settings", as: eve).code
+  end
+
+  def test_opens_the_oldest_room_first
+    room = Server.insert(:rooms, name: "Older", type: "Rooms::Open", creator_id: 1, created_at: "2020-01-01 00:00:00")
+    Server.insert(:memberships, room_id: room, user_id: 2)
+    assert_equal "/rooms/#{room}", URI(get("/", as: sign_in("eve"))["location"]).path
+  ensure
+    Server.db.execute("DELETE FROM memberships WHERE room_id = ?", [room])
+    Server.db.execute("DELETE FROM rooms WHERE id = ?", [room])
+  end
+
+  def test_shows_a_message_whose_author_is_gone
+    room = create("opens", "Orphans")
+    Server.insert(:messages, room_id: room, creator_id: 999_999, client_message_id: "orphan")
+    res = get("/rooms/#{room}", as: @eve)
+    assert_equal "200", res.code
+    assert_includes res.body, "Failed to load message content"
+  ensure
+    delete("/rooms/#{room}", as: @ada) if room # the orphan would fail the foreign key check
+  end
+
+  def test_missing_pages_show_rails_error_page_to_people_only
+    eve = sign_in("eve")
+    res = get("/no-such-page", as: eve, accept: "text/html")
+    assert_equal "404", res.code
+    assert_includes res.body, "We can’t find that (404)"
+    refute_includes get("/no-such-page", as: eve).body.to_s, "<html"
+    assert_includes get("/no-such-page", accept: "text/html").body, "We can’t find that (404)"
+    assert_equal "/session/new", get("/rooms/#{LOBBY}", accept: "text/html")["location"]
+    ["/rooms/#{LOBBY}/refresh", "/account/users", "/webmanifest"].each do |path|
+      assert_equal "406", get(path, as: eve, accept: "text/html,application/xhtml+xml,*/*;q=0.8").code
+    end
+    assert_equal "200", get("/rooms/#{LOBBY}/refresh", as: eve, accept: "text/vnd.turbo-stream.html, text/html").code
+    refute_includes get("/rooms/#{PRIVATE}/settings", as: eve, accept: "text/html", turbo_frame: "x").body.to_s, "<html"
   end
 
   def setup
@@ -42,14 +82,15 @@ class RoomsTest < CampfireTest
     assert_equal [1, 2], members(create("closeds", "Chosen", 2, gone, 999))
     alone = create("closeds", "Alone")
     assert_equal [1], members(alone)
-    assert_equal "404", get("/rooms/#{alone}", as: @eve).code
+    assert_equal "302", get("/rooms/#{alone}", as: @eve).code
   end
 
   def test_a_removed_member_loses_the_room_at_once
     room = create("closeds", "Shrinking", 2)
     assert_equal "200", get("/rooms/#{room}", as: @eve).code
     assert_equal "/rooms/#{room}", patch("/rooms/closeds/#{room}", fields("Smaller", 1), as: @ada)["location"]
-    ["/rooms/#{room}", "/rooms/#{room}/messages", "/rooms/#{room}/refresh"].each { |path| assert_equal "404", get(path, as: @eve).code }
+    assert_equal "302", get("/rooms/#{room}", as: @eve).code
+    ["/rooms/#{room}/messages", "/rooms/#{room}/refresh"].each { |path| assert_equal "404", get(path, as: @eve).code }
     res = post("/rooms/#{room}/messages", {"message[body]" => "hi"}, as: @eve)
     assert_equal "404", res.code
     assert_includes res.body, "This room was deleted."
@@ -86,7 +127,7 @@ class RoomsTest < CampfireTest
     boss = person("chief", role: 1)
     Server.insert(:memberships, room_id: room, user_id: boss)
     assert_equal "303", delete("/rooms/#{room}", as: sign_in("chief")).code
-    assert_equal "404", get("/rooms/#{room}", as: @ada).code
+    assert_equal "302", get("/rooms/#{room}", as: @ada).code
   end
 
   def test_the_same_people_share_one_direct_room
@@ -109,7 +150,7 @@ class RoomsTest < CampfireTest
     assert_equal "404", patch("/rooms/closeds/#{room}", fields("No"), as: @ada).code
     assert_equal "404", delete("/rooms/directs/#{room}", as: @eve).code
     assert_equal "303", delete("/rooms/directs/#{room}", as: sign_in("other")).code
-    assert_equal "404", get("/rooms/#{room}", as: @ada).code
+    assert_equal "302", get("/rooms/#{room}", as: @ada).code
   end
 
   def test_deleting_a_long_room_leaves_nothing_behind

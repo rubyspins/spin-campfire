@@ -16,6 +16,10 @@ module Campfire
       LINK = %r{https?://[^\s<>]+|\bwww\.[^\s<>]+|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b}i
       VERBATIM = %w[a pre code].freeze
       TRAILING = ".,!?;:)"
+      # What Rails lets through when it links a message's addresses: its default safe list
+      # plus the editor's formatting. Mentions keep their user id, which our script reads.
+      SHOWN_TAGS = %w[a abbr acronym address b big blockquote br cite code dd del dfn div dl dt em h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre samp small span strong sub sup time tt ul var s u table thead tbody tfoot tr th td].freeze
+      SHOWN_ATTRIBUTES = %w[abbr alt cite class datetime height href lang name src title width xml:lang data-language].freeze
 
       @finder = nil
 
@@ -31,10 +35,10 @@ module Campfire
         # Rails stores what the editor sent and cleans it when rendering, so its rows need this.
         Content.clean(fragment)
         if body.include?("<action-text-attachment")
-          nodes = fragment.css("action-text-attachment").to_a
-          remove_solo_link(fragment, nodes)
-          nodes.each { |node| node.replace(attachment(node)) }
+          remove_solo_link(fragment, fragment.css("action-text-attachment").to_a)
+          fragment.css("action-text-attachment").to_a.each { |node| node.replace(attachment(node)) }
         end
+        shown(fragment)
         fragment.children.to_a.each { |node| autolink(node, fragment.document) } if body.match?(LINK)
         fragment.to_html
       end
@@ -87,17 +91,59 @@ module Campfire
         value
       end
 
-      # A message that is only a link and its preview shows just the preview.
+      # A message that is only a link and its preview shows just the preview. Like Rails, the
+      # message's plain text has to be exactly the link, so a space after it keeps the link.
       def remove_solo_link(fragment, nodes)
         embeds = nodes.select { |node| node["content-type"].to_s == EMBED }
-        return unless embeds.length == 1 && nodes.length == 1
+        return unless embeds.length == 1
         url = embed_from(embeds[0]).href
-        return if url.empty? || same_page(fragment.text.strip) != same_page(url)
-        fragment.children.to_a.each { |child| child.remove unless holds?(child, embeds[0]) }
-        fragment.css("a").to_a.each { |link| link.remove }
+        text = chomped(fragment.children.to_a.map { |child| plain_text(child) }.join)
+        return if url.empty? || same_page(text) != same_page(url)
+        divs = fragment.css("div").to_a
+        if divs.empty?
+          fragment.css("p").to_a.each { |node| node.remove if node.css("action-text-attachment").to_a.empty? }
+        else
+          embed = embeds[0].dup
+          divs.each do |div|
+            div.children.to_a.each { |child| child.remove }
+            div.add_child(embed.dup)
+          end
+        end
       end
 
-      def holds?(node, wanted) = node == wanted || !node.css("action-text-attachment").to_a.empty?
+      # The text Action Text's to_plain_text gives, as far as a lone link can tell it apart.
+      def plain_text(node)
+        return chomped(node.text) if node.text?
+        inner = node.children.to_a.map { |child| plain_text(child) }.join
+        case node.name
+        when "action-text-attachment", "script", "style" then ""
+        when "p", "h1", "ul", "ol" then "#{chomped(inner)}\n\n"
+        when "blockquote" then "“#{chomped(inner)}”\n\n"
+        when "div" then "#{chomped(inner)}\n"
+        when "li" then "• #{chomped(inner)}\n"
+        when "br" then "\n"
+        else inner
+        end
+      end
+
+      # Strips what Rails strips before it shows a message, such as link previews' wrappers.
+      def shown(node)
+        node.children.to_a.each do |child|
+          next unless child.element?
+          shown(child)
+          if SHOWN_TAGS.include?(child.name)
+            mention = child.name == "span" && child["class"].to_s == "mention"
+            child.attribute_nodes.to_a.each do |attribute|
+              keep = SHOWN_ATTRIBUTES.include?(attribute.name) || (mention && attribute.name == "data-user-id")
+              child.remove_attribute(attribute.name) unless keep
+            end
+          else
+            child.replace(child.children)
+          end
+        end
+      end
+
+      def chomped(text) = text.sub(/\n+\z/, "")
 
       def same_page(url)
         match = url.match(%r{\Ahttps?://(?:x|twitter)\.com(/[^?#]*)}i)
@@ -121,7 +167,7 @@ module Campfire
           value = found
           value = value[0, value.length - 1].to_s while !value.empty? && TRAILING.include?(value[value.length - 1].to_s)
           html << Road.h(rest[0, at].to_s)
-          html << %(<a href="#{Road.h(address(value))}" target="_blank" rel="nofollow noopener noreferrer">#{Road.h(value)}</a>)
+          html << %(<a href="#{Road.h(address(value))}" target="_blank">#{Road.h(value)}</a>)
           rest = rest[at + value.length, rest.length].to_s
           break if value.empty?
         end

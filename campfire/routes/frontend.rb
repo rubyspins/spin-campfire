@@ -18,6 +18,15 @@ module Campfire
       nil
     end
 
+    # Rails' error pages, for a person who opens a missing page or hits a fault. Fetches,
+    # frames and API clients keep the short answer.
+    def error_page(code)
+      path = "#{PUBLIC_DIR}/#{code}.html"
+      return false unless request_method == "GET" && header("turbo-frame").to_s.empty? && header("accept").to_s.include?("text/html") && File.file?(path)
+      res.send_path("text/html; charset=utf-8", path)
+      true
+    end
+
     def type_of(name)
       extension = name.split(".").last.to_s
       TYPES.fetch(extension) { Road::MIME_TYPES.fetch(extension, "application/octet-stream") }
@@ -29,11 +38,15 @@ module Campfire
 
     FOREVER = "public, max-age=31536000, immutable"
 
+    not_found { error_page(404) }
+    error { |_error| text("Internal Server Error") unless error_page(500) }
+
     get("/assets/*file") { |file| public_file("assets/#{file}", type_of(file), FOREVER) }
     get("/service-worker") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
     get("/service-worker.js") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
 
     get "/webmanifest" do
+      refuse_page_visit
       account = Store::Accounts.current
       logo = account.logo_url
       content_type "application/manifest+json"

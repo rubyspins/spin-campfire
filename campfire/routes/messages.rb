@@ -27,16 +27,16 @@ module Campfire
 
     # The author's, or an administrator's.
     def allow_change!(message)
-      halt 403, {error: "forbidden"} unless Store::Users.find(current_user_id).can_administer?(message.creator.id)
+      halt 403, "" unless Store::Users.find(current_user_id).can_administer?(message.creator.id)
     end
 
     def show_message(message)
-      show_frame "Message", Views.messages_message(message: message, base_url: base_url)
+      show_frame Views.messages_message(message: message, base_url: base_url)
     end
 
     def edit_message(message)
       allow_change!(message)
-      show_frame "Edit message", Views.messages_edit(message: message)
+      show_frame Views.messages_edit(message: message)
     end
 
     def update_message(message)
@@ -142,10 +142,10 @@ module Campfire
     put("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
     delete("/messages/:id(int)") { |id| delete_message(reachable_message(id)) }
 
-    get("/messages/:id(int)/boosts") { |id| show_frame "Boosts", Views.messages_boosts_boosts(message: reachable_message(id)) }
+    get("/messages/:id(int)/boosts") { |id| show_frame Views.messages_boosts_boosts(message: reachable_message(id)) }
 
     get "/messages/:id(int)/boosts/new" do |id|
-      show_frame "New boost", Views.messages_boosts_new(message: reachable_message(id), user: Store::Users.find(current_user_id))
+      show_frame Views.messages_boosts_new(message: reachable_message(id), user: Store::Users.find(current_user_id))
     end
 
     post "/messages/:id(int)/boosts" do |id|
@@ -163,7 +163,7 @@ module Campfire
       message = reachable_message(id)
       boost = message.boosts.find { |item| item.id == boost_id }
       not_found! if boost.nil?
-      halt 403, {error: "forbidden"} unless boost.booster.id == current_user_id
+      halt 403, "" unless boost.booster.id == current_user_id
       Store::Messages.unboost(id, boost_id)
       announce(message.room.id, "unboost", id, boost_id)
       turbo_streams Views.turbo_stream("remove", "boost_#{boost_id}", "")
@@ -171,6 +171,7 @@ module Campfire
 
     # The page asks on every (re)connection. since: milliseconds since the epoch.
     get "/rooms/:id(int)/refresh" do |id|
+      refuse_page_visit
       not_found! unless Store::Rooms.member?(current_user_id, id)
       since = UI::Clock.database(query["since"].to_s.to_i)
       url = base_url
