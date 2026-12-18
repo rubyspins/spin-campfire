@@ -79,6 +79,7 @@ module Campfire
 
     # The next page of members, for the frame at the end of the list.
     get "/account/users" do
+      refuse_page_visit
       number = query["page"].to_s.to_i
       number = 1 if number < 1
       viewer = Store::Users.find(current_user_id)

@@ -67,6 +67,12 @@ module Sample
             %(<action-text-attachment sgid="forged" content-type="application/vnd.campfire.mention"></action-text-attachment></p>)
   EMBED = %(<p>https://example.com/page</p><action-text-attachment content-type="application/vnd.actiontext.opengraph-embed" ) +
           %(href="https://example.com/page" url="https://example.com/a.png" filename="A &lt;title&gt;" caption="About"></action-text-attachment>)
+  # Rails keeps the link when anything, even a space, follows it, and empties a Trix div around it.
+  SPACED = %(<p><a href="https://example.com/page">https://example.com/page</a></p> ) +
+           %(<action-text-attachment content-type="application/vnd.actiontext.opengraph-embed" href="https://example.com/page" filename="Spaced"></action-text-attachment>)
+  TWEET = %(<div>https://x.com/a/status/1?s=2<action-text-attachment content-type="application/vnd.actiontext.opengraph-embed" ) +
+          %(href="https://twitter.com/a/status/1" filename="Tweet" caption="Said"></action-text-attachment></div>)
+  TABLE = %(<figure class="lexxy-content__table-wrapper"><table><tbody><tr><td colspan="2">cell</td></tr></tbody></table></figure>)
   TEXT = message(1, "<p>Hello <strong>猫</strong> see https://example.com/a?b=1&amp;c=2, or www.example.org.</p><pre>https://left.alone</pre>", "Hello 猫")
   TEXT.boosts << UI::Boost.new(id: 1, message_id: 1, content: "👍", booster: EVE)
   TEXT.boosts << UI::Boost.new(id: 2, message_id: 1, content: "<nice>", booster: ADA)
@@ -75,7 +81,8 @@ module Sample
     TEXT, message(2, "<p>🎉🔥</p>", "🎉🔥"), message(3, "<p>/play tada</p>", "/play tada"), message(4, "<p>/play nyan</p>", "/play nyan"),
     message(5, MENTION, "Hi"), IMAGE, file(7, "clip.mp4", "video/mp4", 640, 480, false), file(8, "notes.txt", "text/plain", 0, 0, false),
     message(9, EMBED, "https://example.com/page"), message(10, %(<p onclick="x">a<script>alert(1)</script><a href="javascript:x">b</a></p>), "ab"),
-    message(11, "<p>direct</p>", "direct", DIRECT)
+    message(11, "<p>direct</p>", "direct", DIRECT), message(12, SPACED, "https://example.com/page"), message(13, TWEET, "https://x.com/a/status/1"),
+    message(14, TABLE, "cell")
   ].freeze
 end
 
@@ -145,6 +152,7 @@ show "messages/edit", Views.messages_edit(message: Sample::MESSAGES[4])
 show "messages/edit embed", Views.messages_edit(message: Sample::MESSAGES[8])
 show "messages/edit file", Views.messages_edit(message: Sample::IMAGE)
 show "messages/room_not_found", Views.messages_room_not_found
+show "messages/_unrenderable", Views.messages_unrenderable
 [["edge", desktop], ["iphone", phone.platform]].each do |pair|
   show "pwa/_browser_settings #{pair[0]}", Views.pwa_browser_settings(platform: pair[1], base_url: admin.base_url)
   show "pwa/_install_instructions #{pair[0]}", Views.pwa_install_instructions(platform: pair[1])

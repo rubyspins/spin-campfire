@@ -27,7 +27,11 @@ module Campfire
     def landing_id = Store::Rooms.landing_id(current_user_id, cookie(LAST_ROOM).to_s.to_i)
 
     def show_room(id, message_id)
-      room = member_room(id)
+      room = Store::Rooms.find_for(current_user_id, id)
+      if room.nil?
+        session["alert"] = "Room not found or inaccessible"
+        redirect "/"
+      end
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
       messages = Store::Messages.around(id, message_id)
       page = new_page(room.name)
@@ -49,7 +53,7 @@ module Campfire
     end
 
     def allow_new_room!(page)
-      halt 403, {error: "forbidden"} if page.account.admins_create_rooms && !page.user.administrator?
+      halt 403, "" if page.account.admins_create_rooms && !page.user.administrator?
     end
 
     def show_new_room(type)
@@ -70,7 +74,7 @@ module Campfire
     def update_room(id, type)
       user = new_page("").user
       room = shared_room(id)
-      halt 403, {error: "forbidden"} unless user.can_administer?(room.creator_id)
+      halt 403, "" unless user.can_administer?(room.creator_id)
       change = Store::Rooms.update(id, type, room_name, user.id, user_ids)
       Cable::Live.room_changed(id)
       redirect change.lost.include?(user.id) ? "/" : "/rooms/#{id}", 303
@@ -124,7 +128,7 @@ module Campfire
 
     delete "/rooms/:id(int)" do |id|
       room = member_room(id)
-      halt 403, {error: "forbidden"} unless room.direct? || new_page("").user.can_administer?(room.creator_id)
+      halt 403, "" unless room.direct? || new_page("").user.can_administer?(room.creator_id)
       Store::Rooms.delete(id, current_user_id)
       Cable::Live.room_changed(id)
       redirect "/", 303
@@ -132,7 +136,7 @@ module Campfire
 
     get "/rooms/:id(int)/involvement" do |id|
       room = member_room(id)
-      show_frame "Notifications", Views.rooms_involvements_show(room: room)
+      show_frame Views.rooms_involvements_show(room: room)
     end
 
     put "/rooms/:id(int)/involvement" do |id|
@@ -146,7 +150,7 @@ module Campfire
 
     get("/rooms/opens/new") { show_new_room(Store::Rooms::OPEN) }
     get("/rooms/closeds/new") { show_new_room(Store::Rooms::CLOSED) }
-    get("/rooms/directs/new") { show_frame "New ping", Views.rooms_directs_new }
+    get("/rooms/directs/new") { show_frame Views.rooms_directs_new }
 
     post("/rooms/opens", max_body: MAX_ROOM_BODY) { create_room(Store::Rooms::OPEN) }
     post("/rooms/closeds", max_body: MAX_ROOM_BODY) { create_room(Store::Rooms::CLOSED) }

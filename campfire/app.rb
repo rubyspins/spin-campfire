@@ -28,14 +28,22 @@ module Campfire
       page
     end
 
-    def show(page, content) = html(Views.layouts_application(page: page, content: content))
+    def show(page, content)
+      alert = session.delete("alert").to_s
+      page.alert = alert if page.alert.empty?
+      html(Views.layouts_application(page: page, content: content))
+    end
 
     # A piece of a page: alone for the Turbo frame that asked for it, else in the layout.
-    def show_frame(title, content)
+    # A frame opened on its own gets the bare layout, as in Rails.
+    def show_frame(content)
       return html(content) unless header("turbo-frame").to_s.empty?
-      page = new_page(title)
-      page.nav = Views.link_back(page.back)
-      show page, content
+      show new_page("Campfire"), content
+    end
+
+    # Rails answers a browser that opens a stream or manifest address itself with 406.
+    def refuse_page_visit
+      halt 406, "" if header("accept").to_s.start_with?("text/html")
     end
 
     # Lets the browser keep this answer and ask whether it changed. Call it last.
@@ -98,6 +106,7 @@ module Campfire
       next if path.match?(BOT_API)
       if current_user_id.zero?
         if request_method == "GET" && path != "/cable"
+          not_found! unless router.path_matched?(path) # Rails answers an unknown address before asking who you are
           redirect "/first_run" unless Store::Accounts.exists?
           asked = req.query_string.to_s.empty? ? path : "#{path}?#{req.query_string}"
           session["return_to"] = asked if local_path?(asked)

@@ -51,7 +51,7 @@ class ViewsTest < Minitest::Test
 
   def test_renders_message_bodies
     text = pages["messages/_message 1"]
-    assert_includes text, %(<a href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="nofollow noopener noreferrer">https://example.com/a?b=1&amp;c=2</a>, or <a href="http://www.example.org")
+    assert_includes text, %(<a href="https://example.com/a?b=1&amp;c=2" target="_blank">https://example.com/a?b=1&amp;c=2</a>, or <a href="http://www.example.org")
     assert_includes text, "<pre>https://left.alone</pre>"
     assert_includes pages["messages/_message 2"], "message--emoji"
     assert_match %r{data-sound-url-value="/assets/tada-\h+\.mp3"}, pages["messages/_message 3"]
@@ -59,6 +59,12 @@ class ViewsTest < Minitest::Test
     assert_includes mentions, %(<span class="mention" data-user-id="2")
     assert_includes mentions, "Missing attachment"
     refute_includes pages["messages/_message 9"], "<p>https://example.com/page</p>"
+    assert_includes pages["messages/_message 12"], ">https://example.com/page</a></p>"
+    tweet = pages["messages/_message 13"]
+    refute_includes tweet, "x.com/a/status"
+    assert_includes tweet, "og-embed"
+    refute_match(/<figure|<actiontext-opengraph-embed|rel=/, pages["messages/_message 9"][/presentation_message.*/m])
+    assert_includes pages["messages/_message 14"], "<table><tbody><tr><td>cell</td></tr></tbody></table>"
   end
 
   private

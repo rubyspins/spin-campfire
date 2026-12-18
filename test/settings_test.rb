@@ -121,7 +121,8 @@ class SettingsTest < CampfireTest
   end
 
   def test_ban_and_unban
-    address = "203.0.113.#{rand(1..250)}"
+    # Its own range: sessions_test uses 203.0.113.x for addresses it pushes over the sign-in limit.
+    address = "192.0.2.#{rand(1..250)}"
     rogue_id = person("rogue#{SecureRandom.hex(4)}")
     Server.insert(:memberships, room_id: LOBBY, user_id: rogue_id)
     rogue = sign_in_id(rogue_id, x_forwarded_for: address)

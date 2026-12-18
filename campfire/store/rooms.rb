@@ -50,11 +50,17 @@ module Campfire
       # first. 0 when they are in none.
       def landing_id(user_id, last_id)
         return last_id if last_id > 0 && member?(user_id, last_id)
-        Store[:memberships].where(user_id: user_id).order(:id).get(:room_id).to_i
+        first_id("SELECT r.id FROM memberships m JOIN rooms r ON r.id = m.room_id WHERE m.user_id = ? ORDER BY r.created_at, r.id LIMIT 1", [user_id])
       end
 
       # The first room ever made, which shows the welcome message. 0 when there is none.
-      def original_id = Store[:rooms].min(:id).to_i
+      def original_id = first_id("SELECT id FROM rooms ORDER BY created_at, id LIMIT 1", [])
+
+      # The id in the first row, or 0. Rooms go by creation time, as Rails orders them.
+      def first_id(sql, binds)
+        row = Store.rows(sql, binds).first
+        row.nil? ? 0 : row["id"].to_i
+      end
 
       # The shared rooms in a user's sidebar, by name.
       def shared(user_id)
@@ -76,11 +82,11 @@ module Campfire
           [user_id, user_id, limit]).map { |row| UI::Person.from(row) }
       end
 
-      # The people in these rooms, by room id.
+      # The people in these rooms, by room id, in user id order as Rails lists them.
       def users_by_room(room_ids)
         users = {}
         return users if room_ids.empty?
-        Store.rows("SELECT m.room_id, u.* FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.room_id IN (#{room_ids.join(",")}) ORDER BY m.id", []).each do |row|
+        Store.rows("SELECT m.room_id, u.* FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.room_id IN (#{room_ids.join(",")}) ORDER BY m.room_id, m.user_id", []).each do |row|
           (users[row["room_id"].to_i] ||= []) << UI::Person.from(row)
         end
         users
