@@ -2,8 +2,8 @@
 
 module Campfire
   module Store
-    # Campfire's own database at the revision the shared test harness seeds (Rails schema
-    # version 2025_12_12_154340), so a Rails database opens as is. From
+    # Campfire's own database at upstream b48ff19 (Rails schema version 2026_12_05_120000), so a
+    # Rails database opens as is. upstream.rb brings an older one up to it. From
     # tobi/campfire-once-ruby-ractor, db/schema.sql and db/triggers.sql.
     module Schema
       TABLES = <<~'SQL'
@@ -18,7 +18,7 @@ module Campfire
         CREATE UNIQUE INDEX IF NOT EXISTS "index_memberships_on_room_id_and_user_id" ON "memberships" ("room_id", "user_id");
         CREATE INDEX IF NOT EXISTS "index_memberships_on_room_id" ON "memberships" ("room_id");
         CREATE INDEX IF NOT EXISTS "index_memberships_on_user_id" ON "memberships" ("user_id");
-        CREATE TABLE IF NOT EXISTS "rooms" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "created_at" datetime(6) NOT NULL, "creator_id" bigint NOT NULL, "name" varchar, "type" varchar NOT NULL, "updated_at" datetime(6) NOT NULL);
+        CREATE TABLE IF NOT EXISTS "rooms" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "created_at" datetime(6) NOT NULL, "creator_id" bigint NOT NULL, "name" varchar, "type" varchar NOT NULL, "updated_at" datetime(6) NOT NULL, "messages_count" integer DEFAULT 0 NOT NULL);
         CREATE TABLE IF NOT EXISTS "users" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "bio" text, "bot_token" varchar, "created_at" datetime(6) NOT NULL, "email_address" varchar, "name" varchar NOT NULL, "password_digest" varchar, "role" integer DEFAULT 0 NOT NULL, "status" integer DEFAULT 0 NOT NULL, "updated_at" datetime(6) NOT NULL);
         CREATE UNIQUE INDEX IF NOT EXISTS "index_users_on_bot_token" ON "users" ("bot_token");
         CREATE UNIQUE INDEX IF NOT EXISTS "index_users_on_email_address" ON "users" ("email_address");
@@ -54,6 +54,22 @@ module Campfire
       );
         CREATE INDEX IF NOT EXISTS "index_messages_on_creator_id" ON "messages" ("creator_id");
         CREATE INDEX IF NOT EXISTS "index_messages_on_room_id" ON "messages" ("room_id");
+        CREATE INDEX IF NOT EXISTS "index_messages_on_room_id_and_created_at" ON "messages" ("room_id", "created_at");
+        CREATE INDEX IF NOT EXISTS "index_messages_on_room_id_and_updated_at" ON "messages" ("room_id", "updated_at");
+        CREATE TABLE IF NOT EXISTS "custom_emojis" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar NOT NULL, "creator_id" integer, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_3c3cea74ab"
+      FOREIGN KEY ("creator_id")
+        REFERENCES "users" ("id")
+      );
+        CREATE INDEX IF NOT EXISTS "index_custom_emojis_on_creator_id" ON "custom_emojis" ("creator_id");
+        CREATE UNIQUE INDEX IF NOT EXISTS "index_custom_emojis_on_name" ON "custom_emojis" ("name");
+        CREATE TABLE IF NOT EXISTS "imports" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "creator_id" integer NOT NULL, "source" varchar, "status" integer DEFAULT 0 NOT NULL, "rooms_total" integer DEFAULT 0 NOT NULL, "rooms_imported" integer DEFAULT 0 NOT NULL, "failure" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_dbd835ff0a"
+      FOREIGN KEY ("creator_id")
+        REFERENCES "users" ("id")
+      );
+        CREATE INDEX IF NOT EXISTS "index_imports_on_creator_id" ON "imports" ("creator_id");
+        CREATE TABLE IF NOT EXISTS "import_origins" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "key" varchar NOT NULL, "record_type" varchar NOT NULL, "record_id" integer NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL);
+        CREATE UNIQUE INDEX IF NOT EXISTS "index_import_origins_on_key" ON "import_origins" ("key");
+        CREATE INDEX IF NOT EXISTS "index_import_origins_on_record" ON "import_origins" ("record_type", "record_id");
         CREATE TABLE IF NOT EXISTS "push_subscriptions" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "auth_key" varchar, "created_at" datetime(6) NOT NULL, "endpoint" varchar, "p256dh_key" varchar, "updated_at" datetime(6) NOT NULL, "user_agent" varchar, "user_id" integer NOT NULL, CONSTRAINT "fk_rails_43d43720fc"
       FOREIGN KEY ("user_id")
         REFERENCES "users" ("id")

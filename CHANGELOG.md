@@ -8,3 +8,7 @@ on the storage volume of a Rails Campfire install, that one or newer, and back.
 
 From newer upstream work: a light, dark or same-as-device choice on the profile, and upstream's
 notice to a bot whose webhook can't be reached or answers over 1 MB.
+
+The database is at upstream [`b48ff19`](https://github.com/basecamp/once-campfire/tree/b48ff19):
+a 90b3300 one is brought up to it at start, as Rails' migrations would, and Rails at either
+revision opens it.

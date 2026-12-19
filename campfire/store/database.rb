@@ -3,6 +3,7 @@
 require "road"
 require "spin-off"
 require_relative "schema"
+require_relative "upstream"
 
 module Campfire
   # One SQLite connection per process and thread: workers fork, so a connection is never
@@ -48,6 +49,7 @@ module Campfire
       fresh = db.fetch_all("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'", []).empty?
       db.run(Schema::TABLES)
       db.run(Schema::MIGRATED) if fresh
+      Upstream.upgrade(db)
       db.run(Schema::INDEXES)
       db.run(Schema::TRIGGERS)
       close
