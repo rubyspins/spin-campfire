@@ -81,6 +81,18 @@ module Campfire
         CREATE TABLE IF NOT EXISTS "ar_internal_metadata" ("key" varchar NOT NULL PRIMARY KEY, "value" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL);
       SQL
 
+      # What Rails records after loading this schema into an empty database: every migration up to
+      # its version, and the environment. Written only when this app made the tables, so Rails can
+      # start on a database that began here (without them it reruns its first migration and fails).
+      MIGRATED = <<~'SQL'
+        INSERT OR IGNORE INTO "schema_migrations" ("version") VALUES ('20231215043540'), ('20231220143106'),
+          ('20240110071740'), ('20240115124901'), ('20240130003150'), ('20240130213001'), ('20240131105830'),
+          ('20240209110503'), ('20250825100957'), ('20250825100958'), ('20250825100959'), ('20251126092013'),
+          ('20251126115722'), ('20251126130131'), ('20251212154340');
+        INSERT OR IGNORE INTO "ar_internal_metadata" ("key", "value", "created_at", "updated_at")
+          VALUES ('environment', 'production', strftime('%Y-%m-%d %H:%M:%f', 'now'), strftime('%Y-%m-%d %H:%M:%f', 'now'));
+      SQL
+
       # Not in Rails' schema. The index finds a page of a room's messages without sorting the
       # room. The table counts sign-in attempts per address, where every worker sees them; Rails
       # keeps them in its cache.

@@ -69,9 +69,22 @@ podman build -t campfire .
 podman run -p 3000:80 -v campfire:/rails/storage -e SECRET_KEY_BASE=$(openssl rand -hex 32) campfire
 ```
 
+### Switching from Rails Campfire
+
+Stop the Rails container and start this image with the same `podman run` flags and volume; only
+the image name changes. Everything made in Rails is there, and Rails opens the volume again
+afterwards, including installs on newer upstream versions. Everyone signs in again: Rails'
+cookies don't carry over. With [ONCE](https://github.com/basecamp/once), use
+`once deploy ghcr.io/rubyspins/spin-campfire --host chat.example.com`.
+
+It reads Rails' `SECRET_KEY_BASE`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `DISABLE_SSL`,
+`MAX_ATTACHMENT_SIZE` (here `0` keeps the 25 MiB default) and `WEB_CONCURRENCY` (as `WORKERS`),
+and ignores the rest. There is no TLS inside, so `TLS_DOMAIN` does nothing: put a proxy that
+handles HTTPS in front. Email (`SMTP_*`) isn't supported yet.
+
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to
 `storage/db/production.sqlite3`, `STORAGE_PATH` to the `files` directory beside `db`, and
-`PUBLIC_DIR`, which holds the assets, to `public`. `MAX_UPLOAD_BYTES` is 25 MiB. On a new database, `/first_run` creates the account and its administrator, who invites people with the
+`PUBLIC_DIR`, which holds the assets, to `public`. `MAX_UPLOAD_BYTES` is 25 MiB, or `MAX_ATTACHMENT_SIZE` as Rails reads it. On a new database, `/first_run` creates the account and its administrator, who invites people with the
 account's join link. The session cookie is `Secure`: without TLS in front, set `DISABLE_SSL=true`.
 
 A link preview waits up to 5 seconds on the linked site. With `THREADS=4`, the container's
