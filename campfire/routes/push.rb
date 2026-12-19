@@ -29,19 +29,26 @@ module Campfire
       halt 422, {error: "endpoint"} unless Push.permitted_endpoint?(endpoint)
       halt 422, {error: "keys"} unless Push.valid_keys?(p256dh, auth)
       user_id = current_user_id
+      token = session["token"].to_s
       now = Store.now
+      signed_in = false
+      # A new password ends every session and subscription. A request that signed in just before
+      # mustn't put one back, so the session is checked under the write lock of the save.
       Store.db.transaction(immediate: true) do
-        mine = Store[:push_subscriptions].where(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth)
-        if mine.any?
-          mine.update(updated_at: now)
-        else
-          Store[:push_subscriptions].insert(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth,
-            user_agent: header("user-agent").to_s, created_at: now, updated_at: now)
+        if Store::Users.session?(token)
+          signed_in = true
+          mine = Store[:push_subscriptions].where(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth)
+          if mine.any?
+            mine.update(updated_at: now)
+          else
+            Store[:push_subscriptions].insert(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth,
+              user_agent: header("user-agent").to_s, created_at: now, updated_at: now)
+          end
+          all = Store[:push_subscriptions].where(user_id: user_id)
+          all.exclude(id: all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS).select(:id)).delete
         end
-        all = Store[:push_subscriptions].where(user_id: user_id)
-        all.exclude(id: all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS).select(:id)).delete
       end
-      halt 200
+      halt signed_in ? 200 : 401
     end
 
     def own_subscription(id) = Store[:push_subscriptions].where(id: id, user_id: current_user_id)

@@ -42,6 +42,10 @@ module Campfire
       # Some of this person's sessions ended: signed out, deactivated or banned.
       def sessions_ended(user_id) = Road.broadcast(ACCESS, "user:#{user_id}")
 
+      # A new password ended all of this person's sessions. Their sockets close and reconnect, so
+      # the browser that changed it carries on in its new session and the others are refused.
+      def password_changed(user_id) = Road.broadcast(ACCESS, "reset:#{user_id}")
+
       def room_read(user_id, room_id)
         at = UI::Clock.milliseconds(Store.now)
         Road.broadcast(reads(user_id), JSON.generate({"room_id" => room_id, "at" => at}))

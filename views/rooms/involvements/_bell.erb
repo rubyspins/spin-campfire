@@ -6,7 +6,7 @@
 </turbo-frame>
 <% else %>
 <span>
-  <span class="button_to_change_notifying" data-controller="notifications" data-notifications-subscriptions-url-value="/users/me/push_subscriptions" data-notifications-attention-class="btn--pulsing">
+  <span class="button_to_change_notifying" data-controller="notifications" data-notifications-subscriptions-url-value="/users/me/push_subscriptions" data-notifications-session-value="<%= page.session_marker %>" data-notifications-attention-class="btn--pulsing">
     <turbo-frame id="involvement_room_<%= room.id %>" data-controller="turbo-frame" data-action="notifications:ready@window->turbo-frame#load" data-turbo-frame-url-param="/rooms/<%= room.id %>/involvement">
       <button class="btn" data-action="click->notifications#attemptToSubscribe" data-notifications-target="bell">
         <%== icon("notification-bell-loading.svg", 20) %>

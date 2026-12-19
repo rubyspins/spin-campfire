@@ -62,7 +62,7 @@
   "controllers/local_time_controller.js": "controllers/local_time_controller-1659b8fd.js",
   "controllers/maintain_scroll_controller.js": "controllers/maintain_scroll_controller-d020584b.js",
   "controllers/messages_controller.js": "controllers/messages_controller-64f31e81.js",
-  "controllers/notifications_controller.js": "controllers/notifications_controller-b728a31b.js",
+  "controllers/notifications_controller.js": "controllers/notifications_controller-d8a2423d.js",
   "controllers/popup_controller.js": "controllers/popup_controller-542fadac.js",
   "controllers/presence_controller.js": "controllers/presence_controller-bceeb3d5.js",
   "controllers/pwa_install_controller.js": "controllers/pwa_install_controller-65a547ba.js",

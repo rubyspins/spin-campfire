@@ -30,6 +30,8 @@ module Campfire
       page.title = title
       scheme = cookies["color_scheme"].to_s
       page.color_scheme = scheme if scheme == "light" || scheme == "dark"
+      token = session["token"].to_s
+      page.session_marker = OpenSSL::Digest::SHA256.hexdigest("push-subscription-session-#{token}") unless token.empty?
       page
     end
 

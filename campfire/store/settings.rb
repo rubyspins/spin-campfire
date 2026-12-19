@@ -87,15 +87,28 @@ module Campfire
 
       # Only the columns given change. A new password ends every session but keep_token's, and
       # every push subscription: browsers still signed in post theirs again.
-      def update_profile(user_id, changes, digest, keep_token)
+      def email(user_id) = person(user_id).get(:email_address).to_s
+      def password_digest(user_id) = person(user_id).get(:password_digest).to_s
+
+      # A new password ends every session, the changing browser's included, and every push
+      # subscription. Returns that browser's new session token, "" when the password stays, or
+      # nil when the password changed after checked (the digest the current password matched).
+      def update_profile(user_id, changes, digest, checked, ip, user_agent)
+        token = ""
         Store.db.transaction(immediate: true) do
-          person(user_id).update(changes.merge({"updated_at" => Store.now}))
-          unless digest.empty?
-            person(user_id).update(password_digest: digest)
-            Store[:sessions].where(user_id: user_id).exclude(token: keep_token).delete
-            Store[:push_subscriptions].where(user_id: user_id).delete
+          if !checked.empty? && password_digest(user_id) != checked
+            token = nil
+          else
+            person(user_id).update(changes.merge({"updated_at" => Store.now}))
+            unless digest.empty?
+              person(user_id).update(password_digest: digest)
+              Store[:sessions].where(user_id: user_id).delete
+              Store[:push_subscriptions].where(user_id: user_id).delete
+              token = Users.start_session(user_id, ip, user_agent, digest)
+            end
           end
         end
+        token
       end
 
       # Whether taking user_id off the administrators would leave none who can sign in.
@@ -193,8 +206,11 @@ module Campfire
       end
 
       # Who a session transfer link signs in: someone active who isn't a bot, or 0.
-      def transferable(user_id)
-        person(user_id).where(status: ACTIVE).exclude(role: BOT).get(:id).to_i
+      # user_id when tail still matches their password (Tokens.password_tail), else 0.
+      def transferable(user_id, tail)
+        row = person(user_id).where(status: ACTIVE).exclude(role: BOT).select(:id, :password_digest).first
+        return 0 if row.nil? || Tokens.password_tail(row["password_digest"].to_s) != tail
+        row["id"].to_i
       end
     end
   end

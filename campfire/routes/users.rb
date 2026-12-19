@@ -62,11 +62,35 @@ module Campfire
       end
       password = values["user[password]"].to_s
       profile_refused "Use a password of up to 72 bytes." unless password.valid_encoding? && password.bytesize <= 72
+      checked = ""
+      if !password.empty? || (changes.key?("email_address") && changes["email_address"] != Store::Settings.email(user_id))
+        checked = password_challenge(user_id, values["user[password_challenge]"].to_s)
+      end
       digest = password.empty? ? "" : Store::Users.digest(password)
       save_avatar user_id
-      Store::Settings.update_profile(user_id, changes, digest, session["token"].to_s)
-      Cable::Live.sessions_ended(user_id) unless digest.empty?
+      token = Store::Settings.update_profile(user_id, changes, digest, checked, client_ip, header("user-agent").to_s)
+      profile_refused CHALLENGE_WRONG if token.nil?
+      unless digest.empty?
+        session["token"] = token
+        Cable::Live.password_changed(user_id)
+      end
       redirect "/users/me/profile", 303
+    end
+
+    CHALLENGE_MISSING = "Enter your current password to change your email address or password."
+    CHALLENGE_WRONG = "That isn't your current password."
+
+    # The digest the current password matched. Changing the password or the email address needs
+    # it, since a password reset goes to that address. Limited like signing in, so the password
+    # can't be guessed here instead.
+    def password_challenge(user_id, challenge)
+      profile_refused CHALLENGE_MISSING if challenge.empty?
+      address = "profile #{client_ip}"
+      profile_refused "Too many attempts. Try again in a few minutes." if Store::Users.too_many_attempts?(address)
+      digest = Store::Settings.password_digest(user_id)
+      profile_refused CHALLENGE_WRONG unless challenge.valid_encoding? && Store::Users.password?(digest, challenge)
+      Store::Users.forget_attempt(address)
+      digest
     end
 
     def profile_refused(alert)
@@ -131,7 +155,9 @@ module Campfire
     end
 
     put "/session/transfers/:token" do |token|
-      user_id = Store::Settings.transferable(Tokens.verify(token, "transfer").to_i)
+      value = Tokens.verify(token, "transfer")
+      dot = value.index(".")
+      user_id = dot.nil? ? 0 : Store::Settings.transferable(value[0, dot].to_i, value[dot + 1, value.length].to_s)
       halt 400, {error: "invalid_transfer"} if user_id.zero?
       start_session user_id
       redirect "/", 303

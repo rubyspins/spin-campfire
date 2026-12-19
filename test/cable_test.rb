@@ -301,8 +301,11 @@ class CableTest < CampfireTest
     here = sign_in("mover")
     kept = connect(here)
     others = on_each_worker(sign_in("mover"))
-    assert_equal "303", patch("/users/me/profile", {"user[password]" => "a new password"}, as: here).code
-    others.each { |tab| assert tab.wait_type("disconnect", 1) }
+    res = patch("/users/me/profile", {"user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD}, as: here)
+    assert_equal "303", res.code
+    # Every socket closes, as Rails' reconnecting disconnect; the browser that changed it comes back in its new session.
+    (others + [kept]).each { |tab| assert tab.wait_type("disconnect", 1) }
+    kept = connect(res["set-cookie"].split(";").first)
     kept.join("HeartbeatChannel")
     assert_equal "303", delete("/account/users/#{id}", as: chief).code
     assert kept.wait_type("disconnect", 1)
