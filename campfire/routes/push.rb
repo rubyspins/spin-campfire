@@ -39,7 +39,7 @@ module Campfire
             user_agent: header("user-agent").to_s, created_at: now, updated_at: now)
         end
         all = Store[:push_subscriptions].where(user_id: user_id)
-        all.exclude(id: Store.ids(all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS))).delete
+        all.exclude(id: all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS).select(:id)).delete
       end
       halt 200
     end
