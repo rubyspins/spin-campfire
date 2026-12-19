@@ -6,7 +6,7 @@
   </a>
 
   <turbo-frame id="composer-frame">
-    <form action="/rooms/<%= room.id %>/messages" method="post" enctype="multipart/form-data" id="composer" class="margin-block flex-item-grow contain" data-controller="composer drop-target" data-action="<%== DROP_ACTIONS %> drop-target:drop@window->composer#dropFiles lexxy:file-accept->composer#preventAttachment refresh-room:online@window->composer#online typing-notifications#stop paste->composer#pasteFiles turbo:submit-end->composer#submitEnd refresh-room:offline@window->composer#offline" data-composer-messages-outlet="#message-area" data-composer-toolbar-class="composer--rich-text" data-composer-room-id-value="<%= room.id %>">
+    <form action="/rooms/<%= room.id %>/messages" method="post" enctype="multipart/form-data" id="composer" class="margin-block flex-item-grow contain" data-controller="composer drop-target" data-action="<%== DROP_ACTIONS %> drop-target:drop@window->composer#dropFiles lexxy:file-accept->composer#preventAttachment refresh-room:online@window->composer#online typing-notifications#stop paste->composer#pasteFiles turbo:submit-end->composer#submitEnd refresh-room:offline@window->composer#offline" data-composer-messages-outlet="#message-area" data-composer-toolbar-class="composer--rich-text" data-composer-room-id-value="<%= room.id %>" data-composer-max-attachment-size-value="<%= Campfire::Sizes::MAX_ATTACHMENT_BYTES %>" data-composer-max-attachment-size-label-value="<%= Campfire::Sizes::MAX_ATTACHMENT_LABEL %>">
       <fieldset data-composer-target="fields" contents>
         <div class="flex flex-column">
           <div class="composer__filelist flex flex--align-center gap flex-wrap" data-composer-target="fileList"></div>

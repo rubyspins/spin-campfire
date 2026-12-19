@@ -5,6 +5,7 @@ require_relative "assets"
 require_relative "models"
 require_relative "rich_text"
 require_relative "translations"
+require_relative "../sizes"
 
 # Helpers for views/. They return finished HTML, so insert them with <%==. Adapted from
 # Campfire's helpers, copyright 37signals, LLC. MIT.

@@ -5,6 +5,7 @@ require "json"
 require "road"
 require "securerandom"
 require_relative "database"
+require_relative "../sizes"
 
 module Campfire
   module Store
@@ -16,25 +17,7 @@ module Campfire
 
       class TooLargeError < StandardError; end
 
-      SIZE_UNITS = {"" => 1, "b" => 1, "kb" => 1024, "mb" => 1024 * 1024, "gb" => 1024 * 1024 * 1024}
-
-      # A size as Rails Campfire reads MAX_ATTACHMENT_SIZE: 1048576, 314kb, 25MB or 1.5 GB, units in
-      # 1024s. Nil for anything else and for 0, which means no limit there; here a request always has one.
-      def parse_size(value)
-        found = value.to_s.strip.downcase.match(/\A(\d+(?:\.\d+)?) *([kmg]?b)?\z/)
-        return nil if found.nil?
-        bytes = (found[1].to_f * SIZE_UNITS.fetch(found[2].to_s, 1)).floor
-        bytes > 0 ? bytes : nil
-      end
-
-      # MAX_UPLOAD_BYTES, else Rails' MAX_ATTACHMENT_SIZE, else 25 MiB.
-      def max_file_bytes
-        own = ENV["MAX_UPLOAD_BYTES"].to_s
-        return own.to_i unless own.empty?
-        parse_size(ENV["MAX_ATTACHMENT_SIZE"].to_s) || 25 * 1024 * 1024
-      end
-
-      MAX_FILE_BYTES = max_file_bytes
+      MAX_FILE_BYTES = Sizes::MAX_ATTACHMENT_BYTES
       MAX_BODY_BYTES = MAX_FILE_BYTES + 1_048_576
       CHUNK = 65_536
       VALID_KEY = /\A[A-Za-z0-9]{16,64}\z/

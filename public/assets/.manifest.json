@@ -51,7 +51,7 @@
   "controllers/badge_dot_controller.js": "controllers/badge_dot_controller-3213e859.js",
   "controllers/boost_delete_controller.js": "controllers/boost_delete_controller-e71eee0f.js",
   "controllers/color_scheme_controller.js": "controllers/color_scheme_controller-7646a1d5.js",
-  "controllers/composer_controller.js": "controllers/composer_controller-41098cd7.js",
+  "controllers/composer_controller.js": "controllers/composer_controller-d82a65a4.js",
   "controllers/copy_to_clipboard_controller.js": "controllers/copy_to_clipboard_controller-14e22e5f.js",
   "controllers/drop_target_controller.js": "controllers/drop_target_controller-751d6318.js",
   "controllers/element_removal_controller.js": "controllers/element_removal_controller-b19c974c.js",
