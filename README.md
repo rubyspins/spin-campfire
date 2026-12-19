@@ -6,8 +6,10 @@ The same source runs on CRuby and compiles to one native binary with Spinel. It 
 Campfire's Rails database schema.
 
 It matches Campfire at revision [`90b3300`](https://github.com/basecamp/once-campfire/tree/90b3300).
-Newer upstream work (email, custom emoji, imports) isn't in yet, apart from the light and dark
-mode choice and upstream's answers to bots whose webhook fails.
+Its database is at upstream [`b48ff19`](https://github.com/basecamp/once-campfire/tree/b48ff19), and it
+brings an older one up to it as Rails does. Newer upstream work (email, custom emoji, imports)
+isn't in yet, apart from the light and dark mode choice and upstream's answers to bots whose
+webhook fails.
 
 **Work in progress.** Campfire's own interface is in place. Sign-in, rooms, direct
 messages, mentions, boosts, search and files work behind it, and open pages follow
