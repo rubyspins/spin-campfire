@@ -1,0 +1,18 @@
+<%# locals: (page:) %>
+<fieldset>
+  <legend class="gap">
+    <span class="for-screen-reader">Appearance</span>
+    <%== icon("sun.svg", 36, "colorize--black") %>
+    <%== icon("moon.svg", 36, "colorize--black") %>
+  </legend>
+
+  <div class="color-scheme flex flex-wrap gap-half justify-center txt-small">
+    <% [["light", "sun.svg", "Always light"], ["dark", "moon.svg", "Always dark"], ["auto", "laptop.svg", "Same as device"]].each do |scheme, image, label| %>
+      <label class="btn color-scheme__btn">
+        <input type="radio" name="color_scheme" id="color_scheme_<%= scheme %>" value="<%= scheme %>"<%== " checked" if scheme == (page.color_scheme.empty? ? "auto" : page.color_scheme) %> data-color-scheme-target="option" data-action="change->color-scheme#choose">
+        <%== icon(image, 20, "colorize--black") %>
+        <span><%= label %></span>
+      </label>
+    <% end %>
+  </div>
+</fieldset>
