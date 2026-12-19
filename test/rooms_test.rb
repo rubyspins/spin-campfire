@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "zlib"
 
 class RoomsTest < CampfireTest
   def test_shows_a_room_to_its_members
@@ -9,6 +10,30 @@ class RoomsTest < CampfireTest
     assert_includes res.body, %(id="messages_room_1")
     # The frontend parses this one with new URL, which needs a full address.
     assert_includes res.body, %(data-messages-page-url-value="http://127.0.0.1:#{Server.port}/rooms/1/messages")
+  end
+
+  # Pages are kept by road/page_cache: gzipped for clients that take it, and dropped when
+  # anything is saved, by this worker or another process.
+  def test_kept_pages_are_gzipped_and_follow_new_messages
+    ada = sign_in("ada")
+    first = get("/rooms/2", as: ada, accept_encoding: "gzip")
+    assert_equal ["gzip", true], [first["content-encoding"], first["vary"].include?("accept-encoding")]
+    assert_includes Zlib.gunzip(first.body), %(id="messages_room_2")
+    assert_equal first.body.b, get("/rooms/2", as: ada, accept_encoding: "gzip").body.b
+
+    id = say(2, "<p>kept page</p>", as: ada)
+    assert_includes Zlib.gunzip(get("/rooms/2", as: ada, accept_encoding: "gzip").body), %(id="message_#{id}")
+    Server.db.execute("UPDATE action_text_rich_texts SET body = '<p>changed elsewhere</p>' WHERE record_type = 'Message' AND record_id = ?", [id])
+    assert_includes get("/rooms/2", as: ada).body, "changed elsewhere"
+  end
+
+  def test_kept_pages_are_never_shared_between_people
+    ada = sign_in("ada")
+    eve = sign_in("eve")
+    say(1, "<p>only for members</p>", as: ada)
+    assert_includes get("/rooms/1", as: ada).body, "only for members"
+    refute_includes get("/searches?q=members", as: eve).body, "only for members"
+    assert_includes get("/searches?q=members", as: ada).body, "only for members"
   end
 
   def test_hides_a_room_from_everyone_else
