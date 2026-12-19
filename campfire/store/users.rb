@@ -13,6 +13,16 @@ module Campfire
       def find(id) = Users.find(id)
     end
 
+    # A sign-in that matched.
+    class Credentials
+      attr_reader :user_id, :digest
+
+      def initialize(user_id, digest)
+        @user_id = user_id
+        @digest = digest
+      end
+    end
+
     module Users
       extend self
 
@@ -20,13 +30,20 @@ module Campfire
       # Compared when the address is unknown, so a miss costs as much as a wrong password.
       NO_PASSWORD = "$2a$12$C6UzMDM.H6dfI/f/IKcEeO7ZBYXbmYGPBnLk5dCjbkrKNlPxQ0bWG"
 
+      # Who the email address and password belong to, with the digest that was checked, or nil.
       def authenticate(email, password)
         row = Store[:users].where(email_address: email, status: ACTIVE).select(:id, :password_digest).first
         digest = row.nil? ? "" : row["password_digest"].to_s
-        matches = BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password)
-        return nil if row.nil? || digest.empty? || !matches
-        row["id"].to_i
+        return nil unless password?(digest, password) && !row.nil?
+        Credentials.new(row["id"].to_i, digest)
       end
+
+      # Whether password matches digest. Costs as much when there's no digest.
+      def password?(digest, password)
+        matches = BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password)
+        matches && !digest.empty?
+      end
+
 
       def digest(password) = BCrypt::Password.create(password).to_s
 
@@ -73,11 +90,21 @@ module Campfire
 
       def banned?(ip) = Store[:bans].where(ip_address: ip).any?
 
-      def start_session(user_id, ip, user_agent)
-        token = SecureRandom.hex(32)
-        now = Store.now
-        Store[:sessions].insert(user_id: user_id, token: token, ip_address: ip, user_agent: user_agent,
-          last_active_at: now, created_at: now, updated_at: now)
+      # A new session's token, or "" when user_id can't sign in any more: not active, or, given
+      # the digest a sign-in checked, the password changed since. Checked under the write lock, so
+      # a password change, ban or deactivation commits either before, and refuses this, or after,
+      # and ends this session with the others.
+      def start_session(user_id, ip, user_agent, digest = "")
+        token = ""
+        Store.db.transaction(immediate: true) do
+          row = Store[:users].where(id: user_id).select(:status, :password_digest).first
+          if !row.nil? && row["status"].to_i == ACTIVE && (digest.empty? || row["password_digest"].to_s == digest)
+            token = SecureRandom.hex(32)
+            now = Store.now
+            Store[:sessions].insert(user_id: user_id, token: token, ip_address: ip, user_agent: user_agent,
+              last_active_at: now, created_at: now, updated_at: now)
+          end
+        end
         token
       end
 

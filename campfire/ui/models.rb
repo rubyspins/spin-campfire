@@ -37,7 +37,7 @@ module Campfire
 
       attr_reader :id, :name, :bio, :email, :role, :status, :updated_at
       # rooms: the ones a bot posts to.
-      attr_accessor :avatar_attached, :bot_token, :webhook_url, :rooms
+      attr_accessor :avatar_attached, :bot_token, :webhook_url, :rooms, :password_tail
 
       def initialize(id: 0, name: "", bio: "", email: "", role: MEMBER, status: ACTIVE, updated_at: "")
         @id = id
@@ -51,6 +51,7 @@ module Campfire
         @bot_token = ""
         @webhook_url = ""
         @rooms = []
+        @password_tail = ""
       end
 
       # From a row with the users table's column names.
@@ -58,6 +59,7 @@ module Campfire
         person = new(id: row["id"].to_i, name: row["name"].to_s, bio: row["bio"].to_s, email: row["email_address"].to_s,
           role: row["role"].to_i, status: row["status"].to_i, updated_at: row["updated_at"].to_s)
         person.bot_token = row["bot_token"].to_s
+        person.password_tail = Tokens.password_tail(row["password_digest"].to_s)
         person
       end
 
@@ -73,7 +75,8 @@ module Campfire
       def initials = @name.scan(/\b\w/).join
       def bot_key = "#{@id}-#{@bot_token}"
       def avatar_url = "/users/#{Tokens.generate(@id.to_s, "avatar")}/avatar?v=#{Clock.milliseconds(@updated_at)}"
-      def transfer_token = Tokens.generate(@id.to_s, "transfer", Time.now.to_i + TRANSFER_SECONDS)
+      # Bound to the password, so changing it also ends sign-in links made before.
+      def transfer_token = Tokens.generate("#{@id}.#{@password_tail}", "transfer", Time.now.to_i + TRANSFER_SECONDS)
       def mention_sgid = Tokens.mention(@id)
 
       # Administrators manage everything. Others manage what they created.
@@ -227,6 +230,8 @@ module Campfire
       attr_accessor :title, :body_class, :head, :nav, :sidebar, :footer, :alert, :notice, :back
       # "light" or "dark" when the person picked one, from the color_scheme cookie, else "".
       attr_accessor :color_scheme
+      # Names the session without its token, so the browser can tell when it's in a new one.
+      attr_accessor :session_marker
 
       # The VAPID public key browsers subscribe with, or "" when push is off.
       def push_key = Campfire::Push.public_key
@@ -246,6 +251,7 @@ module Campfire
         @notice = ""
         @back = "/"
         @color_scheme = ""
+        @session_marker = ""
       end
 
       # Which theme-color applies: the device's choice, unless the person picked a scheme.

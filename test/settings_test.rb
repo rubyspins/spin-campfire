@@ -36,7 +36,8 @@ class SettingsTest < CampfireTest
 
   def test_updates_a_profile_field_by_field
     email = "renamed#{SecureRandom.hex(4)}@example.test"
-    res = patch("/users/me/profile", {"user[name]" => " Grace ", "user[email_address]" => email, "user[bio]" => "Ships", "user[password]" => ""}, as: @member)
+    res = patch("/users/me/profile", {"user[name]" => " Grace ", "user[email_address]" => email, "user[bio]" => "Ships", "user[password]" => "",
+      "user[password_challenge]" => Server::PASSWORD}, as: @member)
     assert_equal ["303", "/users/me/profile"], [res.code, res["location"]]
     assert_equal [["Grace", email, "Ships"]], Server.db.execute("SELECT name, email_address, bio FROM users WHERE id = ?", [@member_id])
 
@@ -52,11 +53,13 @@ class SettingsTest < CampfireTest
     assert_equal [["Grace", email]], Server.db.execute("SELECT name, email_address FROM users WHERE id = ?", [@member_id])
   end
 
-  def test_changing_the_password_ends_other_sessions
+  def test_changing_the_password_ends_every_session_and_starts_one_for_this_browser
     other = sign_in_id(@member_id)
-    assert_equal "303", patch("/users/me/profile", {"user[password]" => "a new password"}, as: @member).code
-    assert_equal "200", get("/users/me/profile", as: @member).code
-    assert_equal "/session/new", get("/users/me/profile", as: other)["location"]
+    res = patch("/users/me/profile", {"user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD}, as: @member)
+    assert_equal "303", res.code
+    renewed = res["set-cookie"].split(";").first
+    assert_equal "200", get("/users/me/profile", as: renewed).code
+    [@member, other].each { |cookie| assert_equal "/session/new", get("/users/me/profile", as: cookie)["location"] }
     email = Server.db.execute("SELECT email_address FROM users WHERE id = ?", [@member_id]).flatten.first
     assert_equal "401", post("/session", {email_address: email, password: Server::PASSWORD}).code
     assert_equal "302", post("/session", {email_address: email, password: "a new password"}).code

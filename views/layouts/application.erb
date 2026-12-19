@@ -69,6 +69,10 @@
 
     <%== layouts_lightbox %>
 
+    <% unless page.session_marker.empty? || page.push_key.empty? %>
+    <div hidden data-controller="push-subscription-sync" data-push-subscription-sync-url-value="/users/me/push_subscriptions" data-push-subscription-sync-session-value="<%= page.session_marker %>"></div>
+    <% end %>
+
     <a href="https://once.com" id="app-logo" target="_blank" aria-label="Once software from 37signals home page">
       <img src="<%== asset("campfire-icon.png") %>" alt="Campfire logo" width="256" height="216">
     </a>

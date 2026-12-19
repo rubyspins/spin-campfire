@@ -36,6 +36,10 @@ module Campfire
       ""
     end
 
+    # The end of a password digest's salt, as Rails' password_salt.last(10). A token that carries
+    # it stops working when the password changes.
+    def password_tail(digest) = digest.length >= 29 ? digest[19, 10].to_s : ""
+
     def signature(payload, purpose) = OpenSSL::HMAC.hexdigest("SHA256", KEY, "#{purpose}:#{payload}")
 
     # A mention's signed id in Rails' own form, so Rails reads the mentions this app writes.

@@ -75,6 +75,12 @@ module Campfire
 
       private
 
+      # As Rails' remote disconnect with reconnect: the client connects again with its cookie.
+      def reconnect(socket)
+        socket.send_text(JSON.generate({"type" => "disconnect", "reason" => "remote", "reconnect" => true}))
+        socket.close(1000)
+      end
+
       def signed_in?(socket)
         return true if Store::Users.session?(@token)
         socket.send_text(JSON.generate({"type" => "disconnect", "reason" => "unauthorized", "reconnect" => false}))
@@ -82,10 +88,11 @@ module Campfire
         false
       end
 
-      # message: "user:ID" or "room:ID", from Live.
+      # message: "user:ID", "reset:ID" or "room:ID", from Live.
       def access_changed(socket, message)
         kind, id = message.split(":")
         return signed_in?(socket) if kind == "user" && id.to_i == @user_id
+        return reconnect(socket) if kind == "reset" && id.to_i == @user_id
         return unless kind == "room"
         lost = @subscriptions.select { |_identifier, subscription| subscription.room_id == id.to_i }.keys
         return if lost.empty? || Store::Rooms.member?(@user_id, id.to_i)
