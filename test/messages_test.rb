@@ -243,11 +243,13 @@ class MessagesTest < CampfireTest
     refute_includes get("/searches?q=confidential", as: @eve).body, %(id="message_#{id}")
   end
 
-  def test_search_lists_messages_by_when_they_were_sent
-    newer = say(2, "<p>chronology</p>", as: @ada)
-    older = say(2, "<p>chronology</p>", as: @ada)
-    Server.db.execute("UPDATE messages SET created_at = '2020-01-01 00:00:00' WHERE id = ?", [older])
-    assert_equal [older, newer], found("chronology")
+  # Rails Campfire lists the newest 100 matches by id since edaab3e, not by time (an imported
+  # message can be older than its id).
+  def test_search_lists_the_newest_matches_by_id
+    first = say(2, "<p>chronology</p>", as: @ada)
+    second = say(2, "<p>chronology</p>", as: @ada)
+    Server.db.execute("UPDATE messages SET created_at = '2020-01-01 00:00:00' WHERE id = ?", [second])
+    assert_equal [first, second], found("chronology")
   end
 
   private
