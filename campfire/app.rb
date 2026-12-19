@@ -3,6 +3,7 @@
 require "road/server"
 require "road/session"
 require_relative "../vendor/road/lib/road/conditional_get"
+require_relative "addresses"
 require_relative "store/accounts"
 require_relative "store/users"
 require_relative "ui/helpers"
@@ -15,6 +16,8 @@ module Campfire
     def local_path?(value)
       value.bytesize <= 1000 && value.valid_encoding? && value.start_with?("/") && !value.start_with?("//") && !value.include?("\\") && !value.match?(/[\x00-\x1f\x7f]/)
     end
+
+    def client_ip = Addresses.client(req.remote_addr.to_s, ip.to_s)
 
     # The signed-in user's id, or 0. Looked up on every call, so ending a session is immediate.
     def current_user_id = Store::Users.id_for_session(session["token"].to_s)
@@ -81,13 +84,15 @@ module Campfire
              "base-uri 'none'; form-action 'self'"
 
     method_override
+    # Makes the server hand each request its socket's peer, for client_ip.
+    request_ids trust_proxy: :private
     # Named like the Rails app's cookie, which clients of it look for after signing in.
     sessions secret: ENV.fetch("SECRET_KEY_BASE"), cookie: "session_token", secure: ENV["DISABLE_SSL"] != "true"
     default_headers "x-content-type-options" => "nosniff", "x-frame-options" => "DENY", "referrer-policy" => "same-origin",
       "content-security-policy" => POLICY, "cache-control" => "private, no-store"
 
     before do
-      halt 429, {error: "banned"} if UNSAFE.include?(request_method) && Store::Users.banned?(ip.to_s)
+      halt 429, {error: "banned"} if UNSAFE.include?(request_method) && Store::Users.banned?(client_ip)
     end
 
     # Browsers say where a write comes from in Sec-Fetch-Site, and older ones in Origin. A
