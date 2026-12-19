@@ -50,6 +50,10 @@ class DropInTest < Minitest::Test
     app.start
     login = Net::HTTP.post_form(URI("http://127.0.0.1:#{app.port}/session"), {"email_address" => "ada@example.test", "password" => Server::PASSWORD})
     cookie = login["set-cookie"].split(";").first
+    room = Net::HTTP.start("127.0.0.1", app.port) { |http| http.get("/rooms/1", "cookie" => cookie) }.body
+    # The composer refuses a bigger file before sending it, as Rails' does, naming the limit.
+    assert_includes room, 'data-composer-max-attachment-size-value="1536"'
+    assert_includes room, 'data-composer-max-attachment-size-label-value="1.5 KB"'
     assert_equal "200", upload(app.port, cookie, "a" * 1536).code
     assert_equal "413", upload(app.port, cookie, "a" * 1537).code
   ensure

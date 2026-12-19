@@ -22,6 +22,14 @@ class StoreTest < CampfireTest
     Campfire::Store.close
   end
 
+  def test_sizes_read_as_rails_writes_them
+    require_relative "../campfire/sizes"
+    {1 => "1 Byte", 900 => "900 Bytes", 1536 => "1.5 KB", 321_536 => "314 KB", 25 * 1024 * 1024 => "25 MB",
+     11_010_048 => "10.5 MB", 1_610_612_736 => "1.5 GB"}.each do |bytes, label|
+      assert_equal label, Campfire::Sizes.human_size(bytes)
+    end
+  end
+
   private
 
   def statements = Campfire::Store.db.instance_variable_get(:@statements).size
