@@ -93,7 +93,7 @@ class BotApiTest < CampfireTest
     assert_equal "200", bot_request(:Put, "/messages/#{id}", "Deployed again").code
 
     assert_equal "422", bot_request(:Patch, "/messages/#{id}", "   ").code
-    assert_equal "422", bot_request(:Patch, "/messages/#{id}", "\xFF".b).code
+    assert_equal "400", bot_request(:Patch, "/messages/#{id}", "\xFF".b).code
     assert_equal "Deployed again", plain(id)
 
     res = bot_request(:Delete, "/messages/#{id}")
@@ -173,7 +173,7 @@ class BotApiTest < CampfireTest
 
     assert_equal "422", bot_request(:Post, "/messages/#{id}/boosts", "   ").code
     assert_equal "422", bot_request(:Post, "/messages/#{id}/boosts", "x" * 17).code
-    assert_equal "422", bot_request(:Post, "/messages/#{id}/boosts", "\xFF".b).code
+    assert_equal "400", bot_request(:Post, "/messages/#{id}/boosts", "\xFF".b).code
     elsewhere = say(PRIVATE, "<p>private</p>", as: @ada)
     assert_equal "404", bot_request(:Post, "/messages/#{elsewhere}/boosts", "👀").code
     assert_equal "404", raw(:Post, "/rooms/#{PRIVATE}/#{@key}/messages/#{elsewhere}/boosts", "👀").code
