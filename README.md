@@ -79,8 +79,8 @@ afterwards, including installs on newer upstream versions. Everyone signs in aga
 cookies don't carry over. No image is published: build it as above.
 
 It reads Rails' `SECRET_KEY_BASE`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `DISABLE_SSL`,
-`MAX_ATTACHMENT_SIZE` (here `0` keeps the 25 MiB default) and `WEB_CONCURRENCY` (as `WORKERS`),
-and ignores the rest. There is no TLS inside, so `TLS_DOMAIN` does nothing: put a proxy that
+`MAX_ATTACHMENT_SIZE` (here `0` keeps the 25 MiB default), `WEB_CONCURRENCY` (as `WORKERS`) and
+`CAMPFIRE_RESPONSE_CACHE_MB` (64 by default, per worker; `0` turns the page cache off), and ignores the rest. There is no TLS inside, so `TLS_DOMAIN` does nothing: put a proxy that
 handles HTTPS in front. Email (`SMTP_*`) isn't supported yet.
 
 `bin/campfire-cruby` takes the same settings. `DATABASE_PATH` defaults to

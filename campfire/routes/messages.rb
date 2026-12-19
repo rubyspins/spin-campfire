@@ -120,14 +120,17 @@ module Campfire
     # The page of messages beside one, for scrolling. 204 when there are no more.
     get "/rooms/:id(int)/messages" do |id|
       not_found! unless Store::Rooms.member?(current_user_id, id)
-      before = query["before"].to_s
-      after = query["after"].to_s
-      messages = if !before.empty? then Store::Messages.before(room_message(id, before.to_i))
-      elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
-      else Store::Messages.last_page(id)
+      cached_page(etag: true, vary: PAGE_VARY) do
+        before = query["before"].to_s
+        after = query["after"].to_s
+        messages = if !before.empty? then Store::Messages.before(room_message(id, before.to_i))
+        elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
+        else Store::Messages.last_page(id)
+        end
+        halt 204 if messages.empty?
+        revalidated
+        html(Views.messages_list(messages, base_url))
       end
-      halt 204 if messages.empty?
-      revalidate html(Views.messages_list(messages, base_url))
     end
 
     get("/rooms/:room(int)/messages/:id(int)") { |room, id| show_message(room_message(room, id)) }
@@ -200,17 +203,19 @@ module Campfire
     end
 
     get "/searches" do
-      q = search_text(query["q"].to_s)
-      user_id = current_user_id
-      messages = Store::Messages.search(user_id, q)
-      recent = Store::Messages.recent_searches(user_id)
-      room_id = landing_id
-      page = new_page("Search")
-      page.body_class = "sidebar searches"
-      page.nav = Views.searches_index_nav(query: q, count: messages.length, searches: recent)
-      page.sidebar = Views.searches_index_sidebar(searches: recent)
-      page.footer = Views.searches_index_footer(query: q, back: room_id > 0 ? "/rooms/#{room_id}" : "/")
-      show page, Views.searches_index(messages: messages, base_url: page.base_url)
+      cached_page(vary: PAGE_VARY) do
+        q = search_text(query["q"].to_s)
+        user_id = current_user_id
+        messages = Store::Messages.search(user_id, q)
+        recent = Store::Messages.recent_searches(user_id)
+        room_id = landing_id
+        page = new_page("Search")
+        page.body_class = "sidebar searches"
+        page.nav = Views.searches_index_nav(query: q, count: messages.length, searches: recent)
+        page.sidebar = Views.searches_index_sidebar(searches: recent)
+        page.footer = Views.searches_index_footer(query: q, back: room_id > 0 ? "/rooms/#{room_id}" : "/")
+        show page, Views.searches_index(messages: messages, base_url: page.base_url)
+      end
     end
 
     post "/searches" do
