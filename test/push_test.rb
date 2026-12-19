@@ -276,10 +276,15 @@ class PushTest < CampfireTest
     room = request(:Get, "/rooms/#{LOBBY}", as: eve, port: Server.port).body
     refute_includes room, "vapid-public-key"
     refute_includes room, "notifications#attemptToSubscribe"
+    refute_includes room, "push-subscription-sync"
     assert_includes room, %(src="/rooms/#{LOBBY}/involvement")
     keyed = request(:Get, "/rooms/1", as: @ada).body
     assert_includes keyed, %(<meta name="vapid-public-key" content="#{VAPID_PUBLIC}">)
     assert_includes keyed, "notifications#attemptToSubscribe"
+    # Every page posts the browser's subscription again once per session, named without its token.
+    marker = keyed[/data-push-subscription-sync-session-value="(\h{64})"/, 1]
+    refute_nil marker
+    refute_includes keyed, @ada.split("=", 2).last
   end
 
   private
