@@ -98,9 +98,17 @@ module Campfire
             answer(room_id, bot_id, message_id, "Failed to respond within #{TIMEOUT} seconds")
             return
           rescue TooLarge
-            raise SpinJobs::Permanent, "reply over #{MAX_REPLY_BYTES} bytes"
+            answer(room_id, bot_id, message_id, "Failed to respond with a file larger than #{MAX_REPLY_BYTES / 1024 / 1024} MB")
+            return
+          rescue SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError => e
+            # Refused, reset, unknown name or a bad certificate: a reply as for a bot that hangs.
+            warn "Failed to reach the webhook of bot #{bot_id}: #{e.class}: #{e.message}"
+            answer(room_id, bot_id, message_id, "Failed to respond")
+            return
           end
-          return unless reply.code == "200" && !reply.body.empty?
+          # A bot that replies later, through its messages URL, still answers the webhook, often
+          # with an empty body labeled text/html. Nothing to post then.
+          return unless reply.code == "200" && !reply.body.b.strip.empty?
           if reply.content_type == "text/plain" || reply.content_type == "text/html"
             answer(room_id, bot_id, message_id, reply.body)
           elsif !reply.content_type.empty?

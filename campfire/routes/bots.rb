@@ -87,7 +87,8 @@ module Campfire
     def bot_content
       sent = body.dup.force_encoding(Encoding::UTF_8)
       halt 422, {error: "too_large"} if sent.bytesize > Content::MAX_BYTES
-      halt 422, {error: "encoding"} unless sent.valid_encoding?
+      # 400, as Rails answers a body that isn't UTF-8.
+      halt 400, {error: "encoding"} unless sent.valid_encoding?
       content = Content.new(sent) { |sgid| Store::Users.mentioned_name(sgid) }
       halt 422, {error: "empty"} if content.empty?
       content
@@ -139,7 +140,7 @@ module Campfire
       bot_id = bot_in_room(room_id, key)
       message = bot_message(room_id, id)
       sent = body.dup.force_encoding(Encoding::UTF_8)
-      halt 422, {error: "encoding"} unless sent.valid_encoding?
+      halt 400, {error: "encoding"} unless sent.valid_encoding?
       content = sent.strip
       halt 422, {error: "content"} if content.empty? || content.length > App::MAX_BOOST
       boost_id = Store::Messages.boost(id, bot_id, content)
