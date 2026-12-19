@@ -193,12 +193,14 @@ module Campfire
       # Each word is quoted, so AND, OR and NEAR are searched for instead of obeyed.
       def match_terms(query) = words(query).map { |word| %("#{word}") }.join(" ")
 
+      # The newest 100 matches by id, oldest first, as Rails Campfire has since edaab3e: SQLite reads them
+      # off the index instead of sorting every match by time.
       def search(user_id, query)
         terms = match_terms(query)
         return [] if terms.empty?
         present(Store.rows(SELECT + "WHERE m.id IN (SELECT idx.rowid FROM message_search_index idx JOIN messages found ON found.id = idx.rowid " \
                                     "JOIN memberships mm ON mm.room_id = found.room_id WHERE mm.user_id = ? AND idx.body MATCH ? " \
-                                    "ORDER BY found.created_at DESC, found.id DESC LIMIT 100) ORDER BY m.created_at, m.id", [user_id, terms]))
+                                    "ORDER BY idx.rowid DESC LIMIT 100) ORDER BY m.id", [user_id, terms]))
       end
 
       # A trigger keeps each person's last ten.
