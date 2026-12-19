@@ -86,7 +86,7 @@ module Campfire
       def users_by_room(room_ids)
         users = {}
         return users if room_ids.empty?
-        Store.rows("SELECT m.room_id, u.* FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.room_id IN (#{room_ids.join(",")}) ORDER BY m.room_id, m.user_id", []).each do |row|
+        Store.rows("SELECT m.room_id, u.* FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.room_id IN (#{Store::IDS}) ORDER BY m.room_id, m.user_id", [Store.id_list(room_ids)]).each do |row|
           (users[row["room_id"].to_i] ||= []) << UI::Person.from(row)
         end
         users
@@ -185,7 +185,7 @@ module Campfire
 
       def direct_id(user_ids)
         row = Store.row("SELECT r.id FROM rooms r JOIN memberships m ON m.room_id = r.id WHERE r.type = 'Rooms::Direct' GROUP BY r.id " \
-                        "HAVING COUNT(*) = ? AND SUM(m.user_id IN (#{user_ids.join(",")})) = ? ORDER BY r.id LIMIT 1", [user_ids.length, user_ids.length])
+                        "HAVING COUNT(*) = ? AND SUM(m.user_id IN (#{Store::IDS})) = ? ORDER BY r.id LIMIT 1", [user_ids.length, Store.id_list(user_ids), user_ids.length])
         row.nil? ? 0 : row["id"].to_i
       end
 

@@ -65,12 +65,12 @@ module Campfire
       # Rows as messages, with their people, rooms and boosts loaded in a few queries.
       def present(rows)
         return [] if rows.empty?
-        ids = rows.map { |row| row["id"].to_i }.join(",")
+        ids = Store.id_list(rows.map { |row| row["id"] })
         people = {}
-        Store.rows("SELECT * FROM users WHERE id IN (SELECT creator_id FROM messages WHERE id IN (#{ids}) " \
-                   "UNION SELECT booster_id FROM boosts WHERE message_id IN (#{ids}))", []).each { |row| people[row["id"].to_i] = UI::Person.from(row) }
+        Store.rows("SELECT * FROM users WHERE id IN (SELECT creator_id FROM messages WHERE id IN (#{Store::IDS}) " \
+                   "UNION SELECT booster_id FROM boosts WHERE message_id IN (#{Store::IDS}))", [ids, ids]).each { |row| people[row["id"].to_i] = UI::Person.from(row) }
         rooms = {}
-        Rooms.load_all(Store.rows("SELECT * FROM rooms WHERE id IN (SELECT room_id FROM messages WHERE id IN (#{ids}))", [])).each { |room| rooms[room.id] = room }
+        Rooms.load_all(Store.rows("SELECT * FROM rooms WHERE id IN (SELECT room_id FROM messages WHERE id IN (#{Store::IDS}))", [ids])).each { |room| rooms[room.id] = room }
         messages = rows.map do |row|
           UI::Message.new(id: row["id"].to_i, client_message_id: row["client_message_id"].to_s, body: row["body"].to_s, plain_text: row["plain_text"].to_s,
             created_at: row["created_at"].to_s, updated_at: row["updated_at"].to_s,
@@ -78,7 +78,7 @@ module Campfire
         end
         by_id = {}
         messages.each { |message| by_id[message.id] = message }
-        Store.rows("SELECT id, message_id, booster_id, content FROM boosts WHERE message_id IN (#{ids}) ORDER BY created_at, id", []).each do |row|
+        Store.rows("SELECT id, message_id, booster_id, content FROM boosts WHERE message_id IN (#{Store::IDS}) ORDER BY created_at, id", [ids]).each do |row|
           message = by_id.fetch(row["message_id"].to_i)
           message.boosts << UI::Boost.new(id: row["id"].to_i, message_id: message.id, content: row["content"].to_s, booster: people.fetch(row["booster_id"].to_i))
         end
