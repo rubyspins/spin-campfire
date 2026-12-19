@@ -79,7 +79,8 @@ default, each worker serves other requests meanwhile. Natively give threads a 1 
 (`SPINEL_FIBER_STACK=1M`, also the container's default): 256 KB runs out under load.
 
 Run it behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto`. Sign-in limits and
-bans go by the first, and without it everyone counts as one address.
+bans go by the client's address: the connection's own, or `X-Forwarded-For` when the connection
+comes from a private or loopback address, as a proxy's does.
 
 ## Layout
 
