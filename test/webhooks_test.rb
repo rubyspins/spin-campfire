@@ -50,6 +50,7 @@ class WebhooksTest < CampfireTest
       when "/slow" then (sleep 8; answer(client, 200, "text/plain", "too late"))
       when "/large" then answer(client, 200, "text/plain", "x" * (1024 * 1024 + 1))
       when "/error" then answer(client, 500, "text/plain", "broken")
+      when "/ack" then answer(client, 200, "text/html", " \r\n")
       when "/redirect" then answer(client, 302, "text/plain", "", "location: #{url("text")}\r\n")
       else answer(client, 204, "text/plain", "")
       end
@@ -138,14 +139,25 @@ class WebhooksTest < CampfireTest
     assert_operator Time.now - started, :<, 12
   end
 
-  def test_large_failed_and_redirected_answers_post_nothing
-    bots = %w[large error redirect].map { |path| [path, create_bot(path).first] }.to_h
+  def test_failed_redirected_and_empty_answers_post_nothing
+    bots = %w[ack error redirect].map { |path| [path, create_bot(path).first] }.to_h
     chat = say(LOBBY, "<p>#{bots.values.map { |bot| mention(bot) }.join(" ")} all of you</p>", as: @ada)
-    assert_equal %w[/error /large /redirect], Array.new(3) { @bots.request[:path] }.sort
+    assert_equal %w[/ack /error /redirect], Array.new(3) { @bots.request[:path] }.sort
     assert_nil @bots.request(1), "a redirect was followed"
     wait_until { job_states(chat).values.none? { |state| %w[pending running].include?(state) } }
-    assert_equal({"large" => "failed", "error" => "done", "redirect" => "done"}, bots.transform_values { |bot| job_states(chat)[bot] })
+    assert_equal({"ack" => "done", "error" => "done", "redirect" => "done"}, bots.transform_values { |bot| job_states(chat)[bot] })
     bots.each_value { |bot| assert_equal [0], Server.db.execute("SELECT COUNT(*) FROM messages WHERE creator_id = ?", [bot]).flatten }
+  end
+
+  # As upstream Campfire: a bot that can't be reached or answers too much gets a reply saying so.
+  def test_a_bot_that_cant_be_reached_or_answers_too_much_gets_a_notice
+    closed = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
+    down, = create_bot("down")
+    Server.db.execute("UPDATE webhooks SET url = ? WHERE user_id = ?", ["http://127.0.0.1:#{closed}/down", down])
+    large, = create_bot("large")
+    say(LOBBY, "<p>#{mention(down)} #{mention(large)} hello</p>", as: @ada)
+    assert_equal "Failed to respond", reply_body(wait_for_reply(down, LOBBY))
+    assert_equal "Failed to respond with a file larger than 1 MB", reply_body(wait_for_reply(large, LOBBY))
   end
 
   def test_a_job_left_from_before_a_restart_is_delivered

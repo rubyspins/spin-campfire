@@ -1,9 +1,13 @@
 #!/bin/sh
 # Starts the server in the container image (see Dockerfile), with the settings Campfire's own
-# image takes: HTTP_PORT (default 80), SECRET_KEY_BASE, DISABLE_SSL. THREADS defaults to 4,
-# each thread with a 1 MB stack. Data goes to /rails/storage.
+# image takes: HTTP_PORT (default 80), SECRET_KEY_BASE, DISABLE_SSL, VAPID_PUBLIC_KEY and
+# VAPID_PRIVATE_KEY, WEB_CONCURRENCY, MAX_ATTACHMENT_SIZE. THREADS defaults to 4, each thread
+# with a 1 MB stack. Data goes to /rails/storage.
 set -eu
 : "${SECRET_KEY_BASE:?SECRET_KEY_BASE must be set}"
+# Rails Campfire's WEB_CONCURRENCY is WORKERS here. Its TLS_DOMAIN has no effect: no TLS inside.
+case "${WEB_CONCURRENCY:-}" in ''|0|*[!0-9]*) ;; *) export WORKERS="${WORKERS:-$WEB_CONCURRENCY}" ;; esac
+[ -z "${TLS_DOMAIN:-}" ] || echo "TLS_DOMAIN is ignored: this image serves plain HTTP, so put a proxy that handles HTTPS in front of it" >&2
 export PORT="${HTTP_PORT:-80}" BIND=0.0.0.0 THREADS="${THREADS:-4}" SPINEL_FIBER_STACK="${SPINEL_FIBER_STACK:-1M}"
 export DATABASE_PATH=/rails/storage/db/production.sqlite3 STORAGE_PATH=/rails/storage/files
 export PUBLIC_DIR=/rails/public

@@ -45,7 +45,9 @@ module Campfire
     # its connection: SQLite fails with "locking protocol" in workers forked while one is open.
     def prepare
       make_directory(File.dirname(path))
+      fresh = db.fetch_all("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'", []).empty?
       db.run(Schema::TABLES)
+      db.run(Schema::MIGRATED) if fresh
       db.run(Schema::INDEXES)
       db.run(Schema::TRIGGERS)
       close

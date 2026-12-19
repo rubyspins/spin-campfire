@@ -10,7 +10,7 @@ module Campfire
       before = current_user_id
       Store::Users.end_session(session["token"].to_s)
       Cable::Live.sessions_ended(before) if before > 0
-      session["token"] = Store::Users.start_session(user_id, ip.to_s, header("user-agent").to_s)
+      session["token"] = Store::Users.start_session(user_id, client_ip, header("user-agent").to_s)
     end
 
     def sign_in_refused(code, alert, email)
@@ -35,7 +35,7 @@ module Campfire
     # Rails allows ten attempts per address in three minutes. Here only failures count, so
     # people signing in from one office don't lock each other out.
     post "/session" do
-      address = ip.to_s
+      address = client_ip
       email = form["email_address"].to_s
       sign_in_refused 429, "Too many attempts. Try again in a few minutes.", email if Store::Users.too_many_attempts?(address)
       user_id = Store::Users.authenticate(email, form["password"].to_s)
