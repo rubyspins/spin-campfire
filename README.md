@@ -18,8 +18,7 @@ styles, bans, chat bots and their API, push notifications, link previews, stills
 and PDFs, and session transfer by QR code work too. Every page has been compared with Rails
 Campfire on the same data (`test/parity/`).
 
-Not done yet: a security review, load and benchmark numbers, checks in Safari, Firefox and on
-an iPhone (CI's browser run uses Chromium), and a published image.
+Not done yet: load and benchmark numbers.
 
 ## Build and test
 
@@ -77,8 +76,7 @@ podman run -p 3000:80 -v campfire:/rails/storage -e SECRET_KEY_BASE=$(openssl ra
 Stop the Rails container and start this image with the same `podman run` flags and volume; only
 the image name changes. Everything made in Rails is there, and Rails opens the volume again
 afterwards, including installs on newer upstream versions. Everyone signs in again: Rails'
-cookies don't carry over. With [ONCE](https://github.com/basecamp/once), use
-`once deploy ghcr.io/rubyspins/spin-campfire --host chat.example.com`.
+cookies don't carry over. No image is published: build it as above.
 
 It reads Rails' `SECRET_KEY_BASE`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `DISABLE_SSL`,
 `MAX_ATTACHMENT_SIZE` (here `0` keeps the 25 MiB default) and `WEB_CONCURRENCY` (as `WORKERS`),
