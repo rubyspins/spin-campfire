@@ -121,7 +121,10 @@ module Campfire
 
     # The link from a profile, opened on another device. The page sends it back as a PUT,
     # so a link preview that only fetches it signs nobody in.
+    # The page posts itself back to the address it was opened at, so a token that decodes to
+    # "../" or "?" would send a signed-in person's browser to any other route.
     get "/session/transfers/:token" do |token|
+      not_found! unless token.bytesize <= 4096 && token.match?(/\A[A-Za-z0-9_-]+\z/)
       page = new_page("Campfire")
       page.head = %(<meta name="turbo-visit-control" content="reload">)
       show page, Views.sessions_transfers_show(token: token)
