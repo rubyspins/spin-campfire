@@ -8,6 +8,10 @@ module Campfire
   # A browser's push subscriptions, from Rails' Users::PushSubscriptionsController. Without
   # VAPID keys none of this exists.
   module PushHelpers
+    # Each message is sent to every subscription its readers have, so one person can't make
+    # it thousands. A browser posts its subscription again on each visit, so it stays.
+    MAX_SUBSCRIPTIONS = 20
+
     def push!
       not_found! unless Push.enabled?
     end
@@ -34,6 +38,8 @@ module Campfire
           Store[:push_subscriptions].insert(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth,
             user_agent: header("user-agent").to_s, created_at: now, updated_at: now)
         end
+        all = Store[:push_subscriptions].where(user_id: user_id)
+        all.exclude(id: Store.ids(all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS))).delete
       end
       halt 200
     end
