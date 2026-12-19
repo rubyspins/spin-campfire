@@ -36,11 +36,11 @@ bin/test                         # both runtimes; or: bin/test cruby test/rooms_
 ## Run
 
 ```sh
-SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 THREADS=4 SPINEL_FIBER_STACK=1M build/bin/campfire
+SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 WORKERS=2 build/bin/campfire
 ```
 
-`WORKERS` (default 1) is how many processes serve requests.
-`THREADS` (default 0, 4 in the container) lets each serve more than one request at a time.
+`WORKERS` (default 1, 2 in the container or `WEB_CONCURRENCY`) is how many processes serve requests.
+`THREADS` (default 0) lets each serve more than one request at a time.
 
 Beside its `WORKERS`, the server runs one more process that calls chat bots' webhooks, when
 someone mentions a bot or writes to it in a direct room. The jobs wait in the database, so
@@ -74,9 +74,10 @@ podman run -p 3000:80 -v campfire:/rails/storage -e SECRET_KEY_BASE=$(openssl ra
 `PUBLIC_DIR`, which holds the assets, to `public`. `MAX_UPLOAD_BYTES` is 25 MiB. On a new database, `/first_run` creates the account and its administrator, who invites people with the
 account's join link. The session cookie is `Secure`: without TLS in front, set `DISABLE_SSL=true`.
 
-A link preview waits up to 5 seconds on the linked site. With `THREADS=4`, the container's
-default, each worker serves other requests meanwhile. Natively give threads a 1 MB stack
-(`SPINEL_FIBER_STACK=1M`, also the container's default): 256 KB runs out under load.
+A link preview waits up to 5 seconds on the linked site and holds its worker meanwhile.
+`THREADS=4` lets the worker serve others, but natively threads still use much more memory under
+load, so they are off by default. With threads, give each a 1 MB stack (`SPINEL_FIBER_STACK=1M`,
+the container's default): 256 KB runs out under load.
 
 Run it behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto`. Sign-in limits and
 bans go by the first, and without it everyone counts as one address.
