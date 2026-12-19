@@ -25,6 +25,8 @@ module Campfire
       page = UI::Page.new(account: Store::Accounts.current, user: person.nil? ? UI::Person.new : person,
         base_url: base_url, user_agent: header("user-agent").to_s)
       page.title = title
+      scheme = cookies["color_scheme"].to_s
+      page.color_scheme = scheme if scheme == "light" || scheme == "dark"
       page
     end
 

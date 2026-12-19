@@ -1,6 +1,6 @@
 <%# locals: (page:, content:) %>
 <!DOCTYPE html>
-<html>
+<html<% unless page.color_scheme.empty? %> data-color-scheme="<%= page.color_scheme %>"<% end %> data-controller="color-scheme" data-action="turbo:load@document->color-scheme#restore visibilitychange@document->color-scheme#restore">
   <head>
     <meta charset="utf-8">
     <title><%= page.title %></title>
@@ -8,8 +8,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, interactive-widget=resizes-content">
     <meta name="view-transition" content="same-origin">
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#ffffff" media="<%= page.theme_color_media("light") %>" data-color-scheme="light">
+    <meta name="theme-color" content="#000000" media="<%= page.theme_color_media("dark") %>" data-color-scheme="dark">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <% if page.user.present? %>
     <meta name="current-user-id" content="<%= page.user.id %>">

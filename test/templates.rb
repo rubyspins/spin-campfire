@@ -197,6 +197,7 @@ show "users/new", Views.users_new(account: admin.account)
 show "users/new/_nav", Views.users_new_nav
 show "users/profiles/_membership", Views.users_profiles_membership(room: DIRECT, user: ADA)
 show "users/profiles/_transfer", Views.users_profiles_transfer(user: EVE, viewer: ADA, base_url: admin.base_url)
+show "users/profiles/_color_scheme", Views.users_profiles_color_scheme(page: admin)
 show "users/profiles/show", Views.users_profiles_show(page: admin, shared: [OPEN], directs: [DIRECT])
 show "users/profiles/show/_nav", Views.users_profiles_show_nav(page: admin)
 subscription = Campfire::UI::PushSubscription.new(id: 1, endpoint: "https://push.example.test/1", user_agent: Sample::IPHONE)

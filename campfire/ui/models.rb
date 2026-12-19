@@ -225,6 +225,8 @@ module Campfire
     class Page
       attr_reader :account, :user, :base_url, :platform
       attr_accessor :title, :body_class, :head, :nav, :sidebar, :footer, :alert, :notice, :back
+      # "light" or "dark" when the person picked one, from the color_scheme cookie, else "".
+      attr_accessor :color_scheme
 
       # The VAPID public key browsers subscribe with, or "" when push is off.
       def push_key = Campfire::Push.public_key
@@ -243,6 +245,13 @@ module Campfire
         @alert = ""
         @notice = ""
         @back = "/"
+        @color_scheme = ""
+      end
+
+      # Which theme-color applies: the device's choice, unless the person picked a scheme.
+      def theme_color_media(scheme)
+        return "(prefers-color-scheme: #{scheme})" if @color_scheme.empty?
+        @color_scheme == scheme ? "all" : "not all"
       end
 
       def body_classes
