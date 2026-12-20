@@ -54,6 +54,16 @@ describe "Frontend" do
       expect(get("/users/1/avatar", as: ada).code).to eq("404")
     end
 
+    it "check the session even when the avatar is warm" do
+      ada = sign_in("ada")
+      link = get("/rooms/1", as: ada).body[%r{/users/[^"/]+--\h+/avatar}]
+      3.times { expect(get(link, as: ada).code).to eq("200") }
+      expect(get(link, as: "#{ada}x")["location"]).to eq("/session/new")
+      expect(get(link)["location"]).to eq("/session/new")
+      delete("/session", as: ada)
+      expect(get(link, as: ada)["location"]).to eq("/session/new")
+    end
+
     it "open from Rails' signed ids" do
       ada = sign_in("ada")
       # Signed by Rails 8 for user 1 (Ada) with SECRET_KEY_BASE "s" * 64, as Rails' pages link avatars.

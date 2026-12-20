@@ -1,3 +1,4 @@
+require "spin_memo"
 require "road/server"
 require "road/session"
 require "road/page_cache"
@@ -23,9 +24,28 @@ module Campfire
 
     def client_ip = Addresses.client(req.remote_addr.to_s, ip.to_s)
 
-    # The signed-in user's id, or 0. Looked up once per request and token: signing in or a new
-    # password changes the token halfway.
+    SESSION_COOKIE = "session_token"
+    # A read can reuse a verified cookie until the next commit, including a logout
+    # from another worker. Recheck each second for the hourly last_active_at update.
+    READERS = SpinMemo::Cache.new(entries: 256, bytes: 4096) { App::DATA_VERSION.version }
+
     def current_user_id
+      return session_user_id unless request_method == "GET"
+
+      memo(:reader) do
+        signed = cookie(SESSION_COOKIE).to_s
+        next 0 if signed.empty?
+
+        reader = READERS.fetch("#{Time.now.to_i}:#{signed}") do
+          id = session_user_id
+          id.to_s if id.positive?
+        end
+        reader.to_i
+      end
+    end
+
+    # On writes the token can change halfway through signing in or changing a password.
+    def session_user_id
       token = session["token"].to_s
       token.empty? ? 0 : memo(token) { Store::Users.id_for_session(token) }
     end
@@ -104,7 +124,7 @@ module Campfire
     # Makes the server hand each request its socket's peer, for client_ip.
     request_ids trust_proxy: :private
     # Named like the Rails app's cookie, which clients of it look for after signing in.
-    sessions secret: ENV.fetch("SECRET_KEY_BASE"), cookie: "session_token", secure: ENV["DISABLE_SSL"] != "true"
+    sessions secret: ENV.fetch("SECRET_KEY_BASE"), cookie: Helpers::SESSION_COOKIE, secure: ENV["DISABLE_SSL"] != "true"
     default_headers "x-content-type-options" => "nosniff", "x-frame-options" => "DENY", "referrer-policy" => "same-origin",
       "content-security-policy" => POLICY, "cache-control" => "private, no-store"
 
