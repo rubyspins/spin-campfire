@@ -29,6 +29,10 @@ module Campfire
       # Compared when the address is unknown, so a miss costs as much as a wrong password.
       NO_PASSWORD = "$2a$12$C6UzMDM.H6dfI/f/IKcEeO7ZBYXbmYGPBnLk5dCjbkrKNlPxQ0bWG"
 
+      # One password at a time: Spinel's bcrypt hands back every thread's hash in the same
+      # buffer, so two at once could be checked against each other's.
+      HASHING = Mutex.new
+
       # Who the email address and password belong to, with the digest that was checked, or nil.
       def authenticate(email, password)
         row = Store[:users].where(email_address: email, status: ACTIVE).select(:id, :password_digest).first
@@ -40,11 +44,11 @@ module Campfire
 
       # Whether password matches digest. Costs as much when there's no digest.
       def password?(digest, password)
-        matches = BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password)
+        matches = HASHING.synchronize { BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password) }
         matches && !digest.empty?
       end
 
-      def digest(password) = BCrypt::Password.create(password).to_s
+      def digest(password) = HASHING.synchronize { BCrypt::Password.create(password).to_s }
 
       # A new person's id. Call it in the transaction that adds them to rooms.
       def create(name, email, digest, role)
