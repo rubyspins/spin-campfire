@@ -41,3 +41,21 @@ version = "0.1.0"
 git = "https://github.com/roundhouse-rb/spinel-rqrcode.git"
 ref = "37a2d805980b0adc730ecdf2be3b6cf8facd3fcf"
 requested = ""
+
+[lock.spin-unfurl]
+version = "0"
+git = "https://github.com/rubyspins/spin-unfurl.git"
+ref = "d802ca82ffcfc8d64c415ece1adf67337e0a5cac"
+requested = ""
+
+[lock.spin-webpush]
+version = "0"
+git = "https://github.com/rubyspins/spin-webpush.git"
+ref = "f764761cb47092bc527aa8b242e54ce2013f4f18"
+requested = ""
+
+[lock.spin-memo]
+version = "0"
+git = "https://github.com/rubyspins/spin-memo.git"
+ref = "df9df6f3e626f2e06516ceb3ff966000b9973bd7"
+requested = ""

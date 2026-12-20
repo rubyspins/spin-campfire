@@ -14,8 +14,6 @@ module Campfire
       not_found! unless Push.enabled?
     end
 
-    Subscription = Struct.new(:endpoint, :p256dh, :auth)
-
     # The browser posts {"push_subscription": {"endpoint", "p256dh_key", "auth_key"}}. A
     # subscription it already has is touched, so it stays one row.
     def subscribe
@@ -42,9 +40,10 @@ module Campfire
       fields = params.is_a?(Hash) ? params["push_subscription"] : nil
       halt 422, {error: "push_subscription"} unless fields.is_a?(Hash)
 
-      posted = Subscription.new(fields["endpoint"].to_s, fields["p256dh_key"].to_s, fields["auth_key"].to_s)
-      halt 422, {error: "endpoint"} unless Push.permitted_endpoint?(posted.endpoint)
-      halt 422, {error: "keys"} unless Push.valid_keys?(posted.p256dh, posted.auth)
+      posted = SpinWebPush::Subscription.new(endpoint: fields["endpoint"].to_s, p256dh: fields["p256dh_key"].to_s,
+        auth: fields["auth_key"].to_s)
+      halt 422, {error: "endpoint"} unless SpinWebPush.permitted_endpoint?(posted.endpoint)
+      halt 422, {error: "keys"} unless SpinWebPush.valid_keys?(posted.p256dh, posted.auth)
 
       posted
     end

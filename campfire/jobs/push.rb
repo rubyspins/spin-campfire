@@ -1,7 +1,4 @@
-require "net/http"
-require "openssl"
 require "securerandom"
-require "uri"
 require "spin_jobs"
 require_relative "../push"
 require_relative "../store/database"
@@ -12,8 +9,6 @@ module Campfire
     # Sends one notification to one browser's push service. The server's jobs process runs
     # it beside the webhooks (jobs/webhooks.rb), so a slow push service never holds up chat.
     class PushDelivery
-      TIMEOUT = 7
-
       def perform(job)
         parts = job.payload.split(":")
         subscription = Store.row("SELECT id, user_id, endpoint, p256dh_key, auth_key FROM push_subscriptions WHERE id = ?", [parts[2].to_i])
@@ -27,13 +22,13 @@ module Campfire
 
       # Gone for good (the browser unsubscribed or the service forgot it): the subscription goes.
       # Busy: later. Anything else not 2xx: never.
-      def answered(code, subscription_id)
-        if code == "404" || code == "410"
+      def answered(result, subscription_id)
+        if result.gone?
           Store[:push_subscriptions].where(id: subscription_id).delete
-        elsif code == "429" || code.start_with?("5")
-          raise SpinJobs::RetryLater.new("push service answered #{code}", @retry_after * 1000)
-        elsif !code.start_with?("2")
-          raise SpinJobs::Permanent, "push service answered #{code}"
+        elsif result.retry?
+          raise SpinJobs::RetryLater.new("push service answered #{result.status}", result.retry_after * 1000)
+        elsif !result.success?
+          raise SpinJobs::Permanent, "push service answered #{result.status}"
         end
       end
 
@@ -71,44 +66,10 @@ module Campfire
         time.to_i + fraction
       end
 
-      # The answer's status. @retry_after keeps the seconds it asks to wait, or 0. The body
-      # is read and dropped.
       def post(subscription, json)
-        endpoint = subscription["endpoint"].to_s
-        uri = URI(endpoint)
-        request = Net::HTTP::Post.new(uri.request_uri)
-        request["content-type"] = "application/octet-stream"
-        request["content-encoding"] = "aes128gcm"
-        request["ttl"] = Campfire::Push::TTL.to_s
-        request["urgency"] = "high"
-        request["authorization"] = Campfire::Push.authorization(endpoint, subject)
-        request.body = Campfire::Push.encrypt(json, subscription["p256dh_key"].to_s, subscription["auth_key"].to_s)
-        deliver(connection(uri), request)
-      end
-
-      def connection(uri)
-        http = Net::HTTP.new(uri.host, uri.port)
-        http.use_ssl = uri.scheme == "https"
-        http.open_timeout = TIMEOUT
-        http.read_timeout = TIMEOUT
-        http.write_timeout = TIMEOUT
-        http
-      end
-
-      def deliver(http, request)
-        code = ""
-        @retry_after = 0
-        http.start do |connection|
-          connection.request(request) { |response| code = answer(response) }
-        end
-        code
-      end
-
-      # Its status. The body is read in chunks and dropped.
-      def answer(response)
-        response.read_body { |_chunk| nil }
-        @retry_after = response["retry-after"].to_s.to_i.clamp(0, 3600)
-        response.code.to_s
+        browser = SpinWebPush::Subscription.new(endpoint: subscription["endpoint"].to_s,
+          p256dh: subscription["p256dh_key"].to_s, auth: subscription["auth_key"].to_s)
+        SpinWebPush.deliver(browser, json, vapid: Campfire::Push::VAPID, subject: subject)
       end
 
       # Who a push service writes to about trouble: the first administrator.

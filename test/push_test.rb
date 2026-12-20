@@ -2,8 +2,8 @@ require "json"
 require "openssl"
 require "securerandom"
 require "socket"
+require "spin_webpush"
 require "test_helper"
-require_relative "../campfire/push"
 
 # Web Push, against a second app with VAPID keys and a push service in this process that
 # decrypts what it is sent, as a browser does.
@@ -67,8 +67,8 @@ class PushTest < CampfireTest
 
     def initialize
       @key = OpenSSL::PKey::EC.generate("prime256v1")
-      @p256dh = Campfire::Push.encode64(@key.public_key.to_octet_string(:uncompressed))
-      @auth = Campfire::Push.encode64(SecureRandom.random_bytes(16))
+      @p256dh = SpinWebPush::Codec.base64url(@key.public_key.to_octet_string(:uncompressed))
+      @auth = SpinWebPush::Codec.base64url(SecureRandom.random_bytes(16))
     end
 
     # RFC 8291 from the receiving end.
@@ -82,7 +82,7 @@ class PushTest < CampfireTest
       group = @key.group
       shared = @key.dh_compute_key(OpenSSL::PKey::EC::Point.new(group, server))
       client = @key.public_key.to_octet_string(:uncompressed)
-      ikm = hkdf(shared, Campfire::Push.decode64(@auth), "WebPush: info\x00".b + client + server, 32)
+      ikm = hkdf(shared, SpinWebPush::Codec.from_base64url(@auth), "WebPush: info\x00".b + client + server, 32)
       cipher = OpenSSL::Cipher.new("aes-128-gcm").decrypt
       cipher.key = hkdf(ikm, salt, "Content-Encoding: aes128gcm\x00".b, 16)
       cipher.iv = hkdf(ikm, salt, "Content-Encoding: nonce\x00".b, 12)
@@ -98,8 +98,8 @@ class PushTest < CampfireTest
   end
 
   VAPID = OpenSSL::PKey::EC.generate("prime256v1")
-  VAPID_PUBLIC = Campfire::Push.encode64(VAPID.public_key.to_octet_string(:uncompressed))
-  VAPID_PRIVATE = Campfire::Push.encode64(VAPID.private_key.to_s(2).rjust(32, "\x00"))
+  VAPID_PUBLIC = SpinWebPush::Codec.base64url(VAPID.public_key.to_octet_string(:uncompressed))
+  VAPID_PRIVATE = SpinWebPush::Codec.base64url(VAPID.private_key.to_s(2).rjust(32, "\x00"))
 
   # The app with keys, shared by these tests: Ada, Eve, Bob, Cy and Dee in Lobby.
   def self.app
@@ -143,16 +143,6 @@ class PushTest < CampfireTest
     res.body&.force_encoding(Encoding::UTF_8)
     refute_equal "500", res.code, "#{method} #{path}\n#{@app.log.lines.last(5).join}"
     res
-  end
-
-  def test_the_rfc_8291_example
-    push = Campfire::Push
-    scalar = push.number(push.decode64("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"))
-    body = push.encrypt("When I grow up, I want to be a watermelon",
-      "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "BTBZMqHH6r4Tts7J_aSIgg",
-      push.decode64("DGv6ra1nlYgDCS1FRnbzlw"), scalar)
-    assert_equal "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
-      push.encode64(body)
   end
 
   def test_a_browser_subscribes_once_and_only_on_a_push_service
@@ -338,12 +328,12 @@ class PushTest < CampfireTest
     token, key = headers["authorization"].match(/\Avapid t=([^,]+), k=(\S+)\z/).captures
     assert_equal VAPID_PUBLIC, key
     head, claims, signature = token.split(".")
-    assert_equal({"typ" => "JWT", "alg" => "ES256"}, JSON.parse(Campfire::Push.decode64(head)))
-    claims = JSON.parse(Campfire::Push.decode64(claims))
+    assert_equal({"typ" => "JWT", "alg" => "ES256"}, JSON.parse(SpinWebPush::Codec.from_base64url(head)))
+    claims = JSON.parse(SpinWebPush::Codec.from_base64url(claims))
     assert_equal "http://127.0.0.1:#{@service.port}", claims["aud"]
     assert_equal "mailto:ada@example.test", claims["sub"]
     assert_in_delta Time.now.to_i + 12 * 3600, claims["exp"], 60
-    raw = Campfire::Push.decode64(signature)
+    raw = SpinWebPush::Codec.from_base64url(signature)
     der = OpenSSL::ASN1::Sequence([OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[0, 32], 2)), OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[32, 32], 2))]).to_der
     assert VAPID.verify("SHA256", der, "#{head}.#{token.split(".")[1]}")
   end

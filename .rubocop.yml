@@ -120,6 +120,9 @@ Lint/AmbiguousOperatorPrecedence:
   Enabled: false
 Lint/MissingSuper:
   Enabled: false
+# Takes the caches' fetch(id, key) { } for Hash#fetch with a default.
+Lint/UselessDefaultValueArgument:
+  Enabled: false
 
 # Rails' schema and triggers, kept byte for byte.
 Layout/HeredocIndentation:
