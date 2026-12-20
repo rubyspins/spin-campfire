@@ -7,6 +7,7 @@ group :spin do
   gem "spin-jobs", github: "rubyspins/spin-jobs"
   gem "spin-off", github: "rubyspins/spinoff"
   gem "spin-road", github: "rubyspins/spin-road"
+  gem "spin-unfurl", github: "rubyspins/spin-unfurl"
 end
 
 gem "bcrypt", "~> 3.1"

@@ -42,20 +42,6 @@ detectors:
       - "Campfire::Jobs::Webhooks::Delivery#post"
       - "Campfire::Media#prepare_thumbnail"
       - "Campfire::Media#variant"
-      - "Campfire::OpenGraph#address"
-      - "Campfire::OpenGraph#fetch"
-      - "Campfire::OpenGraph#follow"
-      - "Campfire::OpenGraph#ipv4"
-      - "Campfire::OpenGraph#ipv6"
-      - "Campfire::OpenGraph#parse"
-      - "Campfire::OpenGraph#preview"
-      - "Campfire::OpenGraph#public_ipv6?"
-      - "Campfire::OpenGraph#within?"
-      - "Campfire::OpenGraph::Wire#chunked"
-      - "Campfire::OpenGraph::Wire#read_body"
-      - "Campfire::OpenGraph::Wire#read_head"
-      - "Campfire::OpenGraph::Wire#secure"
-      - "Campfire::OpenGraph::Wire#wait"
       - "Campfire::Preview#make"
       - "Campfire::Preview#run"
       - "Campfire::Preview#size"
@@ -131,7 +117,6 @@ detectors:
       - "Campfire::Jobs::Webhooks#payload"
       - "Campfire::Jobs::Webhooks::Delivery#answer"
       - "Campfire::Jobs::Webhooks::Delivery#attach"
-      - "Campfire::OpenGraph#exchange"
       - "Campfire::Push#encrypt"
       - "Campfire::Push#hkdf"
       - "Campfire::Push#notification"
@@ -186,18 +171,11 @@ detectors:
     exclude: # todo: fix and remove
       - "Campfire::Jobs::Webhooks::Delivery#perform"
       - "SpinJobs::Queue#claim"
-      - "Campfire::OpenGraph#ipv4"
-      - "Campfire::OpenGraph#ipv6"
-      - "Campfire::OpenGraph#parse"
-      - "Campfire::OpenGraph#public_address?"
       - "Campfire::Push#sign"
       - "Campfire::App"
       - "Campfire::Store::Upstream#upgrade"
   UncommunicativeParameterName:
     accept: ['/^[a-z]$/', '/^_/']
-    exclude: # todo: fix and remove
-      - "Campfire::OpenGraph#dotted"
-      - "Campfire::OpenGraph#within?"
   BooleanParameter:
     exclude: # todo: fix and remove
       - "Views#avatar"
@@ -205,7 +183,6 @@ detectors:
   ControlParameter:
     exclude: # todo: fix and remove
       - "Campfire::Jobs::WebhookQueue#enqueue"
-      - "Campfire::OpenGraph::Wire#wait"
       - "Campfire::BotApiHelpers#bot_message"
       - "Campfire::AvatarCache#write"
       - "Campfire::MessageHelpers#room_message"
@@ -216,7 +193,6 @@ detectors:
   DataClump:
     exclude: # todo: fix and remove
       - "Campfire::Cable::Connection"
-      - "Campfire::OpenGraph"
       - "Campfire::BotApiHelpers"
       - "Campfire::Store"
       - "Campfire::Store::Files"
@@ -227,14 +203,11 @@ detectors:
   RepeatedConditional:
     exclude: # todo: fix and remove
       - "Campfire::Cable::Connection"
-      - "Campfire::OpenGraph::Wire"
       - "Campfire::App"
       - "Campfire::UI::MessageFragments"
       - "Campfire::UI::Room"
   UncommunicativeMethodName:
     exclude: # todo: fix and remove
-      - "Campfire::OpenGraph#ipv4"
-      - "Campfire::OpenGraph#ipv6"
       - "Campfire::Push#decode64"
       - "Campfire::Push#encode64"
       - "Campfire::Store::Files#checksum_md5"

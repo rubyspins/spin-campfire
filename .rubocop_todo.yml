@@ -13,7 +13,6 @@ Layout/LineLength:
   Exclude:
     - 'campfire/app.rb'
     - 'campfire/cable/room_feed.rb'
-    - 'campfire/opengraph.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/routes/messages.rb'
     - 'campfire/store/accounts.rb'
@@ -46,11 +45,6 @@ Lint/DuplicateBranch:
   Exclude:
     - 'test/rooms_test.rb'
 
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Lint/IncompatibleIoSelectWithFiberScheduler:
-  Exclude:
-    - 'campfire/opengraph.rb'
-
 Lint/IneffectiveAccessModifier:
   Exclude:
     - 'test/security_test.rb'
@@ -80,7 +74,6 @@ Lint/UselessDefaultValueArgument:
 Metrics/AbcSize:
   Exclude:
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/opengraph.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/store/accounts.rb'
     - 'campfire/store/bots.rb'
@@ -120,7 +113,6 @@ Metrics/CyclomaticComplexity:
     - 'campfire/cable/room_feed.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/opengraph.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/store/bots.rb'
     - 'campfire/store/files.rb'
@@ -139,7 +131,6 @@ Metrics/MethodLength:
   Exclude:
     - 'campfire/jobs/push_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/opengraph.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
@@ -165,7 +156,6 @@ Metrics/PerceivedComplexity:
   Exclude:
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/opengraph.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
@@ -237,7 +227,6 @@ Style/OptionalBooleanParameter:
 # Configuration parameters: Methods.
 Style/RedundantArgument:
   Exclude:
-    - 'campfire/opengraph.rb'
     - 'campfire/ui/models.rb'
     - 'campfire/ui/platform.rb'
     - 'test/views_test.rb'
@@ -251,13 +240,6 @@ Style/RedundantInterpolation:
 Style/RescueModifier:
   Exclude:
     - 'test/uploads_test.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: ConvertCodeThatCanStartToReturnNil, AllowedMethods, MaxChainLength.
-# AllowedMethods: present?, blank?, presence, try, try!
-Style/SafeNavigation:
-  Exclude:
-    - 'campfire/opengraph.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: Mode.
