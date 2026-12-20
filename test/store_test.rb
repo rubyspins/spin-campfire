@@ -34,15 +34,15 @@ class StoreTest < CampfireTest
     Server.db.execute("CREATE TABLE store_test_writes (n integer)")
     threads = Array.new(4) do |t|
       Thread.new do
-        10.times { |n| Campfire::Store.write { Campfire::Store.db.run("INSERT INTO store_test_writes VALUES (#{(t * 10) + n})") } }
+        10.times { |n| Campfire::Store.write { Campfire::Store.db.write("INSERT INTO store_test_writes VALUES (?)", [(t * 10) + n]) } }
       ensure
         Campfire::Store.close
       end
     end
     threads.each(&:join)
     Campfire::Store.write do
-      Campfire::Store.db.run("INSERT INTO store_test_writes VALUES (40)")
-      Campfire::Store.write { Campfire::Store.db.run("INSERT INTO store_test_writes VALUES (41)") }
+      Campfire::Store.db.write("INSERT INTO store_test_writes VALUES (?)", [40])
+      Campfire::Store.write { Campfire::Store.db.write("INSERT INTO store_test_writes VALUES (?)", [41]) }
     end
     assert_equal (0..41).to_a, Server.db.execute("SELECT n FROM store_test_writes ORDER BY n").flatten
   ensure

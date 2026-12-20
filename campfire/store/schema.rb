@@ -111,8 +111,8 @@ module Campfire
 
       # Not in Rails' schema. The first index finds a page of a room's messages without sorting the
       # room; the second finds a retried post without reading the room. Not unique, so a database
-      # that already has repeats still opens. The table counts sign-in attempts per address, where every worker sees them; Rails
-      # keeps them in its cache.
+      # that already has repeats still opens. The table counts sign-in attempts per address, where
+      # every worker sees them; Rails keeps them in its cache.
       INDEXES = <<~'SQL'
         CREATE INDEX IF NOT EXISTS "campfire_messages_by_time" ON "messages" ("room_id", "created_at", "id");
         CREATE INDEX IF NOT EXISTS "campfire_messages_by_client_id" ON "messages" ("room_id", "creator_id", "client_message_id");
