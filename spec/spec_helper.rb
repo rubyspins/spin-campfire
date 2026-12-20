@@ -39,11 +39,11 @@ module CampfireHelpers
 
   # Adds someone who can sign in as name. They are in no room.
   def person(name, **values)
-    digest = Server.db.execute("SELECT password_digest FROM users WHERE id = 1").flatten.first
+    digest = Server.db[:users].where(id: 1).get(:password_digest)
     Server.insert(:users, name: name.capitalize, email_address: "#{name}@example.test", password_digest: digest, **values)
   end
 
-  def members(room) = Server.db.execute("SELECT user_id FROM memberships WHERE room_id = ? ORDER BY user_id", [room]).flatten
+  def members(room) = Server.db[:memberships].where(room_id: room).order(:user_id).select_map(:user_id)
 
   def say(room, body, as:)
     res = post("/rooms/#{room}/messages", {"message[body]" => body}, as: as)

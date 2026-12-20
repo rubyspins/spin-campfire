@@ -90,9 +90,8 @@ module UnfurlHelpers
       app = Server::Fresh.new("DISABLE_SSL" => "true", "WORKERS" => "1", "THREADS" => "4", "SPINEL_FIBER_STACK" => "1M",
         "CAMPFIRE_UNFURL_CONNECT_TO" => "page.test=127.0.0.1:#{origin.port},img.test=127.0.0.1:#{origin.port}")
       digest = BCrypt::Password.create(Server::PASSWORD, cost: 5).to_s
-      app.db.execute("INSERT INTO accounts (name, join_code, created_at, updated_at) VALUES ('Campfire', 'code', ?, ?)", [Server::NOW, Server::NOW])
-      app.db.execute("INSERT INTO users (name, email_address, password_digest, created_at, updated_at) VALUES ('Ada', 'ada@example.test', ?, ?, ?)",
-        [digest, Server::NOW, Server::NOW])
+      app.db[:accounts].insert(name: "Campfire", join_code: "code", created_at: Server::NOW, updated_at: Server::NOW)
+      app.db[:users].insert(name: "Ada", email_address: "ada@example.test", password_digest: digest, created_at: Server::NOW, updated_at: Server::NOW)
       app.start
       SpinSpec.after_suite do
         app.stop

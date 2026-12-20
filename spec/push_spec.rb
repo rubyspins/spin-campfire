@@ -108,12 +108,11 @@ module PushHelpers
       digest = BCrypt::Password.create(Server::PASSWORD, cost: 5).to_s
       at = Server::NOW
       %w[Ada Eve Bob Cy Dee].each.with_index(1) do |name, id|
-        app.db.execute("INSERT INTO users (id, name, role, status, email_address, password_digest, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?)",
-          [id, name, id == 1 ? 1 : 0, "#{name.downcase}@example.test", digest, at, at])
+        app.db[:users].insert(id: id, name: name, role: id == 1 ? 1 : 0, status: 0, email_address: "#{name.downcase}@example.test", password_digest: digest, created_at: at, updated_at: at)
       end
-      app.db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (1, 'Lobby', 'Rooms::Open', 1, ?, ?)", [at, at])
-      (1..5).each { |user| app.db.execute("INSERT INTO memberships (room_id, user_id, created_at, updated_at) VALUES (1, ?, ?, ?)", [user, at, at]) }
-      app.db.execute("INSERT INTO accounts (name, join_code, created_at, updated_at) VALUES ('Campfire', 'join', ?, ?)", [at, at])
+      app.db[:rooms].insert(id: 1, name: "Lobby", type: "Rooms::Open", creator_id: 1, created_at: at, updated_at: at)
+      (1..5).each { |user| app.db[:memberships].insert(room_id: 1, user_id: user, created_at: at, updated_at: at) }
+      app.db[:accounts].insert(name: "Campfire", join_code: "join", created_at: at, updated_at: at)
       app.start
       SpinSpec.after_suite { app.stop }
       app
@@ -142,14 +141,12 @@ module PushHelpers
   # A subscription for user to the push service at path, and its id.
   def subscription(user, path)
     browser = Browser.new
-    app.db.execute("INSERT INTO push_subscriptions (user_id, endpoint, p256dh_key, auth_key, user_agent, created_at, updated_at) VALUES (?, ?, ?, ?, 'test', ?, ?)",
-      [user, service.url(path), browser.p256dh, browser.auth, now, now])
-    id = app.db.last_insert_row_id
+    id = app.db[:push_subscriptions].insert(user_id: user, endpoint: service.url(path), p256dh_key: browser.p256dh, auth_key: browser.auth, user_agent: "test", created_at: now, updated_at: now)
     (@browsers ||= {})[id] = browser
     id
   end
 
-  def involve(user, involvement) = app.db.execute("UPDATE memberships SET involvement = ? WHERE user_id = ? AND room_id = 1", [involvement, user])
+  def involve(user, involvement) = app.db[:memberships].where(user_id: user, room_id: 1).update(involvement: involvement)
 
   def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
 
@@ -165,8 +162,7 @@ module PushHelpers
 
   # The first job for subscription, or the first whose key is like key.
   def job_state(subscription, key = "%")
-    app.db.execute("SELECT state FROM spin_jobs WHERE handler = 'push' AND payload LIKE ? AND key LIKE ? ORDER BY id",
-      ["%:#{subscription}", key]).flatten.first
+    app.db[:spin_jobs].where(handler: "push").where("payload LIKE ?", "%:#{subscription}").where("key LIKE ?", key).order(:id).get(:state)
   end
 
   # The Authorization header is RFC 8292's, signed with the app's key for this service.
@@ -198,8 +194,8 @@ describe "Push notifications" do
   let(:service) { PushService.new }
   let(:ada) { sign_in("ada") }
   before do
-    app.db.execute("DELETE FROM push_subscriptions")
-    app.db.execute("UPDATE memberships SET involvement = 'mentions', connected_at = NULL")
+    app.db[:push_subscriptions].delete
+    app.db[:memberships].update(involvement: "mentions", connected_at: nil)
   end
   after { service.close }
 
@@ -208,7 +204,7 @@ describe "Push notifications" do
       browser = Browser.new
       fields = {endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh_key: browser.p256dh, auth_key: browser.auth}
       2.times { expect(subscribe(fields, user_agent: "Mozilla/5.0 (Macintosh) Firefox/140.0").code).to eq("200") }
-      expect(app.db.execute("SELECT endpoint, user_agent FROM push_subscriptions WHERE user_id = 1")).to eq([["https://fcm.googleapis.com/fcm/send/abc", "Mozilla/5.0 (Macintosh) Firefox/140.0"]])
+      expect(app.db[:push_subscriptions].where(user_id: 1).select_rows(:endpoint, :user_agent)).to eq([["https://fcm.googleapis.com/fcm/send/abc", "Mozilla/5.0 (Macintosh) Firefox/140.0"]])
       ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "https://attacker.example.com/fcm.googleapis.com",
        "https://fcm.googleapis.com.attacker.example/x", "https://user@fcm.googleapis.com/x", ""].each do |endpoint|
         expect(subscribe(fields.merge(endpoint: endpoint)).code).to(eq("422"), endpoint)
@@ -218,7 +214,7 @@ describe "Push notifications" do
       expect(subscribe(fields.merge(auth_key: "short")).code).to eq("422")
       expect(request(:Post, "/users/me/push_subscriptions", as: ada, json: {endpoint: "x"}).code).to eq("422")
       expect(request(:Post, "/users/me/push_subscriptions", json: {push_subscription: fields}).code).to eq("401")
-      expect(app.db.execute("SELECT COUNT(*) FROM push_subscriptions").flatten).to eq([2])
+      expect(app.db[:push_subscriptions].count).to eq(2)
     end
 
     it "lists, tests and deletes subscriptions" do
@@ -238,14 +234,14 @@ describe "Push notifications" do
       expect(request(:Post, "/users/me/push_subscriptions/#{theirs}/test_notifications", as: ada).code).to eq("404")
       expect(request(:Delete, "/users/me/push_subscriptions/#{theirs}", as: ada).code).to eq("303")
       expect(request(:Delete, "/users/me/push_subscriptions/#{mine}", as: ada).code).to eq("303")
-      expect(app.db.execute("SELECT id FROM push_subscriptions").flatten).to eq([theirs])
+      expect(app.db[:push_subscriptions].select_map(:id)).to eq([theirs])
     end
 
     it "removes the browser's subscription on signing out" do
       subscription(1, "ok/phone")
       laptop = subscription(1, "ok/laptop")
       expect(request(:Delete, "/session", as: ada, form: {"push_subscription_endpoint" => service.url("ok/phone")}).code).to eq("303")
-      expect(app.db.execute("SELECT id FROM push_subscriptions").flatten).to eq([laptop])
+      expect(app.db[:push_subscriptions].select_map(:id)).to eq([laptop])
     end
   end
 
@@ -255,7 +251,7 @@ describe "Push notifications" do
       involve(2, "everything") # Eve
       involve(4, "mentions")   # Cy, mentioned below
       involve(5, "everything") # Dee, who has the room open
-      app.db.execute("UPDATE memberships SET connected_at = ? WHERE user_id = 5", [now])
+      app.db[:memberships].where(user_id: 5).update(connected_at: now)
       involve(3, "mentions")   # Bob, not mentioned
       say(1, "<p>Hello #{mention(4)} and all</p>", as: ada)
       sent = Array.new(2) { service.request }.sort_by { |request| request[:path] }
@@ -276,8 +272,8 @@ describe "Push notifications" do
       eve = subscription(2, "ok/eve")
       subscription(1, "ok/ada")
       at = Server::NOW
-      app.db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (2, NULL, 'Rooms::Direct', 1, ?, ?)", [at, at])
-      [1, 2].each { |user| app.db.execute("INSERT INTO memberships (room_id, user_id, involvement, created_at, updated_at) VALUES (2, ?, 'everything', ?, ?)", [user, at, at]) }
+      app.db[:rooms].insert(id: 2, name: nil, type: "Rooms::Direct", creator_id: 1, created_at: at, updated_at: at)
+      [1, 2].each { |user| app.db[:memberships].insert(room_id: 2, user_id: user, involvement: "everything", created_at: at, updated_at: at) }
       say(2, "<p>#{"word " * 60}</p>", as: ada)
       sent = service.request
       expect(service.request(1.5)).to(be_nil, "never the author")
@@ -287,8 +283,8 @@ describe "Push notifications" do
       expect(notification["options"]["body"].end_with?("…")).to be_truthy
       expect(notification["options"]["data"]["path"]).to eq("/rooms/2")
     ensure
-      app.db.execute("DELETE FROM memberships WHERE room_id = 2")
-      app.db.execute("DELETE FROM rooms WHERE id = 2")
+      app.db[:memberships].where(room_id: 2).delete
+      app.db[:rooms].where(id: 2).delete
     end
 
     it "deletes a subscription the service forgot" do
@@ -298,7 +294,7 @@ describe "Push notifications" do
       [2, 3, 4].each { |user| involve(user, "everything") }
       say(1, "<p>Anyone?</p>", as: ada)
       expect(Array.new(3) { service.request[:path] }.sort).to eq(%w[/gone/eve /missing/bob /refused/cy])
-      wait_until { app.db.execute("SELECT id FROM push_subscriptions ORDER BY id").flatten == [kept] }
+      wait_until { app.db[:push_subscriptions].order(:id).select_map(:id) == [kept] }
       wait_until { job_state(kept) == "failed" }
       expect([gone, missing].map { |id| job_state(id) }).to eq(%w[done done])
     end
@@ -311,7 +307,7 @@ describe "Push notifications" do
       paths = Array.new(4) { service.request(10)[:path] }
       expect(paths.sort).to eq(%w[/broken/bob /broken/bob /busy/eve /busy/eve])
       wait_until { [job_state(busy), job_state(broken)] == %w[done done] }
-      expect([busy, broken].map { |id| app.db.execute("SELECT max_attempts, attempts FROM spin_jobs WHERE payload LIKE ?", ["%:#{id}"]).first }).to eq([[4, 2], [4, 2]])
+      expect([busy, broken].map { |id| app.db[:spin_jobs].where("payload LIKE ?", "%:#{id}").select_rows(:max_attempts, :attempts).first }).to eq([[4, 2], [4, 2]])
     end
 
     it "does not let a slow service hold up chat" do

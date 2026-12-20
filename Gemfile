@@ -17,7 +17,6 @@ gem "nokogiri", "~> 1.19"
 gem "rack", "~> 3.2"
 gem "rqrcode", "~> 3.2"
 gem "ruby-vips", "~> 2.2"
-gem "sqlite3", "~> 2.9"
 
 group :test do
   gem "spin-spec", github: "rubyspins/spin-spec"

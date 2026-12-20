@@ -33,7 +33,7 @@ describe "Accounts" do
     it "is closed once an account exists" do
       expect(get("/first_run")["location"]).to eq("/")
       expect(post("/first_run", person("late"))["location"]).to eq("/")
-      expect(Server.db.execute("SELECT COUNT(*) FROM accounts").flatten).to eq([1])
+      expect(Server.db[:accounts].count).to eq(1)
     end
 
     # On a server of its own, with an empty database and SSL on.
@@ -48,9 +48,9 @@ describe "Accounts" do
 
         expect(app.workers.size).to eq(2)
         answers = Array.new(2) { |i| Thread.new { post("/first_run", person("admin#{i}")) } }.map(&:value)
-        expect(%w[accounts users rooms].map { |table| app.db.execute("SELECT COUNT(*) FROM #{table}").flatten.first }).to eq([1, 1, 1])
-        expect(app.db.execute("SELECT r.id, r.name, r.type, m.user_id FROM rooms r JOIN memberships m ON m.room_id = r.id")).to eq([[1, "All Talk", "Rooms::Open", 1]])
-        expect(app.db.execute("SELECT role FROM users").flatten).to eq([1])
+        expect(%w[accounts users rooms].map { |table| app.db[table].count }).to eq([1, 1, 1])
+        expect(app.db[:rooms].join(:memberships, room_id: :id).select_rows(rooms: %i[id name type], memberships: :user_id)).to eq([[1, "All Talk", "Rooms::Open", 1]])
+        expect(app.db[:users].select_map(:role)).to eq([1])
         expect(answers.map { |res| res["location"] }).to eq(["/", "/"])
 
         cookie = answers.filter_map { |res| res["set-cookie"] }
@@ -77,7 +77,7 @@ describe "Accounts" do
       res = post("/join/#{Server::JOIN_CODE}", person("eve"))
       expect(res.code).to eq("409")
       expect(res["set-cookie"]).to be_nil
-      expect(Server.db.execute("SELECT COUNT(*) FROM users WHERE email_address = 'eve@example.test'").flatten).to eq([1])
+      expect(Server.db[:users].where(email_address: "eve@example.test").count).to eq(1)
     end
 
     it "refuses missing fields" do
@@ -94,9 +94,9 @@ describe "Accounts" do
       name = "joiner#{rand(10**9)}"
       res = post("/join/#{Server::JOIN_CODE}", person(name))
       expect([res.code, res["location"]]).to eq(["303", "/"])
-      id = Server.db.execute("SELECT id FROM users WHERE email_address = ? AND role = 0", ["#{name}@example.test"]).flatten.first
-      open_rooms = Server.db.execute("SELECT id FROM rooms WHERE type = 'Rooms::Open' ORDER BY id").flatten
-      expect(Server.db.execute("SELECT room_id FROM memberships WHERE user_id = ? ORDER BY room_id", [id]).flatten).to eq(open_rooms)
+      id = Server.db[:users].where(email_address: "#{name}@example.test", role: 0).get(:id)
+      open_rooms = Server.db[:rooms].where(type: "Rooms::Open").order(:id).select_map(:id)
+      expect(Server.db[:memberships].where(user_id: id).order(:room_id).select_map(:room_id)).to eq(open_rooms)
       expect(get("/", as: res["set-cookie"].split(";").first)["location"]).to eq("/rooms/#{open_rooms.first}")
       expect(post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD}).code).to eq("302")
     end

@@ -10,19 +10,19 @@ module UpstreamSchemaHelpers
   NEW_TABLES = %w[custom_emojis import_origins imports].freeze
 
   def migrate(app)
-    env = {"DATABASE_PATH" => app.db.filename, "STORAGE_PATH" => app.storage_dir, "SECRET_KEY_BASE" => "s" * 64}
+    env = {"DATABASE_PATH" => app.db_path, "STORAGE_PATH" => app.storage_dir, "SECRET_KEY_BASE" => "s" * 64}
     expect(system(env, "#{Server::ROOT}/#{Server::COMMAND}", "migrate", out: File::NULL, err: File::NULL)).to be_truthy
   end
 
-  def count(room) = Server.db.execute("SELECT messages_count FROM rooms WHERE id = ?", [room]).flatten.first
+  def count(room) = Server.db[:rooms].where(id: room).get(:messages_count)
 
-  def actual(room) = Server.db.execute("SELECT COUNT(*) FROM messages WHERE room_id = ?", [room]).flatten.first
+  def actual(room) = Server.db[:messages].where(room_id: room).count
 
-  def tables(db) = db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").flatten
+  def tables(db) = db[:sqlite_master].where(type: "table").order(:name).select_map(:name)
 
-  def triggers(db) = db.execute("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'messages_%' ORDER BY name").flatten
+  def triggers(db) = db[:sqlite_master].where(type: "trigger").where("name LIKE ?", "messages_%").order(:name).select_map(:name)
 
-  def columns(db, table) = db.execute("SELECT name FROM pragma_table_info(?)", [table]).flatten
+  def columns(db, table) = db.fetch_values("SELECT name FROM pragma_table_info(?)", [table]).flatten
 end
 
 include UpstreamSchemaHelpers
@@ -33,10 +33,10 @@ describe "Upstream's schema" do
     expect(tables(db) & NEW_TABLES).to eq(NEW_TABLES)
     expect(triggers(db)).to eq(COUNT_TRIGGERS)
     expect(columns(db, "rooms")).to include("messages_count")
-    indexes = db.execute("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'messages'").flatten
+    indexes = db[:sqlite_master].where(type: "index", tbl_name: "messages").select_map(:name)
     expect(indexes).to include("index_messages_on_room_id_and_created_at")
     expect(indexes).to include("index_messages_on_room_id_and_updated_at")
-    expect(NEW_VERSIONS - db.execute("SELECT version FROM schema_migrations").flatten).to be_empty
+    expect(NEW_VERSIONS - db[:schema_migrations].select_map(:version)).to be_empty
   end
 
   it "counts messages through posts, deletes and deleted rooms" do
@@ -50,36 +50,36 @@ describe "Upstream's schema" do
     say(LOBBY, "<p>elsewhere</p>", as: ada)
     expect(count(LOBBY)).to eq(actual(LOBBY))
     delete("/rooms/#{id}", as: ada)
-    expect(Server.db.execute("SELECT 1 FROM rooms WHERE id = ?", [id])).to be_empty
+    expect(Server.db[:rooms].where(id: id)).to be_empty
   end
 
   it "brings a 90b3300 database up to b48ff19" do
     app = Server::Fresh.new
     db = app.db
-    db.execute("INSERT INTO users (id, name, email_address, created_at, updated_at) VALUES (1, 'Ada', '', ?, ?)", [Server::NOW, Server::NOW])
-    db.execute("INSERT INTO users (id, name, role, created_at, updated_at) VALUES (2, 'Bot', 2, ?, ?)", [Server::NOW, Server::NOW])
-    db.execute("INSERT INTO webhooks (user_id, url, created_at, updated_at) VALUES (2, ' ', ?, ?)", [Server::NOW, Server::NOW])
-    db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (1, 'Lobby', 'Rooms::Open', 1, ?, ?)", [Server::NOW, Server::NOW])
+    db[:users].insert(id: 1, name: "Ada", email_address: "", created_at: Server::NOW, updated_at: Server::NOW)
+    db[:users].insert(id: 2, name: "Bot", role: 2, created_at: Server::NOW, updated_at: Server::NOW)
+    db[:webhooks].insert(user_id: 2, url: " ", created_at: Server::NOW, updated_at: Server::NOW)
+    db[:rooms].insert(id: 1, name: "Lobby", type: "Rooms::Open", creator_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
     # Back to 90b3300, as Rails left it: no triggers, column, tables or versions from after it.
-    COUNT_TRIGGERS.each { |name| db.execute("DROP TRIGGER #{name}") }
-    NEW_TABLES.each { |name| db.execute("DROP TABLE #{name}") }
-    db.execute("DROP INDEX index_messages_on_room_id_and_created_at")
-    db.execute("DROP INDEX index_messages_on_room_id_and_updated_at")
-    db.execute("ALTER TABLE rooms DROP COLUMN messages_count")
-    db.execute("DELETE FROM schema_migrations WHERE version IN (#{NEW_VERSIONS.map { |v| "'#{v}'" }.join(", ")})")
-    3.times { |i| db.execute("INSERT INTO messages (client_message_id, creator_id, room_id, created_at, updated_at) VALUES (?, 1, 1, ?, ?)", ["m#{i}", Server::NOW, Server::NOW]) }
+    COUNT_TRIGGERS.each { |name| db.run("DROP TRIGGER #{name}") }
+    NEW_TABLES.each { |name| db.drop_table(name) }
+    db.run("DROP INDEX index_messages_on_room_id_and_created_at")
+    db.run("DROP INDEX index_messages_on_room_id_and_updated_at")
+    db.run("ALTER TABLE rooms DROP COLUMN messages_count")
+    db[:schema_migrations].where(version: NEW_VERSIONS).delete
+    3.times { |i| db[:messages].insert(client_message_id: "m#{i}", creator_id: 1, room_id: 1, created_at: Server::NOW, updated_at: Server::NOW) }
 
     migrate(app)
-    expect(db.execute("SELECT messages_count FROM rooms WHERE id = 1").flatten.first).to eq(3)
+    expect(db[:rooms].where(id: 1).get(:messages_count)).to eq(3)
     expect(triggers(db)).to eq(COUNT_TRIGGERS)
     expect(tables(db) & NEW_TABLES).to eq(NEW_TABLES)
-    expect(db.execute("SELECT email_address FROM users WHERE id = 1").flatten.first).to be_nil
-    expect(db.execute("SELECT * FROM webhooks")).to be_empty
-    expect(NEW_VERSIONS - db.execute("SELECT version FROM schema_migrations").flatten).to be_empty
+    expect(db[:users].where(id: 1).get(:email_address)).to be_nil
+    expect(db[:webhooks].all).to be_empty
+    expect(NEW_VERSIONS - db[:schema_migrations].select_map(:version)).to be_empty
 
     # Again, as at every start: nothing counted twice.
     migrate(app)
-    expect(db.execute("SELECT messages_count FROM rooms WHERE id = 1").flatten.first).to eq(3)
+    expect(db[:rooms].where(id: 1).get(:messages_count)).to eq(3)
   ensure
     db&.close
   end
@@ -88,12 +88,12 @@ describe "Upstream's schema" do
   it "keeps the Rails triggers of an upstream database" do
     app = Server::Fresh.new
     db = app.db
-    before = db.execute("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'messages_%'")
-    db.execute("INSERT INTO users (id, name, created_at, updated_at) VALUES (1, 'Ada', ?, ?)", [Server::NOW, Server::NOW])
-    db.execute("INSERT INTO rooms (id, name, type, creator_id, messages_count, created_at, updated_at) VALUES (1, 'Lobby', 'Rooms::Open', 1, 7, ?, ?)", [Server::NOW, Server::NOW])
+    before = db[:sqlite_master].where(type: "trigger").where("name LIKE ?", "messages_%").select_rows(:name, :sql)
+    db[:users].insert(id: 1, name: "Ada", created_at: Server::NOW, updated_at: Server::NOW)
+    db[:rooms].insert(id: 1, name: "Lobby", type: "Rooms::Open", creator_id: 1, messages_count: 7, created_at: Server::NOW, updated_at: Server::NOW)
     migrate(app)
-    expect(db.execute("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'messages_%'")).to eq(before)
-    expect(db.execute("SELECT messages_count FROM rooms WHERE id = 1").flatten.first).to eq(7)
+    expect(db[:sqlite_master].where(type: "trigger").where("name LIKE ?", "messages_%").select_rows(:name, :sql)).to eq(before)
+    expect(db[:rooms].where(id: 1).get(:messages_count)).to eq(7)
   ensure
     db&.close
   end

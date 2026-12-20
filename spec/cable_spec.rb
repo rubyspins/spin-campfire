@@ -25,7 +25,7 @@ module CableHelpers
     expect(workers.size).to eq(2)
     workers.map do |paused|
       # Paused while it held the write lock, it would stall the other worker past the welcome.
-      Server.db.transaction(:immediate) { Process.kill("STOP", paused.to_i) }
+      Server.db.transaction(immediate: true) { Process.kill("STOP", paused.to_i) }
       connect(cookie).tap { |tab| expect(tab.wait_type("welcome")).to be_truthy }
     ensure
       Process.kill("CONT", paused.to_i)
@@ -34,8 +34,7 @@ module CableHelpers
 
   # A person's membership of the lobby.
   def place(user)
-    row = Server.db.execute("SELECT connections, connected_at, unread_at FROM memberships WHERE room_id = 2 AND user_id = ?", [user]).first
-    %w[connections connected_at unread_at].zip(row).to_h
+    Server.db[:memberships].where(room_id: 2, user_id: user).select(:connections, :connected_at, :unread_at).first
   end
 
   def wait_until
@@ -232,7 +231,7 @@ describe "Action Cable" do
     end
 
     it "expires a count left by a lost worker" do
-      Server.db.execute("UPDATE memberships SET connections = 7, connected_at = '2026-01-01 00:00:00.000000' WHERE room_id = 2 AND user_id = 1")
+      Server.db[:memberships].where(room_id: 2, user_id: 1).update(connections: 7, connected_at: "2026-01-01 00:00:00.000000")
       say(LOBBY, "<p>while away</p>", as: sign_in("eve"))
       expect(place(1)["unread_at"]).not_to be_nil
       tab = connect(ada)
@@ -267,7 +266,7 @@ describe "Action Cable" do
       tabs.each { |tab| expect(arrives(tab, "prepend", "direct_rooms")).to include("list_room_#{ping}") }
     ensure
       delete("/rooms/directs/#{ping}", as: ada) if ping
-      Server.db.execute("DELETE FROM users WHERE id = ?", [kim]) if kim
+      Server.db[:users].where(id: kim).delete if kim
     end
 
     it "never shows others a private room" do
@@ -307,7 +306,7 @@ describe "Action Cable" do
       tab = connect(eve)
       tab.join("RoomMessagesChannel", signed_stream_name: stream(eve, LOBBY))
       typing = tab.join("TypingNotificationsChannel", room_id: LOBBY)
-      Server.db.execute("DELETE FROM memberships WHERE room_id = 2 AND user_id = 2")
+      Server.db[:memberships].where(room_id: 2, user_id: 2).delete
       say(LOBBY, "<p>after removal</p>", as: ada)
       adas = connect(ada)
       adas.perform(adas.join("TypingNotificationsChannel", room_id: LOBBY), "start")
@@ -336,11 +335,11 @@ describe "Action Cable" do
       id = person("zoe")
       tab = connect(sign_in("zoe"))
       expect(tab.wait_type("welcome")).to be_truthy
-      Server.db.execute("UPDATE users SET status = 2 WHERE id = ?", [id])
+      Server.db[:users].where(id: id).update(status: 2)
       expect(tab.wait_type("disconnect", 5)).to be_truthy
     ensure
-      Server.db.execute("DELETE FROM sessions WHERE user_id = ?", [id])
-      Server.db.execute("DELETE FROM users WHERE id = ?", [id])
+      Server.db[:sessions].where(user_id: id).delete
+      Server.db[:users].where(id: id).delete
     end
 
     it "disconnects a banned person and removes their messages from open pages" do

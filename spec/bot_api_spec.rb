@@ -6,10 +6,10 @@ require "spec_helper"
 module BotApiHelpers
   def create_bot(name, url = "")
     expect(post("/account/bots", {"user[name]" => name, "user[webhook_url]" => url}, as: admin).code).to eq("303")
-    Server.db.execute("SELECT id FROM users WHERE name = ? AND role = 2", [name]).flatten.first
+    Server.db[:users].where(name: name, role: 2).get(:id)
   end
 
-  def key(bot) = "#{bot}-#{Server.db.execute("SELECT bot_token FROM users WHERE id = ?", [bot]).flatten.first}"
+  def key(bot) = "#{bot}-#{Server.db[:users].where(id: bot).get(:bot_token)}"
 
   # A closed room of its own with Ada and the bot, so counts start at zero.
   def create_room
@@ -21,7 +21,7 @@ module BotApiHelpers
   def insert_message(room, text, at)
     id = Server.insert(:messages, room_id: room, creator_id: 1, client_message_id: SecureRandom.uuid, created_at: at, updated_at: at)
     Server.insert(:action_text_rich_texts, name: "body", body: "<p>#{text}</p>", record_type: "Message", record_id: id, created_at: at, updated_at: at)
-    Server.db.execute("INSERT INTO message_search_index (rowid, body) VALUES (?, ?)", [id, text])
+    Server.db[:message_search_index].insert(rowid: id, body: text)
     id
   end
 
@@ -37,7 +37,7 @@ module BotApiHelpers
     %(<action-text-attachment sgid="#{sgid}--0" content-type="application/vnd.campfire.mention"></action-text-attachment>)
   end
 
-  def plain(id) = Server.db.execute("SELECT body FROM message_search_index WHERE rowid = ?", [id]).flatten.first
+  def plain(id) = Server.db[:message_search_index].where(rowid: id).get(:body)
 
   def message_id(res)
     expect(res.code).to(eq("201"), res.body)
@@ -87,7 +87,7 @@ describe "Bot API" do
       list = JSON.parse(res.body)
       expect(list.map { |item| item["id"] }).to eq([first, posted])
       item = list.last
-      created = Server.db.execute("SELECT created_at FROM messages WHERE id = ?", [posted]).flatten.first
+      created = Server.db[:messages].where(id: posted).get(:created_at)
       expect(item["created_at"]).to eq("#{created[0, 10]}T#{created[11, 12]}Z")
       expect(item["body"]["plain_text"]).to eq("Hello from a bot")
       expect(item["body"]["html"]).to include("<b>a bot</b>")
@@ -141,7 +141,7 @@ describe "Bot API" do
 
     it "opens nothing with a wrong key" do
       id = message_id(bot_request(:Post, "/messages", "kept"))
-      eve = Server.db.execute("SELECT id FROM users WHERE email_address = 'eve@example.test'").flatten.first
+      eve = Server.db[:users].where(email_address: "eve@example.test").get(:id)
       ["#{bot}-wrong", "#{eve}-", "#{eve}-abc", "1-notakey"].each do |wrong|
         base = "/rooms/#{room}/#{wrong}/messages"
         [[:Get, base], [:Patch, "#{base}/#{id}"], [:Delete, "#{base}/#{id}"], [:Post, "#{base}/#{id}/boosts"]].each do |method, path|
@@ -178,7 +178,7 @@ describe "Bot API" do
 
       res = bot_request(:Delete, "/messages/#{id}")
       expect([res.code, res.body.to_s]).to eq(["204", ""])
-      expect(Server.db.execute("SELECT COUNT(*) FROM messages WHERE id = ?", [id]).flatten).to eq([0])
+      expect(Server.db[:messages].where(id: id).count).to eq(0)
       expect(tab.wait { |frame| frame["message"].to_s.include?(%(action="remove" target="message_#{id}")) }).to(be_truthy, "no live removal")
       expect(bot_request(:Delete, "/messages/#{id}").code).to eq("404")
     end
@@ -189,7 +189,7 @@ describe "Bot API" do
       Server.insert(:memberships, room_id: room, user_id: hooked)
       id = message_id(bot_request(:Post, "/messages", "plain"))
       expect(bot_request(:Patch, "/messages/#{id}", %(<p>now #{mention(hooked)}</p>)).code).to eq("200")
-      expect(Server.db.execute("SELECT COUNT(*) FROM spin_jobs WHERE payload LIKE ?", ["#{id}:%"]).flatten).to eq([0])
+      expect(Server.db[:spin_jobs].where("payload LIKE ?", "#{id}:%").count).to eq(0)
     ensure
       hook&.close
     end
@@ -213,7 +213,7 @@ describe "Bot API" do
       expect(plain(elsewhere)).to eq("private")
 
       own = message_id(bot_request(:Post, "/messages", "before leaving"))
-      Server.db.execute("DELETE FROM memberships WHERE room_id = ? AND user_id = ?", [room, bot])
+      Server.db[:memberships].where(room_id: room, user_id: bot).delete
       expect(bot_request(:Get, "/messages").code).to eq("404")
       expect(bot_request(:Patch, "/messages/#{own}", "after").code).to eq("404")
       expect(bot_request(:Delete, "/messages/#{own}").code).to eq("404")
@@ -227,7 +227,7 @@ describe "Bot API" do
     res = bot_request(:Post, "/messages/#{id}/boosts", " 👀 ")
     expect(res.code).to eq("201")
     boost = JSON.parse(res.body)
-    row = Server.db.execute("SELECT id, booster_id, content, created_at FROM boosts WHERE message_id = ?", [id]).first
+    row = Server.db[:boosts].where(message_id: id).select_rows(:id, :booster_id, :content, :created_at).first
     expect(row.first(3)).to eq([boost["id"], bot, "👀"])
     expect(boost["created_at"]).to eq("#{row[3][0, 10]}T#{row[3][11, 12]}Z")
     expect(boost["booster"].slice("id", "role")).to eq({"id" => bot, "role" => "bot"})
@@ -242,12 +242,12 @@ describe "Bot API" do
     expect(raw(:Post, "/rooms/#{PRIVATE}/#{bot_key}/messages/#{elsewhere}/boosts", "👀").code).to eq("404")
 
     post("/messages/#{id}/boosts", {"boost[content]" => "👍"}, as: ada)
-    adas = Server.db.execute("SELECT id FROM boosts WHERE message_id = ? AND booster_id = 1", [id]).flatten.first
+    adas = Server.db[:boosts].where(message_id: id, booster_id: 1).get(:id)
     expect(bot_request(:Delete, "/messages/#{id}/boosts/#{adas}").code).to eq("404")
     expect(bot_request(:Delete, "/messages/#{say(room, "<p>other</p>", as: ada)}/boosts/#{boost["id"]}").code).to eq("404")
     res = bot_request(:Delete, "/messages/#{id}/boosts/#{boost["id"]}")
     expect(res.code).to eq("204")
-    expect(Server.db.execute("SELECT id FROM boosts WHERE message_id = ?", [id]).flatten).to eq([adas])
+    expect(Server.db[:boosts].where(message_id: id).select_map(:id)).to eq([adas])
     expect(tab.wait { |frame| frame["message"].to_s.include?(%(action="remove" target="boost_#{boost["id"]}")) }).to(be_truthy, "no live removal")
   end
 end

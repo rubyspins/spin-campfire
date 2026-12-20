@@ -7,15 +7,15 @@ require_relative "../campfire/tokens"
 
 module SettingsHelpers
   def sign_in_id(id, **headers)
-    email = Server.db.execute("SELECT email_address FROM users WHERE id = ?", [id]).flatten.first
+    email = Server.db[:users].where(id: id).get(:email_address)
     res = post("/session", {email_address: email, password: Server::PASSWORD}, **headers)
     expect(res.code).to eq("302")
     res["set-cookie"].split(";").first
   end
 
-  def role(id) = Server.db.execute("SELECT role FROM users WHERE id = ?", [id]).flatten
+  def role(id) = Server.db[:users].where(id: id).select_map(:role)
 
-  def avatars(id) = Server.db.execute("SELECT COUNT(*) FROM active_storage_attachments WHERE record_type = 'User' AND record_id = ? AND name = 'avatar'", [id]).flatten.first
+  def avatars(id) = Server.db[:active_storage_attachments].where(record_type: "User", record_id: id, name: "avatar").count
 
   def multipart(path, fields, name, filename, data, as:)
     boundary = "----SettingsTest#{SecureRandom.hex(8)}"
@@ -86,10 +86,10 @@ describe "Settings" do
       res = patch("/users/me/profile", {"user[name]" => " Grace ", "user[email_address]" => email, "user[bio]" => "Ships", "user[password]" => "",
         "user[password_challenge]" => Server::PASSWORD}, as: member)
       expect([res.code, res["location"]]).to eq(["303", "/users/me/profile"])
-      expect(Server.db.execute("SELECT name, email_address, bio FROM users WHERE id = ?", [member_id])).to eq([["Grace", email, "Ships"]])
+      expect(Server.db[:users].where(id: member_id).select_rows(:name, :email_address, :bio)).to eq([["Grace", email, "Ships"]])
 
       expect(put("/users/me/profile", {"user[bio]" => "Only this"}, as: member).code).to eq("303")
-      expect(Server.db.execute("SELECT name, bio FROM users WHERE id = ?", [member_id])).to eq([["Grace", "Only this"]])
+      expect(Server.db[:users].where(id: member_id).select_rows(:name, :bio)).to eq([["Grace", "Only this"]])
 
       {"user[name]" => " ", "user[email_address]" => "nobody", "user[bio]" => "x" * 201, "user[password]" => "p" * 73}.each do |field, value|
         res = patch("/users/me/profile", {field => value}, as: member)
@@ -97,7 +97,7 @@ describe "Settings" do
         expect(res.body).to(include("flash"), field)
       end
       expect(patch("/users/me/profile", {"user[email_address]" => "ada@example.test"}, as: member).code).to eq("422")
-      expect(Server.db.execute("SELECT name, email_address FROM users WHERE id = ?", [member_id])).to eq([["Grace", email]])
+      expect(Server.db[:users].where(id: member_id).select_rows(:name, :email_address)).to eq([["Grace", email]])
     end
 
     it "end every session on a new password and start one for this browser" do
@@ -107,7 +107,7 @@ describe "Settings" do
       renewed = res["set-cookie"].split(";").first
       expect(get("/users/me/profile", as: renewed).code).to eq("200")
       [member, other].each { |cookie| expect(get("/users/me/profile", as: cookie)["location"]).to eq("/session/new") }
-      email = Server.db.execute("SELECT email_address FROM users WHERE id = ?", [member_id]).flatten.first
+      email = Server.db[:users].where(id: member_id).get(:email_address)
       expect(post("/session", {email_address: email, password: Server::PASSWORD}).code).to eq("401")
       expect(post("/session", {email_address: email, password: "a new password"}).code).to eq("302")
     end
@@ -155,7 +155,7 @@ describe "Settings" do
 
     it "keeps custom styles inside the style element" do
       css = "body { color: red } </style><script>alert(1)</script>"
-      original = Server.db.execute("SELECT custom_styles FROM accounts").flatten.first
+      original = Server.db[:accounts].get(:custom_styles)
       res = patch("/account/custom_styles", {"account[custom_styles]" => css}, as: admin)
       expect([res.code, res["location"]]).to eq(["303", "/account/custom_styles/edit"])
       page = get("/users/me/profile", as: member).body
@@ -166,7 +166,7 @@ describe "Settings" do
       expect(get("/account/custom_styles/edit", as: admin).body).to include("&lt;/style&gt;&lt;script&gt;")
       expect(patch("/account/custom_styles", {"account[custom_styles]" => "a" * 100_001}, as: admin).code).to eq("422")
     ensure
-      Server.db.execute("UPDATE accounts SET custom_styles = ?", [original])
+      Server.db[:accounts].update(custom_styles: original)
     end
 
     # On a server of its own: the account's name, join code and settings, and its only administrator.
@@ -175,32 +175,32 @@ describe "Settings" do
       app.start
       on(app) do
         owner = post("/first_run", {"user[name]" => "Owner", "user[email_address]" => "owner@example.test", "user[password]" => Server::PASSWORD})["set-cookie"].split(";").first
-        code = app.db.execute("SELECT join_code FROM accounts").flatten.first
+        code = app.db[:accounts].get(:join_code)
         joined = post("/join/#{code}", {"user[name]" => "Joe", "user[email_address]" => "joe@example.test", "user[password]" => Server::PASSWORD})
         joe = joined["set-cookie"].split(";").first
-        joe_id = app.db.execute("SELECT id FROM users WHERE name = 'Joe'").flatten.first
+        joe_id = app.db[:users].where(name: "Joe").get(:id)
 
         expect(patch("/account", {"account[name]" => " Dojo "}, as: owner).code).to eq("303")
         expect(patch("/account", {"account[name]" => ""}, as: owner).code).to eq("422")
-        expect(app.db.execute("SELECT name FROM accounts").flatten).to eq(["Dojo"])
+        expect(app.db[:accounts].select_map(:name)).to eq(["Dojo"])
         expect(put("/account", {"account[settings][restrict_room_creation_to_administrators]" => "true"}, as: owner).code).to eq("303")
-        expect(app.db.execute("SELECT settings FROM accounts").flatten.map { |s| JSON.parse(s) }).to eq([{"restrict_room_creation_to_administrators" => true}])
+        expect(app.db[:accounts].select_map(:settings).map { |s| JSON.parse(s) }).to eq([{"restrict_room_creation_to_administrators" => true}])
         expect(get("/rooms/opens/new", as: joe).code).to eq("403")
         expect(put("/account", {"account[settings][restrict_room_creation_to_administrators]" => "false"}, as: owner).code).to eq("303")
         expect(get("/rooms/opens/new", as: joe).code).to eq("200")
 
         expect(post("/account/join_code", as: owner).code).to eq("303")
-        fresh_code = app.db.execute("SELECT join_code FROM accounts").flatten.first
+        fresh_code = app.db[:accounts].get(:join_code)
         expect(fresh_code).not_to eq(code)
         expect(get("/join/#{code}").code).to eq("404")
         expect(get("/join/#{fresh_code}").code).to eq("200")
 
         logo = Vips::Image.black(120, 80).add(40).cast(:uchar).write_to_buffer(".png").b
         expect(multipart("/account", {"_method" => "patch"}, "account[logo]", "logo.png", logo, as: owner).code).to eq("303")
-        expect(app.db.execute("SELECT COUNT(*) FROM active_storage_attachments WHERE record_type = 'Account' AND name = 'logo'").flatten).to eq([1])
+        expect(app.db[:active_storage_attachments].where(record_type: "Account", name: "logo").count).to eq(1)
         expect(get("/account/edit", as: owner).body).to include("Delete logo")
         expect(delete("/account/logo?v=1", as: owner).code).to eq("303")
-        expect(app.db.execute("SELECT COUNT(*) FROM active_storage_attachments WHERE record_type = 'Account'").flatten).to eq([0])
+        expect(app.db[:active_storage_attachments].where(record_type: "Account").count).to eq(0)
 
         # The only administrator can be neither demoted, removed nor banned, even by a second one later.
         expect(patch("/account/users/1", {"user[role]" => "member"}, as: owner).code).to eq("422")
@@ -211,7 +211,7 @@ describe "Settings" do
         expect(delete("/account/users/#{joe_id}", as: joe).code).to eq("422")
         expect(delete("/account/users/#{joe_id}", as: owner).code).to eq("403")
         expect(post("/users/#{joe_id}/ban", as: owner).code).to eq("403")
-        expect(app.db.execute("SELECT id, role FROM users ORDER BY id")).to eq([[1, 0], [2, 1]])
+        expect(app.db[:users].order(:id).select_rows(:id, :role)).to eq([[1, 0], [2, 1]])
       end
     ensure
       app&.stop
@@ -230,10 +230,10 @@ describe "Settings" do
       direct = Server.insert(:rooms, name: nil, type: "Rooms::Direct", creator_id: member_id)
       Server.insert(:memberships, room_id: direct, user_id: member_id)
       expect(delete("/account/users/#{member_id}", as: admin).code).to eq("303")
-      status, email = Server.db.execute("SELECT status, email_address FROM users WHERE id = ?", [member_id]).first
+      status, email = Server.db[:users].where(id: member_id).select_rows(:status, :email_address).first
       expect(status).to eq(1)
       expect(email).to include("-deactivated-")
-      expect(Server.db.execute("SELECT room_id FROM memberships WHERE user_id = ?", [member_id]).flatten).to eq([direct])
+      expect(Server.db[:memberships].where(user_id: member_id).select_map(:room_id)).to eq([direct])
       expect(get("/", as: member)["location"]).to eq("/session/new")
       expect(get("/account/edit", as: admin).body).not_to include("/account/users/#{member_id}")
     end
@@ -254,24 +254,24 @@ describe "Settings" do
       res = post("/users/#{rogue_id}/ban", as: admin)
       expect([res.code, res["location"]]).to eq(["303", "/users/#{rogue_id}"])
 
-      expect(Server.db.execute("SELECT status FROM users WHERE id = ?", [rogue_id]).flatten).to eq([2])
-      expect(Server.db.execute("SELECT ip_address FROM bans WHERE user_id = ?", [rogue_id]).flatten).to eq([address])
-      expect(Server.db.execute("SELECT COUNT(*) FROM sessions WHERE user_id = ?", [rogue_id]).flatten).to eq([0])
-      expect(Server.db.execute("SELECT COUNT(*) FROM messages WHERE creator_id = ?", [rogue_id]).flatten).to eq([0])
-      expect(Server.db.execute("SELECT COUNT(*) FROM messages WHERE id = ?", [message]).flatten).to eq([0])
-      expect(Server.db.execute("SELECT COUNT(*) FROM messages WHERE id = ?", [kept]).flatten).to eq([1])
+      expect(Server.db[:users].where(id: rogue_id).select_map(:status)).to eq([2])
+      expect(Server.db[:bans].where(user_id: rogue_id).select_map(:ip_address)).to eq([address])
+      expect(Server.db[:sessions].where(user_id: rogue_id).count).to eq(0)
+      expect(Server.db[:messages].where(creator_id: rogue_id).count).to eq(0)
+      expect(Server.db[:messages].where(id: message).count).to eq(0)
+      expect(Server.db[:messages].where(id: kept).count).to eq(1)
       expect(get("/", as: rogue)["location"]).to eq("/session/new")
-      email = Server.db.execute("SELECT email_address FROM users WHERE id = ?", [rogue_id]).flatten.first
+      email = Server.db[:users].where(id: rogue_id).get(:email_address)
       expect(post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: address).code).to eq("429")
       expect(post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: "198.18.0.1").code).to eq("401")
       expect(get("/account/edit", as: admin).body).to include("banned")
-      expect(get("/account/edit", as: member).body).not_to include(Server.db.execute("SELECT name FROM users WHERE id = ?", [rogue_id]).flatten.first)
+      expect(get("/account/edit", as: member).body).not_to include(Server.db[:users].where(id: rogue_id).get(:name))
       expect(get("/users/#{rogue_id}", as: admin).body).to include("Remove ban")
 
       expect(delete("/users/#{rogue_id}/ban", as: member).code).to eq("403")
       expect(delete("/users/#{rogue_id}/ban", as: admin).code).to eq("303")
-      expect(Server.db.execute("SELECT status FROM users WHERE id = ?", [rogue_id]).flatten).to eq([0])
-      expect(Server.db.execute("SELECT COUNT(*) FROM bans WHERE user_id = ?", [rogue_id]).flatten).to eq([0])
+      expect(Server.db[:users].where(id: rogue_id).select_map(:status)).to eq([0])
+      expect(Server.db[:bans].where(user_id: rogue_id).count).to eq(0)
       expect(post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: address).code).to eq("302")
     end
   end
@@ -285,7 +285,7 @@ describe "Settings" do
     res = put("/session/transfers/#{link}")
     expect([res.code, res["location"]]).to eq(["303", "/"])
     cookie = res["set-cookie"].split(";").first
-    expect(get("/users/me/profile", as: cookie).body).to include(Server.db.execute("SELECT name FROM users WHERE id = ?", [member_id]).flatten.first)
+    expect(get("/users/me/profile", as: cookie).body).to include(Server.db[:users].where(id: member_id).get(:name))
 
     expired = Campfire::Tokens.generate(member_id.to_s, "transfer", Time.now.to_i - 1)
     avatar = Campfire::Tokens.generate(member_id.to_s, "avatar")
@@ -297,7 +297,7 @@ describe "Settings" do
 
     bot = Server.insert(:users, name: "Transfer bot", role: 2, bot_token: SecureRandom.hex(6))
     expect(put("/session/transfers/#{Campfire::Tokens.generate(bot.to_s, "transfer", Time.now.to_i + 60)}").code).to eq("400")
-    Server.db.execute("UPDATE users SET status = 1 WHERE id = ?", [member_id])
+    Server.db[:users].where(id: member_id).update(status: 1)
     expect(put("/session/transfers/#{link}").code).to eq("400")
   end
 

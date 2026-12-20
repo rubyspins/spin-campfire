@@ -28,9 +28,8 @@ module SecurityHelpers
       app = Server::Fresh.new("DISABLE_SSL" => "true", "VAPID_PUBLIC_KEY" => encode.call(vapid.public_key.to_octet_string(:uncompressed)),
         "VAPID_PRIVATE_KEY" => encode.call(vapid.private_key.to_s(2).rjust(32, "\x00")))
       digest = BCrypt::Password.create(Server::PASSWORD, cost: 5).to_s
-      app.db.execute("INSERT INTO users (id, name, role, status, email_address, password_digest, created_at, updated_at) VALUES (1, 'Ada', 1, 0, 'ada@example.test', ?, ?, ?)",
-        [digest, Server::NOW, Server::NOW])
-      app.db.execute("INSERT INTO accounts (name, join_code, created_at, updated_at) VALUES ('Campfire', 'join', ?, ?)", [Server::NOW, Server::NOW])
+      app.db[:users].insert(id: 1, name: "Ada", role: 1, status: 0, email_address: "ada@example.test", password_digest: digest, created_at: Server::NOW, updated_at: Server::NOW)
+      app.db[:accounts].insert(name: "Campfire", join_code: "join", created_at: Server::NOW, updated_at: Server::NOW)
       app.start
       SpinSpec.after_suite { app.stop }
       app
@@ -76,7 +75,7 @@ describe "Security" do
       fields = {endpoint: "https://fcm.googleapis.com/fcm/send/#{n}", p256dh_key: p256dh, auth_key: auth}
       expect(subscribe(app, cookie, fields).code).to eq("200")
     end
-    endpoints = app.db.execute("SELECT endpoint FROM push_subscriptions ORDER BY id").flatten
+    endpoints = app.db[:push_subscriptions].order(:id).select_map(:endpoint)
     expect(endpoints).to eq((5..24).map { |n| "https://fcm.googleapis.com/fcm/send/#{n}" })
   end
 end

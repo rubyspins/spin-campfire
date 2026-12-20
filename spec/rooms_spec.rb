@@ -45,8 +45,8 @@ describe "Rooms" do
       Server.insert(:memberships, room_id: room, user_id: 2)
       expect(URI(get("/", as: sign_in("eve"))["location"]).path).to eq("/rooms/#{room}")
     ensure
-      Server.db.execute("DELETE FROM memberships WHERE room_id = ?", [room])
-      Server.db.execute("DELETE FROM rooms WHERE id = ?", [room])
+      Server.db[:memberships].where(room_id: room).delete
+      Server.db[:rooms].where(id: room).delete
     end
 
     it "shows a message whose author is gone" do
@@ -104,7 +104,7 @@ describe "Rooms" do
 
       id = say(2, "<p>kept page</p>", as: ada)
       expect(Zlib.gunzip(get("/rooms/2", as: ada, accept_encoding: "gzip").body)).to include(%(id="message_#{id}"))
-      Server.db.execute("UPDATE action_text_rich_texts SET body = '<p>changed elsewhere</p>' WHERE record_type = 'Message' AND record_id = ?", [id])
+      Server.db[:action_text_rich_texts].where(record_type: "Message", record_id: id).update(body: "<p>changed elsewhere</p>")
       expect(get("/rooms/2", as: ada).body).to include("changed elsewhere")
     end
 
@@ -121,7 +121,7 @@ describe "Rooms" do
   context "managing" do
     it "puts everyone in an open room" do
       room = create("opens", "All hands")
-      expect(members(room)).to eq(Server.db.execute("SELECT id FROM users WHERE status = 0 ORDER BY id").flatten)
+      expect(members(room)).to eq(Server.db[:users].where(status: 0).order(:id).select_map(:id))
       expect(get("/rooms/#{room}", as: eve).body).to include("All hands")
       expect(get("/users/me/sidebar", as: eve).body).to include("list_room_#{room}")
     end
@@ -151,8 +151,8 @@ describe "Rooms" do
       expect(get("/rooms/opens/#{room}/edit", as: ada).body).to match(%r{action="/rooms/opens/#{room}"})
       patch("/rooms/opens/#{room}", fields("Grown"), as: ada)
       expect(members(room)).to include(2)
-      expect(Server.db.execute("SELECT name, type FROM rooms WHERE id = ?", [room]).first).to eq(["Grown", "Rooms::Open"])
-      expect(Server.db.execute("SELECT involvement FROM memberships WHERE room_id = ? AND user_id = 1", [room]).flatten).to eq(["everything"])
+      expect(Server.db[:rooms].where(id: room).select_rows(:name, :type).first).to eq(["Grown", "Rooms::Open"])
+      expect(Server.db[:memberships].where(room_id: room, user_id: 1).select_map(:involvement)).to eq(["everything"])
       page = get("/rooms/closeds/#{room}/edit", as: ada).body
       expect(page).to match(/value="1" checked/)
       expect(patch("/rooms/closeds/#{room}", fields("Left", 2), as: ada)["location"]).to eq("/")
@@ -186,17 +186,17 @@ describe "Rooms" do
       end
       say(room, "<p>last</p>", as: ada)
       expect(delete("/rooms/#{room}", as: ada).code).to eq("303")
-      %w[messages memberships].each { |table| expect(Server.db.execute("SELECT COUNT(*) FROM #{table} WHERE room_id = ?", [room]).flatten).to eq([0]) }
-      expect(Server.db.execute("PRAGMA foreign_key_check")).to be_empty
+      %w[messages memberships].each { |table| expect(Server.db[table].where(room_id: room).count).to eq(0) }
+      expect(Server.db.fetch_all("PRAGMA foreign_key_check", [])).to be_empty
     end
 
     it "lets only administrators create rooms when the account says so" do
-      Server.db.execute("UPDATE accounts SET settings = ?", [%({"restrict_room_creation_to_administrators":true})])
+      Server.db[:accounts].update(settings: %({"restrict_room_creation_to_administrators":true}))
       expect(get("/rooms/opens/new", as: ada).code).to eq("403")
       expect(post("/rooms/closeds", fields("No"), as: ada).code).to eq("403")
       expect(post("/rooms/directs", people(2), as: ada).code).to eq("303")
     ensure
-      Server.db.execute("UPDATE accounts SET settings = NULL")
+      Server.db[:accounts].update(settings: nil)
     end
 
     it "refuses bad names" do

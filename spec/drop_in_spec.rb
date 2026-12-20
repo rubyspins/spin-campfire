@@ -27,8 +27,8 @@ describe "Replacing Rails Campfire" do
   it "records Rails' migrations in a database made here" do
     app = Server::Fresh.new
     app.start
-    expect(app.db.execute("SELECT version FROM schema_migrations ORDER BY version").flatten).to eq(RAILS_VERSIONS)
-    expect(app.db.execute("SELECT key, value FROM ar_internal_metadata")).to eq([%w[environment production]])
+    expect(app.db[:schema_migrations].order(:version).select_map(:version)).to eq(RAILS_VERSIONS)
+    expect(app.db[:ar_internal_metadata].select_rows(:key, :value)).to eq([%w[environment production]])
   ensure
     app&.stop
   end
@@ -36,8 +36,8 @@ describe "Replacing Rails Campfire" do
   it "keeps the migrations a Rails database already has" do
     Dir.mktmpdir("campfire") do |dir|
       path = "#{dir}/production.sqlite3"
-      rails = SQLite3::Database.new(path)
-      rails.execute_batch(<<~SQL)
+      rails = Spinoff.sqlite(path)
+      rails.run(<<~SQL)
         CREATE TABLE accounts (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, created_at datetime(6) NOT NULL, custom_styles text, join_code varchar NOT NULL, name varchar NOT NULL, settings json, singleton_guard integer DEFAULT 0 NOT NULL, updated_at datetime(6) NOT NULL);
         CREATE TABLE schema_migrations (version varchar NOT NULL PRIMARY KEY);
         INSERT INTO schema_migrations VALUES ('20261205120000');
@@ -45,9 +45,9 @@ describe "Replacing Rails Campfire" do
       rails.close
       env = {"DATABASE_PATH" => path, "STORAGE_PATH" => "#{dir}/files", "SECRET_KEY_BASE" => "s" * 64}
       expect(system(env, "#{Server::ROOT}/#{Server::COMMAND}", "migrate", out: File::NULL, err: File::NULL)).to be_truthy
-      rails = SQLite3::Database.new(path)
-      expect(rails.execute("SELECT version FROM schema_migrations")).to eq([["20261205120000"]])
-      expect(rails.execute("SELECT * FROM ar_internal_metadata")).to be_empty
+      rails = Spinoff.sqlite(path)
+      expect(rails[:schema_migrations].select_map(:version)).to eq(["20261205120000"])
+      expect(rails[:ar_internal_metadata].all).to be_empty
       rails.close
     end
   end
@@ -55,10 +55,10 @@ describe "Replacing Rails Campfire" do
   # Rails Campfire's setting, with its units. 0, no limit there, keeps the default here.
   it "limits uploads by MAX_ATTACHMENT_SIZE" do
     app = Server::Fresh.new("MAX_ATTACHMENT_SIZE" => "1.5 KB", "DISABLE_SSL" => "true")
-    digest = Server.db.execute("SELECT password_digest FROM users WHERE id = 1").flatten.first
-    app.db.execute("INSERT INTO users (id, name, email_address, password_digest, created_at, updated_at) VALUES (1, 'Ada', 'ada@example.test', ?, ?, ?)", [digest, Server::NOW, Server::NOW])
-    app.db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (1, 'Lobby', 'Rooms::Open', 1, ?, ?)", [Server::NOW, Server::NOW])
-    app.db.execute("INSERT INTO memberships (room_id, user_id, created_at, updated_at) VALUES (1, 1, ?, ?)", [Server::NOW, Server::NOW])
+    digest = Server.db[:users].where(id: 1).get(:password_digest)
+    app.db[:users].insert(id: 1, name: "Ada", email_address: "ada@example.test", password_digest: digest, created_at: Server::NOW, updated_at: Server::NOW)
+    app.db[:rooms].insert(id: 1, name: "Lobby", type: "Rooms::Open", creator_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
+    app.db[:memberships].insert(room_id: 1, user_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
     app.start
     login = Net::HTTP.post_form(URI("http://127.0.0.1:#{app.port}/session"), {"email_address" => "ada@example.test", "password" => Server::PASSWORD})
     cookie = login["set-cookie"].split(";").first

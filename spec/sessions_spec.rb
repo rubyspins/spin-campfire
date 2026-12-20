@@ -120,18 +120,18 @@ describe "Sessions" do
       expect(get("/rooms/1", as: cookie, **banned).code).to eq("200")
       expect(post("/rooms/1/messages", {"message[body]" => "hi"}, as: cookie, x_forwarded_for: "198.51.100.10").code).to eq("200")
     ensure
-      Server.db.execute("DELETE FROM bans WHERE id = ?", [ban])
+      Server.db[:bans].where(id: ban).delete
     end
   end
 
   it "marks a session active at most once an hour" do
     cookie = sign_in("ada")
-    id = Server.db.execute("SELECT MAX(id) FROM sessions").flatten.first
+    id = Server.db[:sessions].max(:id)
     recent = (Time.now.utc - 1800).strftime("%Y-%m-%d %H:%M:%S.%6N")
     [[recent, true], [Server::NOW, false]].each do |time, kept|
-      Server.db.execute("UPDATE sessions SET last_active_at = ? WHERE id = ?", [time, id])
+      Server.db[:sessions].where(id: id).update(last_active_at: time)
       get("/rooms/1", as: cookie)
-      seen = Server.db.execute("SELECT last_active_at FROM sessions WHERE id = ?", [id]).flatten.first
+      seen = Server.db[:sessions].where(id: id).get(:last_active_at)
       expect(seen == time).to(eq(kept), time)
     end
   end

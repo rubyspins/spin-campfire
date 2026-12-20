@@ -224,7 +224,6 @@ DEPENDENCIES
   spin-spec!
   spin-unfurl!
   spin-webpush!
-  sqlite3 (~> 2.9)
   websocket-driver (~> 0.8)
 
 CHECKSUMS

@@ -6,7 +6,7 @@ require_relative "../campfire/store/users"
 # Upstream Campfire's password changes since 90b3300: the current password to change it or the
 # email address, and a new password ending every session and sign-in link made before it.
 module PasswordsHelpers
-  def digest = Server.db.execute("SELECT password_digest FROM users WHERE id = ?", [person_id]).flatten.first
+  def digest = Server.db[:users].where(id: person_id).get(:password_digest)
 end
 
 include PasswordsHelpers
@@ -25,14 +25,14 @@ describe "Passwords" do
       expect(res.code).to eq("422")
       expect(res.body).to include("That isn&#39;t your current password.")
     end
-    expect(Server.db.execute("SELECT email_address, password_digest FROM users WHERE id = ?", [person_id])).to eq([["#{login}@example.test", digest]])
+    expect(Server.db[:users].where(id: person_id).select_rows(:email_address, :password_digest)).to eq([["#{login}@example.test", digest]])
 
     # The name, the bio and an unchanged email address don't need it.
     form = {"user[name]" => "Renamed", "user[email_address]" => "#{login}@example.test", "user[bio]" => "Hi"}
     expect(patch("/users/me/profile", form, as: cookie).code).to eq("303")
     expect(patch("/users/me/profile", {"user[email_address]" => "new-#{login}@example.test",
       "user[password_challenge]" => Server::PASSWORD}, as: cookie).code).to eq("303")
-    expect(Server.db.execute("SELECT email_address FROM users WHERE id = ?", [person_id]).flatten).to eq(["new-#{login}@example.test"])
+    expect(Server.db[:users].where(id: person_id).select_map(:email_address)).to eq(["new-#{login}@example.test"])
   end
 
   it "limits guesses at the current password as it limits signing in" do
@@ -56,12 +56,12 @@ describe "Passwords" do
 
   # A sign-in checked before a password change, a ban or a deactivation starts no session after it.
   it "starts no session for a password that changed after it was checked" do
-    ENV["DATABASE_PATH"] = Server.db.filename
+    ENV["DATABASE_PATH"] = Server.db_path
     checked = digest
     expect(Campfire::Store::Users.start_session(person_id, "127.0.0.1", "test", checked)).not_to be_empty
-    Server.db.execute("UPDATE users SET password_digest = 'changed' WHERE id = ?", [person_id])
+    Server.db[:users].where(id: person_id).update(password_digest: "changed")
     expect(Campfire::Store::Users.start_session(person_id, "127.0.0.1", "test", checked)).to be_empty
-    Server.db.execute("UPDATE users SET password_digest = ?, status = 1 WHERE id = ?", [checked, person_id])
+    Server.db[:users].where(id: person_id).update(password_digest: checked, status: 1)
     expect(Campfire::Store::Users.start_session(person_id, "127.0.0.1", "test", checked)).to be_empty
   ensure
     Campfire::Store.close

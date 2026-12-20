@@ -9,7 +9,7 @@ require_relative "../campfire/store/messages"
 module StoreHelpers
   def statements = Campfire::Store.db.instance_variable_get(:@statements).size
 
-  def plan(query) = Server.db.execute("EXPLAIN QUERY PLAN #{query.sql}").map(&:last).join("\n")
+  def plan(query) = Server.db.fetch_values("EXPLAIN QUERY PLAN #{query.sql.tr("?", "1")}").map(&:last).join("\n")
 end
 
 include StoreHelpers
@@ -17,7 +17,7 @@ include StoreHelpers
 describe "Store" do
   it "reuses its statements for a new page of messages" do
     old_path = ENV.fetch("DATABASE_PATH", nil)
-    ENV["DATABASE_PATH"] = Server.db.filename
+    ENV["DATABASE_PATH"] = Server.db_path
     ada = sign_in("ada")
     post("/rooms/1/messages", {"message[body]" => "<p>first</p>"}, as: ada)
     Campfire::Store::Messages.last_page(1)
@@ -52,8 +52,8 @@ describe "Store" do
 
   it "lets threads take turns writing, and a nested write join" do
     old_path = ENV.fetch("DATABASE_PATH", nil)
-    ENV["DATABASE_PATH"] = Server.db.filename
-    Server.db.execute("CREATE TABLE store_test_writes (n integer)")
+    ENV["DATABASE_PATH"] = Server.db_path
+    Server.db.create_table(:store_test_writes) { |t| t.integer :n }
     threads = Array.new(4) do |t|
       Thread.new do
         10.times { |n| Campfire::Store.write { Campfire::Store.db.write("INSERT INTO store_test_writes VALUES (?)", [(t * 10) + n]) } }
@@ -66,11 +66,11 @@ describe "Store" do
       Campfire::Store.db.write("INSERT INTO store_test_writes VALUES (?)", [40])
       Campfire::Store.write { Campfire::Store.db.write("INSERT INTO store_test_writes VALUES (?)", [41]) }
     end
-    expect(Server.db.execute("SELECT n FROM store_test_writes ORDER BY n").flatten).to eq((0..41).to_a)
+    expect(Server.db[:store_test_writes].order(:n).select_map(:n)).to eq((0..41).to_a)
   ensure
     Campfire::Store.close
     ENV["DATABASE_PATH"] = old_path
-    Server.db.execute("DROP TABLE IF EXISTS store_test_writes")
+    Server.db.run("DROP TABLE IF EXISTS store_test_writes")
   end
 
   it "reads sizes as Rails writes them" do

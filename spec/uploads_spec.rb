@@ -72,17 +72,12 @@ module UploadsHelpers
     path = File.join(Server.storage_dir, key[0, 2], key[2, 2], key)
     FileUtils.mkdir_p(File.dirname(path))
     File.binwrite(path, bytes.b)
-    Server.db.execute(
-      "INSERT INTO active_storage_blobs (key, filename, content_type, metadata, service_name, byte_size, checksum, created_at) " \
-      "VALUES (?, ?, ?, ?, 'local', ?, ?, ?)",
-      [key, filename, content_type, "{}", bytes.bytesize, Digest::MD5.base64digest(bytes.b), Server::NOW]
-    )
-    blob_id = Server.db.last_insert_row_id
-    Server.db.execute(
-      "INSERT INTO active_storage_attachments (name, record_type, record_id, blob_id, created_at) VALUES (?, ?, ?, ?, ?)",
-      [name, record_type, record_id, blob_id, Server::NOW]
-    )
-    Server.db.last_insert_row_id
+    blob_id = Server.db[:active_storage_blobs].insert(key: key, filename: filename, content_type: content_type, metadata: "{}", service_name: "local", byte_size: bytes.bytesize, checksum: Digest::MD5.base64digest(bytes.b), created_at: Server::NOW)
+    Server.db[:active_storage_attachments].insert(name: name, record_type: record_type, record_id: record_id, blob_id: blob_id, created_at: Server::NOW)
+  end
+
+  def blob_of(attachment_id)
+    Server.db[:active_storage_blobs].where(id: Server.db[:active_storage_attachments].where(id: attachment_id).select(:blob_id)).first
   end
 
   def storage_files
@@ -91,7 +86,7 @@ module UploadsHelpers
     Dir.glob("#{Server.storage_dir}/**/*").select { |p| File.file?(p) }.sort
   end
 
-  def blob_count = Server.db.execute("SELECT COUNT(*) FROM active_storage_blobs").flatten.first
+  def blob_count = Server.db[:active_storage_blobs].count
 
   def rss_kb(pid) = `ps -o rss= -p #{pid}`.strip.to_i
 end
@@ -110,8 +105,7 @@ describe "Uploads" do
         res = upload_file("/join/#{Server::JOIN_CODE}", data, filename: filename, content_type: "image/png", name: "user[avatar]",
           fields: {"user[name]" => "Pat", "user[email_address]" => email, "user[password]" => Server::PASSWORD})
         expect(res.code).to eq("303")
-        count = Server.db.execute("SELECT COUNT(*) FROM active_storage_attachments a JOIN users u ON u.id = a.record_id " \
-          "WHERE a.record_type = 'User' AND a.name = 'avatar' AND u.email_address = ?", [email]).flatten.first
+        count = Server.db[:active_storage_attachments].where(record_type: "User", name: "avatar", record_id: Server.db[:users].where(email_address: email).select(:id)).count
         expect(count).to eq(kept)
         page = get("/users/me/sidebar", as: res["set-cookie"].split(";").first).body
         avatar = get_binary(page[/<img src="([^"]+)"[^>]*view-transition-name: avatar-/, 1], as: ada)
@@ -123,8 +117,7 @@ describe "Uploads" do
       res = upload_file("/rooms/1/messages", make_portrait_photo(600, 900), filename: "phone.jpg", content_type: "image/jpeg", as: ada)
       id = res.body[%r{/attachments/(\d+)\?variant=thumb}, 1].to_i
       thumb = Vips::Image.new_from_buffer(get_binary("/attachments/#{id}?variant=thumb", as: ada).body.b, "")
-      metadata = JSON.parse(Server.db.execute("SELECT b.metadata FROM active_storage_attachments a " \
-        "JOIN active_storage_blobs b ON b.id = a.blob_id WHERE a.id = ?", [id]).flatten.first)
+      metadata = JSON.parse(blob_of(id)["metadata"])
       expect([[thumb.width, thumb.height], metadata.values_at("width", "height")]).to eq([[533, 800], [600, 900]])
     end
 
@@ -139,7 +132,7 @@ describe "Uploads" do
         img = Vips::Image.new_from_buffer(res.body.b, "")
         expect([img.width, img.height]).to eq([512, 384])
       ensure
-        Server.db.execute("DELETE FROM active_storage_attachments WHERE id = ?", [avatar_att])
+        Server.db[:active_storage_attachments].where(id: avatar_att).delete
       end
 
       fallback = get(link, as: ada)
@@ -148,7 +141,7 @@ describe "Uploads" do
       expect(fallback.body).to include(">A</text>")
 
       # Account logo: uploaded PNG served as 512 and 192 PNG variants, falls back to default logo.
-      existing_account = Server.db.execute("SELECT id FROM accounts LIMIT 1").flatten.first
+      existing_account = Server.db[:accounts].get(:id)
       account_id = existing_account || Server.insert(:accounts, name: "Campfire", join_code: "join123")
       logo_att = seed_attachment("Account", account_id, "logo", make_image(800, 600, ".png"), filename: "logo.png", content_type: "image/png")
       begin
@@ -164,8 +157,8 @@ describe "Uploads" do
         small_img = Vips::Image.new_from_buffer(small.body.b, "")
         expect([small_img.width, small_img.height]).to eq([192, 144])
       ensure
-        Server.db.execute("DELETE FROM active_storage_attachments WHERE id = ?", [logo_att])
-        Server.db.execute("DELETE FROM accounts WHERE id = ?", [account_id]) if existing_account.nil?
+        Server.db[:active_storage_attachments].where(id: logo_att).delete
+        Server.db[:accounts].where(id: account_id).delete if existing_account.nil?
       end
 
       default_logo = get_binary("/account/logo")
@@ -185,10 +178,7 @@ describe "Uploads" do
       expect(att_id).to(be > 0, res.body)
       expect(res.body).to include(%(href="/attachments/#{att_id}?inline=1"))
 
-      key, ct, size = Server.db.execute(
-        "SELECT b.key, b.content_type, b.byte_size FROM active_storage_attachments a " \
-        "JOIN active_storage_blobs b ON b.id = a.blob_id WHERE a.id = ?", [att_id]
-      ).first
+      key, ct, size = blob_of(att_id).values_at("key", "content_type", "byte_size")
       expect([ct, size]).to eq(["image/png", png.bytesize])
       disk_path = File.join(Server.storage_dir, key[0, 2], key[2, 2], key)
       expect(File.file?(disk_path)).to(be_truthy, "expected Active Storage file at #{disk_path}")
@@ -383,12 +373,11 @@ describe "Uploads" do
         log = {out: [log_path, "a"], err: %i[child out], chdir: Server::ROOT}
         expect(system(env, "#{Server::ROOT}/#{Server::COMMAND}", "migrate", **log)).to(be_truthy, "migrate failed")
 
-        db = SQLite3::Database.new(db_path)
-        digest = Server.db.execute("SELECT password_digest FROM users WHERE id = 1").flatten.first
-        db.execute("INSERT INTO users (id, name, email_address, password_digest, created_at, updated_at) VALUES (1, 'Ada', 'ada@example.test', ?, ?, ?)",
-          [digest, Server::NOW, Server::NOW])
-        db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (1, 'Big', 'Rooms::Open', 1, ?, ?)", [Server::NOW, Server::NOW])
-        db.execute("INSERT INTO memberships (room_id, user_id, created_at, updated_at) VALUES (1, 1, ?, ?)", [Server::NOW, Server::NOW])
+        db = Spinoff.sqlite(db_path)
+        digest = Server.db[:users].where(id: 1).get(:password_digest)
+        db[:users].insert(id: 1, name: "Ada", email_address: "ada@example.test", password_digest: digest, created_at: Server::NOW, updated_at: Server::NOW)
+        db[:rooms].insert(id: 1, name: "Big", type: "Rooms::Open", creator_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
+        db[:memberships].insert(room_id: 1, user_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
         db.close
 
         pid = spawn(env, "#{Server::ROOT}/#{Server::COMMAND}", **log)

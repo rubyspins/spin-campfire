@@ -11,7 +11,7 @@ module MessagesHelpers
 
   def found(query) = listed(get("/searches?q=#{query}", as: ada))
 
-  def stored(id) = Server.db.execute("SELECT body FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = ?", [id]).flatten.first
+  def stored(id) = Server.db[:action_text_rich_texts].where(record_type: "Message", record_id: id).get(:body)
 end
 
 include MessagesHelpers
@@ -53,7 +53,7 @@ describe "Messages" do
 
     it "marks disconnected members unread" do
       say(2, "<p>unread</p>", as: ada)
-      unread = Server.db.execute("SELECT unread_at FROM memberships WHERE room_id = 2 AND user_id = 2").flatten.first
+      unread = Server.db[:memberships].where(room_id: 2, user_id: 2).get(:unread_at)
       expect(unread).not_to be_nil
     end
 
@@ -101,7 +101,8 @@ describe "Messages" do
       since = (Time.now.to_f * 1000).to_i
       sleep 0.01
       fresh = say(1, "<p>missed</p>", as: ada)
-      Server.db.execute("UPDATE messages SET updated_at = (SELECT updated_at FROM messages WHERE id = ?) WHERE id = ?", [fresh, old])
+      messages = Server.db[:messages]
+      messages.where(id: old).update(updated_at: messages.where(id: fresh).get(:updated_at))
       body = get("/rooms/1/refresh?since=#{since}", as: ada).body
       expect(body).to match(/action="append" target="messages_room_1".*id="message_#{fresh}"/m)
       expect(body).to include(%(action="replace" target="message_#{old}"))
@@ -153,7 +154,7 @@ describe "Messages" do
       expect([res.code, res["location"]]).to eq(["303", "/searches?q=salt%20pepper%20more"])
       12.times { |n| post("/searches", {"q" => "query #{n}"}, as: finder) }
       post("/searches", {"q" => "query 5"}, as: finder)
-      recent = Server.db.execute("SELECT query FROM searches WHERE user_id = ? ORDER BY updated_at DESC", [id]).flatten
+      recent = Server.db[:searches].where(user_id: id).reverse_order(:updated_at).select_map(:query)
       expect(recent.length).to eq(10)
       expect(recent.first).to eq("query 5")
       expect(get("/searches", as: finder).body).to include("“query 11”")
@@ -171,7 +172,7 @@ describe "Messages" do
     it "lists the newest matches by id" do
       first = say(2, "<p>chronology</p>", as: ada)
       second = say(2, "<p>chronology</p>", as: ada)
-      Server.db.execute("UPDATE messages SET created_at = '2020-01-01 00:00:00' WHERE id = ?", [second])
+      Server.db[:messages].where(id: second).update(created_at: "2020-01-01 00:00:00")
       expect(found("chronology")).to eq([first, second])
     end
   end
@@ -198,7 +199,7 @@ describe "Messages" do
       expect(get("/messages/#{id}", as: ada).code).to eq("404")
       expect(found("wombat")).not_to include(id)
       expect(stored(id)).to be_nil
-      expect(Server.db.execute("SELECT COUNT(*) FROM boosts WHERE message_id = ?", [id]).flatten).to eq([0])
+      expect(Server.db[:boosts].where(message_id: id).count).to eq(0)
     end
 
     it "works with plain forms" do
@@ -252,7 +253,7 @@ describe "Messages" do
       expect(prompt).not_to include("Ada")
       sgid = prompt[/search="Eve" sgid="([^"]+)"/, 1]
       id = say(2, %(<p>ask <action-text-attachment sgid="#{sgid}" content-type="application/vnd.campfire.mention" content="<script>x</script>"></action-text-attachment></p>), as: ada)
-      expect(Server.db.execute("SELECT body FROM message_search_index WHERE rowid = ?", [id]).flatten).to eq(["ask @Eve"])
+      expect(Server.db[:message_search_index].where(rowid: id).select_map(:body)).to eq(["ask @Eve"])
       page = get("/messages/#{id}", as: ada).body
       expect(page).to match(/class="mention".*Eve/m)
       expect(page).not_to include("<script>x")

@@ -74,10 +74,10 @@ module WebhooksHelpers
     name = "Bot#{SecureRandom.hex(3)}"
     res = post("/account/bots", {"user[name]" => name, "user[webhook_url]" => bots.url(path)}, as: admin)
     expect(res.code).to eq("303")
-    [Server.db.execute("SELECT id FROM users WHERE name = ? AND role = 2", [name]).flatten.first, name]
+    [Server.db[:users].where(name: name, role: 2).get(:id), name]
   end
 
-  def key(bot) = "#{bot}-#{Server.db.execute("SELECT bot_token FROM users WHERE id = ?", [bot]).flatten.first}"
+  def key(bot) = "#{bot}-#{Server.db[:users].where(id: bot).get(:bot_token)}"
 
   # A mention as Rails writes it, which this app reads without checking the signature.
   def mention(id)
@@ -87,14 +87,14 @@ module WebhooksHelpers
 
   def wait_for_reply(bot, room, seconds = 5)
     id = nil
-    wait_until(seconds) { id = Server.db.execute("SELECT id FROM messages WHERE creator_id = ? AND room_id = ?", [bot, room]).flatten.first }
+    wait_until(seconds) { id = Server.db[:messages].where(creator_id: bot, room_id: room).get(:id) }
     id
   end
 
-  def reply_body(id) = Server.db.execute("SELECT body FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = ?", [id]).flatten.first
+  def reply_body(id) = Server.db[:action_text_rich_texts].where(record_type: "Message", record_id: id).get(:body)
 
   def job_states(message)
-    Server.db.execute("SELECT payload, state FROM spin_jobs WHERE payload LIKE ?", ["#{message}:%"]).to_h { |payload, state| [payload.split(":").last.to_i, state] }
+    Server.db[:spin_jobs].where("payload LIKE ?", "#{message}:%").select_rows(:payload, :state).to_h { |payload, state| [payload.split(":").last.to_i, state] }
   end
 
   def wait_until(seconds = 5)
@@ -136,8 +136,8 @@ describe "Webhooks" do
     id = say(LOBBY, %(<p>ship &amp; tell #{mention(bot)} &lt;now&gt;</p>), as: ada)
     sent = bots.request
     expect([sent[:path], sent[:type]]).to eq(["/text", "application/json"])
-    room_name = Server.db.execute("SELECT name FROM rooms WHERE id = ?", [LOBBY]).flatten.first
-    html = Server.db.execute("SELECT body FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = ?", [id]).flatten.first
+    room_name = Server.db[:rooms].where(id: LOBBY).get(:name)
+    html = Server.db[:action_text_rich_texts].where(record_type: "Message", record_id: id).get(:body)
     expected = {"user" => {"id" => 1, "name" => "Ada"},
                 "room" => {"id" => LOBBY, "name" => room_name, "path" => "/rooms/#{LOBBY}/#{key(bot)}/messages"},
                 "message" => {"id" => id, "body" => {"html" => html, "plain" => "ship & tell  <now>"}, "path" => "/rooms/#{LOBBY}/@#{id}"}}
@@ -169,8 +169,8 @@ describe "Webhooks" do
     say(LOBBY, %(<p>#{mention(bot)} chart</p>), as: ada)
     expect(bots.request).to be_truthy
     reply = wait_for_reply(bot, LOBBY)
-    blob = Server.db.execute("SELECT b.filename, b.content_type FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id " \
-                             "WHERE a.record_type = 'Message' AND a.record_id = ?", [reply])
+    blob = Server.db[:active_storage_blobs].join(:active_storage_attachments, blob_id: :id)
+      .where(active_storage_attachments: {record_type: "Message", record_id: reply}).select_rows(active_storage_blobs: %i[filename content_type])
     expect(blob).to eq([["attachment.png", "image/png"]])
     expect(get("/rooms/#{LOBBY}/messages/#{reply}", as: ada).code).to eq("200")
   end
@@ -192,14 +192,14 @@ describe "Webhooks" do
     expect(bots.request(1)).to(be_nil, "a redirect was followed")
     wait_until { !job_states(chat).values.intersect?(%w[pending running]) }
     expect(broken.transform_values { |bot| job_states(chat)[bot] }).to eq({"ack" => "done", "error" => "done", "redirect" => "done"})
-    broken.each_value { |bot| expect(Server.db.execute("SELECT COUNT(*) FROM messages WHERE creator_id = ?", [bot]).flatten).to eq([0]) }
+    broken.each_value { |bot| expect(Server.db[:messages].where(creator_id: bot).count).to eq(0) }
   end
 
   # As upstream Campfire: a bot that can't be reached or answers too much gets a reply saying so.
   it "posts a notice when a bot can't be reached or answers too much" do
     closed = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
     down, = create_bot("down")
-    Server.db.execute("UPDATE webhooks SET url = ? WHERE user_id = ?", ["http://127.0.0.1:#{closed}/down", down])
+    Server.db[:webhooks].where(user_id: down).update(url: "http://127.0.0.1:#{closed}/down")
     large, = create_bot("large")
     say(LOBBY, "<p>#{mention(down)} #{mention(large)} hello</p>", as: ada)
     expect(reply_body(wait_for_reply(down, LOBBY))).to eq("Failed to respond")
@@ -210,30 +210,27 @@ describe "Webhooks" do
     app = Server::Fresh.new
     db = app.db
     at = Server::NOW
-    db.execute("INSERT INTO users (id, name, role, status, email_address, created_at, updated_at) VALUES (1, 'Ada', 0, 0, 'ada@example.test', ?, ?)", [at, at])
-    db.execute("INSERT INTO users (id, name, role, status, bot_token, created_at, updated_at) VALUES (2, 'Waiter', 2, 0, 'abcdefabcdef', ?, ?)", [at, at])
-    db.execute("INSERT INTO webhooks (user_id, url, created_at, updated_at) VALUES (2, ?, ?, ?)", [bots.url("text"), at, at])
-    db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (1, NULL, 'Rooms::Direct', 1, ?, ?)", [at, at])
-    [1, 2].each { |user| db.execute("INSERT INTO memberships (room_id, user_id, created_at, updated_at) VALUES (1, ?, ?, ?)", [user, at, at]) }
+    db[:users].insert(id: 1, name: "Ada", role: 0, status: 0, email_address: "ada@example.test", created_at: at, updated_at: at)
+    db[:users].insert(id: 2, name: "Waiter", role: 2, status: 0, bot_token: "abcdefabcdef", created_at: at, updated_at: at)
+    db[:webhooks].insert(user_id: 2, url: bots.url("text"), created_at: at, updated_at: at)
+    db[:rooms].insert(id: 1, name: nil, type: "Rooms::Direct", creator_id: 1, created_at: at, updated_at: at)
+    [1, 2].each { |user| db[:memberships].insert(room_id: 1, user_id: user, created_at: at, updated_at: at) }
     [[1, "first"], [2, "second"]].each do |id, text|
-      db.execute("INSERT INTO messages (id, room_id, creator_id, client_message_id, created_at, updated_at) VALUES (?, 1, 1, ?, ?, ?)", [id, text, at, at])
-      db.execute("INSERT INTO action_text_rich_texts (name, body, record_type, record_id, created_at, updated_at) VALUES ('body', ?, 'Message', ?, ?, ?)",
-        ["<p>#{text}</p>", id, at, at])
-      db.execute("INSERT INTO message_search_index (rowid, body) VALUES (?, ?)", [id, text])
+      db[:messages].insert(id: id, room_id: 1, creator_id: 1, client_message_id: text, created_at: at, updated_at: at)
+      db[:action_text_rich_texts].insert(name: "body", body: "<p>#{text}</p>", record_type: "Message", record_id: id, created_at: at, updated_at: at)
+      db[:message_search_index].insert(rowid: id, body: text)
     end
     now = (Time.now.to_f * 1000).to_i
     # One never started, and one whose process died while it ran.
-    db.execute("INSERT INTO spin_jobs (key, handler, payload, payload_version, state, run_at, max_attempts, created_at, updated_at) " \
-               "VALUES ('webhook-1-2', 'webhook', '1:2', 1, 'pending', ?, 3, ?, ?)", [now, now, now])
-    db.execute("INSERT INTO spin_jobs (key, handler, payload, payload_version, state, run_at, attempts, max_attempts, lease_token, lease_until, created_at, updated_at) " \
-               "VALUES ('webhook-2-2', 'webhook', '2:2', 1, 'running', ?, 1, 3, 'gone', ?, ?, ?)", [now, now - 1, now, now])
+    db[:spin_jobs].insert(key: "webhook-1-2", handler: "webhook", payload: "1:2", payload_version: 1, state: "pending", run_at: now, max_attempts: 3, created_at: now, updated_at: now)
+    db[:spin_jobs].insert(key: "webhook-2-2", handler: "webhook", payload: "2:2", payload_version: 1, state: "running", run_at: now, attempts: 1, max_attempts: 3, lease_token: "gone", lease_until: now - 1, created_at: now, updated_at: now)
     app.start
     expect(Array.new(2) { bots.request[:path] }).to eq(["/text", "/text"])
     replies = nil
-    wait_until { (replies = db.execute("SELECT client_message_id FROM messages WHERE creator_id = 2 ORDER BY id").flatten).size == 2 }
+    wait_until { (replies = db[:messages].where(creator_id: 2).order(:id).select_map(:client_message_id)).size == 2 }
     expect(replies.sort).to eq(%w[webhook-1 webhook-2])
     # A job is done once its reply is in, a moment after it.
-    wait_until { db.execute("SELECT state FROM spin_jobs ORDER BY id").flatten == %w[done done] }
+    wait_until { db[:spin_jobs].order(:id).select_map(:state) == %w[done done] }
   ensure
     app&.stop
   end
