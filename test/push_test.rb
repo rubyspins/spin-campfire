@@ -342,7 +342,7 @@ class PushTest < CampfireTest
     claims = JSON.parse(Campfire::Push.decode64(claims))
     assert_equal "http://127.0.0.1:#{@service.port}", claims["aud"]
     assert_equal "mailto:ada@example.test", claims["sub"]
-    assert_in_delta Time.now.to_i + (12 * 3600), claims["exp"], 60
+    assert_in_delta Time.now.to_i + 12 * 3600, claims["exp"], 60
     raw = Campfire::Push.decode64(signature)
     der = OpenSSL::ASN1::Sequence([OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[0, 32], 2)), OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[32, 32], 2))]).to_der
     assert VAPID.verify("SHA256", der, "#{head}.#{token.split(".")[1]}")

@@ -16,7 +16,7 @@ module Campfire
       return "" if value.bytesize > MAX_QR_VALUE
 
       padded = value.tr("-_", "+/").delete("=")
-      padded += "=" * ((4 - (padded.length % 4)) % 4)
+      padded += "=" * ((4 - padded.length % 4) % 4)
       text = padded.unpack1("m0").to_s.force_encoding(Encoding::UTF_8)
       text.valid_encoding? ? text : ""
     rescue ArgumentError

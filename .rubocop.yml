@@ -113,6 +113,11 @@ Metrics/ClassLength:
 Metrics/ModuleLength:
   Enabled: false
 
+# Paren-free calls: braces bind to the nearest call, and operator precedence is Ruby's.
+Lint/AmbiguousBlockAssociation:
+  Enabled: false
+Lint/AmbiguousOperatorPrecedence:
+  Enabled: false
 Lint/MissingSuper:
   Enabled: false
 

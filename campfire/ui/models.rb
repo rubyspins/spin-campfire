@@ -21,7 +21,7 @@ module Campfire
         return 0 if text.length < 19
 
         seconds = Time.utc(text[0, 4].to_i, text[5, 2].to_i, text[8, 2].to_i, text[11, 2].to_i, text[14, 2].to_i, text[17, 2].to_i).to_i
-        (seconds * 1000) + text[20, 3].to_s.ljust(3, "0").to_i
+        seconds * 1000 + text[20, 3].to_s.ljust(3, "0").to_i
       end
     end
 

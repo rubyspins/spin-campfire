@@ -94,7 +94,7 @@ module Campfire
     def authorization(endpoint, subject, now = Time.now.to_i)
       uri = URI(endpoint)
       origin = uri.port == uri.default_port ? "#{uri.scheme}://#{uri.host}" : "#{uri.scheme}://#{uri.host}:#{uri.port}"
-      claims = JSON.generate({"aud" => origin, "exp" => now + (12 * 3600), "sub" => subject})
+      claims = JSON.generate({"aud" => origin, "exp" => now + 12 * 3600, "sub" => subject})
       input = "#{encode64('{"typ":"JWT","alg":"ES256"}')}.#{encode64(claims)}"
       "vapid t=#{input}.#{encode64(sign(input))}, k=#{public_key}"
     end
@@ -112,7 +112,7 @@ module Campfire
 
     def decode64(text)
       padded = text.to_s.tr("-_", "+/").delete("=")
-      padded += "=" * ((4 - (padded.length % 4)) % 4)
+      padded += "=" * ((4 - padded.length % 4) % 4)
       padded.unpack1("m0").to_s.b
     rescue ArgumentError
       "".b

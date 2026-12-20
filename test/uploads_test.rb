@@ -15,7 +15,7 @@ class UploadsTest < CampfireTest
   end
 
   def test_joining_with_a_picture
-    picture = make_image(400, 300, ".png") + ("\0" * 200_000)
+    picture = make_image(400, 300, ".png") + "\0" * 200_000
     [["photo.png", picture, 1], ["page.html", "<html></html>", 0]].each do |filename, data, kept|
       email = "#{filename}@example.test"
       res = upload_file("/join/#{Server::JOIN_CODE}", data, filename: filename, content_type: "image/png", name: "user[avatar]",
@@ -126,7 +126,7 @@ class UploadsTest < CampfireTest
     before_blobs = blob_count
 
     # Exceeds MAX_FILE_BYTES (25 MiB) while still inside MAX_BODY_BYTES (26 MiB).
-    res = upload_file("/rooms/2/messages", "a" * ((25 * 1024 * 1024) + 1024), filename: "big.bin", content_type: "application/octet-stream", as: @ada)
+    res = upload_file("/rooms/2/messages", "a" * (25 * 1024 * 1024 + 1024), filename: "big.bin", content_type: "application/octet-stream", as: @ada)
     assert_equal "413", res.code
     assert_equal before_blobs, blob_count
     assert_equal before_files, storage_files
@@ -134,7 +134,7 @@ class UploadsTest < CampfireTest
     # Exceeds route max_body (26 MiB) and is rejected immediately from Content-Length.
     raw = TCPSocket.open("127.0.0.1", Server.port) do |sock|
       sock.write("POST /rooms/2/messages HTTP/1.1\r\nHost: 127.0.0.1:#{Server.port}\r\nCookie: #{@ada}\r\n" \
-                 "Content-Type: multipart/form-data; boundary=x\r\nContent-Length: #{(26 * 1024 * 1024) + 4096}\r\nConnection: close\r\n\r\n")
+                 "Content-Type: multipart/form-data; boundary=x\r\nContent-Length: #{26 * 1024 * 1024 + 4096}\r\nConnection: close\r\n\r\n")
       sock.read
     end
     assert_match(%r{\AHTTP/1\.1 413\b}, raw)

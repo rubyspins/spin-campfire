@@ -16,7 +16,6 @@ Layout/LineLength:
     - 'campfire/opengraph.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/routes/messages.rb'
-    - 'campfire/routes/rooms.rb'
     - 'campfire/store/accounts.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
@@ -41,19 +40,6 @@ Layout/LineLength:
     - 'test/upstream_schema_test.rb'
     - 'test/views_test.rb'
     - 'test/webhooks_test.rb'
-
-# This cop supports safe autocorrection (--autocorrect).
-# Configuration parameters: AllowedMethods, AllowedPatterns.
-Lint/AmbiguousBlockAssociation:
-  Exclude:
-    - 'campfire/routes/bots.rb'
-    - 'campfire/routes/messages.rb'
-    - 'test/accounts_test.rb'
-    - 'test/bot_api_test.rb'
-    - 'test/cable_test.rb'
-    - 'test/messages_test.rb'
-    - 'test/push_test.rb'
-    - 'test/settings_test.rb'
 
 # Configuration parameters: IgnoreLiteralBranches, IgnoreConstantBranches, IgnoreDuplicateElseBranch.
 Lint/DuplicateBranch:
@@ -95,9 +81,7 @@ Metrics/AbcSize:
   Exclude:
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
-    - 'campfire/routes/bots.rb'
     - 'campfire/routes/frontend.rb'
-    - 'campfire/routes/rooms.rb'
     - 'campfire/store/accounts.rb'
     - 'campfire/store/bots.rb'
     - 'campfire/store/files.rb'
@@ -156,9 +140,7 @@ Metrics/MethodLength:
     - 'campfire/jobs/push_queue.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
-    - 'campfire/routes/bots.rb'
     - 'campfire/routes/frontend.rb'
-    - 'campfire/routes/rooms.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
     - 'campfire/store/rooms.rb'
@@ -184,7 +166,6 @@ Metrics/PerceivedComplexity:
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
-    - 'campfire/routes/bots.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'

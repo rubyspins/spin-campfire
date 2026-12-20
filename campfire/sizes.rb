@@ -21,7 +21,7 @@ module Campfire
       own = ENV["MAX_UPLOAD_BYTES"].to_s
       return own.to_i unless own.empty?
 
-      parse_size(ENV["MAX_ATTACHMENT_SIZE"].to_s) || (25 * 1024 * 1024)
+      parse_size(ENV["MAX_ATTACHMENT_SIZE"].to_s) || 25 * 1024 * 1024
     end
 
     # A size the way Rails' number_to_human_size writes it: "25 MB", "1.5 KB", "314 KB", "900 Bytes".
@@ -34,7 +34,7 @@ module Campfire
       unit, scale = size_unit(bytes)
       places = decimal_places(bytes, scale)
       shift = 10**places
-      rounded = ((bytes * shift * 2) + scale) / (scale * 2)
+      rounded = (bytes * shift * 2 + scale) / (scale * 2)
       "#{rounded / shift}#{decimals(rounded % shift, places)} #{HUMAN_UNITS[unit]}"
     end
 
