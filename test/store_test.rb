@@ -1,5 +1,6 @@
 require "test_helper"
 ENV["SECRET_KEY_BASE"] ||= "s" * 64
+require_relative "../campfire/store/bots"
 require_relative "../campfire/store/messages"
 
 # Spinoff caches prepared statements by SQL text. A query with ids
@@ -24,8 +25,21 @@ class StoreTest < CampfireTest
   # Every post looks for a retry inside its write transaction, so reading the whole room
   # there made posting slower as the room grew.
   def test_a_retry_is_found_without_reading_the_room
-    plan = Server.db.execute("EXPLAIN QUERY PLAN #{Campfire::Store::Messages::RETRY}", [1, 1, "retry"]).map(&:last).join("\n")
-    assert_includes plan, "USING COVERING INDEX campfire_messages_by_client_id"
+    assert_includes plan(Campfire::Store::Messages::RETRY), "USING COVERING INDEX campfire_messages_by_client_id"
+  end
+
+  # What runs for a request or a message goes by an index. A list of ids is a scan of json_each.
+  def test_no_kept_query_reads_a_whole_table
+    modules = [Campfire::Store::Rooms, Campfire::Store::Messages, Campfire::Store::Users, Campfire::Store::Files, Campfire::Store::Bots,
+               Campfire::Jobs::WebhookQueue, Campfire::Jobs::PushQueue]
+    queries = modules.flat_map { |mod| mod.constants.map { |name| ["#{mod}::#{name}", mod.const_get(name)] } }
+    queries.select! { |_name, query| query.is_a?(Spinoff::Query) }
+    assert_operator queries.size, :>, 20
+    queries.each do |name, query|
+      next if name.end_with?("::STRANGERS", "::DIRECT_OF") # everyone, and every direct room
+
+      assert_empty plan(query).lines.grep(/SCAN (?!json_each|message_search_index|_spinoff_union)/), name
+    end
   end
 
   def test_threads_take_turns_writing_and_a_nested_write_joins
@@ -62,4 +76,6 @@ class StoreTest < CampfireTest
   private
 
   def statements = Campfire::Store.db.instance_variable_get(:@statements).size
+
+  def plan(query) = Server.db.execute("EXPLAIN QUERY PLAN #{query.sql}").map(&:last).join("\n")
 end

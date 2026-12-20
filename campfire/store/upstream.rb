@@ -36,7 +36,7 @@ module Campfire
 
       def upgrade(db)
         db.transaction(immediate: true) do
-          done = db.fetch_all("SELECT version FROM schema_migrations", []).map { |row| row["version"].to_s }
+          done = db[:schema_migrations].select_map(:version).map(&:to_s)
           unless column?(db, "rooms", "messages_count")
             db.run('ALTER TABLE "rooms" ADD "messages_count" integer DEFAULT 0 NOT NULL')
           end
@@ -54,7 +54,7 @@ module Campfire
       # As Rails' ensure!: when any trigger is missing, count again and install all three, in the
       # transaction that holds the write lock, so no message lands between the count and the triggers.
       def count_triggers(db)
-        names = db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'trigger'", []).map { |row| row["name"].to_s }
+        names = db[:sqlite_master].where(type: "trigger").select_map(:name).map(&:to_s)
         return if COUNT_TRIGGERS.all? { |name| names.include?(name) }
 
         COUNT_TRIGGERS.each { |name| db.run("DROP TRIGGER IF EXISTS #{name}") }

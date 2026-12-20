@@ -88,12 +88,9 @@ module Campfire
           ids = job.payload.split(":")
           message_id = ids[0].to_i
           bot_id = ids[1].to_i
-          message = Store.row("SELECT m.id, m.room_id, m.creator_id, t.body, i.body AS plain_text FROM messages m " \
-                              "LEFT JOIN action_text_rich_texts t ON t.record_type = 'Message' AND t.record_id = m.id AND t.name = 'body' " \
-                              "LEFT JOIN message_search_index i ON i.rowid = m.id WHERE m.id = ?", [message_id])
-          bot = Store.row("SELECT u.id, u.name, u.bot_token, w.url FROM users u JOIN webhooks w ON w.user_id = u.id " \
-                          "WHERE u.id = ? AND u.role = ? AND u.status = ? ORDER BY w.id LIMIT 1",
-            [bot_id, WebhookQueue::BOT, WebhookQueue::ACTIVE])
+          message = Store::Messages::BY_ID.first(Store.db, message_id)
+          bot = Store[:users].join(:webhooks, user_id: :id).where(users: {id: bot_id, role: WebhookQueue::BOT, status: WebhookQueue::ACTIVE})
+            .order(webhooks: :id).select(users: %i[id name bot_token], webhooks: :url).first
           return if message.nil? || bot.nil?
 
           room = Store[:rooms].where(id: message["room_id"].to_i).select(:id, :name).first

@@ -28,7 +28,7 @@ module Campfire
         bots = Users.by_name.where(role: BOT).all.map { |row| UI::Person.from(row) }
         bots.each do |bot|
           bot.webhook_url = webhook_url(bot.id)
-          bot.rooms = Rooms.load_all(Store.rows(Rooms::MEMBERSHIPS + "AND r.type != 'Rooms::Direct' ORDER BY LOWER(r.name), r.id", [bot.id]))
+          bot.rooms = Rooms.all_for(bot.id, false)
         end
         bots
       end
@@ -95,15 +95,13 @@ module Campfire
       # For the bot API's paging headers.
       def message_count(room_id) = Store[:messages].where(room_id: room_id).count
 
-      def earlier?(message)
-        !Store.row("SELECT 1 AS found FROM messages WHERE room_id = ? AND (created_at, id) < (?, ?) LIMIT 1",
-          [message.room.id, message.created_at, message.id]).nil?
-      end
+      ROOM = Spinoff.from(:messages).where(room_id: ARG)
+      BEFORE = ROOM.where("(created_at, id) < (?, ?)", ARG, ARG).query
+      AFTER = ROOM.where("(created_at, id) > (?, ?)", ARG, ARG).query
 
-      def later?(message)
-        !Store.row("SELECT 1 AS found FROM messages WHERE room_id = ? AND (created_at, id) > (?, ?) LIMIT 1",
-          [message.room.id, message.created_at, message.id]).nil?
-      end
+      def earlier?(message) = BEFORE.any?(Store.db, message.room.id, message.created_at, message.id)
+
+      def later?(message) = AFTER.any?(Store.db, message.room.id, message.created_at, message.id)
 
       def boost(id) = Store[:boosts].where(id: id).select(:id, :message_id, :booster_id, :content, :created_at).first
     end

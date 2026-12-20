@@ -85,7 +85,8 @@ module Campfire
         Store[:campfire_sign_in_attempts].where(ip_address: ip).where(Spinoff[:attempts] > 0).update(attempts: Spinoff[:attempts] - 1)
       end
 
-      def banned?(ip) = !Store.value("SELECT 1 FROM bans WHERE ip_address = ? LIMIT 1", [ip]).nil?
+      BANS = Spinoff.from(:bans).where(ip_address: ARG).query
+      def banned?(ip) = BANS.any?(Store.db, ip)
 
       # A new session's token, or "" when user_id can't sign in any more: not active, or, given
       # the digest a sign-in checked, the password changed since. Checked under the write lock, so
@@ -106,9 +107,11 @@ module Campfire
 
       def end_session(token) = Store[:sessions].where(token: token).delete
 
+      BY_ID = Spinoff.from(:users).where(id: ARG).query
+
       # The person with this id, or nil.
       def find(id)
-        row = Store.row("SELECT * FROM users WHERE id = ? LIMIT 1", [id])
+        row = BY_ID.first(Store.db, id)
         row.nil? ? nil : UI::Person.from(row)
       end
 
@@ -134,33 +137,24 @@ module Campfire
         person.nil? ? "" : person.name
       end
 
-      # Whether this session still signs someone in. Doesn't count as activity.
-      def session?(token)
-        !Store.row("SELECT 1 AS found FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.status = ?", [token, ACTIVE]).nil?
-      end
+      SESSION = Spinoff.from(:sessions).join(:users, id: :user_id).where(sessions: {token: ARG}, users: {status: ACTIVE})
+        .select(users: :id, sessions: :last_active_at).query
 
-      SESSION_USER = "SELECT u.id, s.last_active_at FROM sessions s JOIN users u ON u.id = s.user_id " \
-                     "WHERE s.token = ? AND u.status = #{ACTIVE}"
+      # Whether this session still signs someone in. Doesn't count as activity.
+      def session?(token) = SESSION.any?(Store.db, token)
 
       HOUR_AGO = SpinMemo::PerSecond.new { |now| Time.at(now - 3600).utc.strftime("%Y-%m-%d %H:%M:%S.%6N") }
 
       # The signed-in user's id, or 0. Marks the session active at most once an hour.
       def id_for_session(token)
-        return 0 if token.empty?
+        user_id, last_active = SESSION.select_rows(Store.db, token).first
+        return 0 if user_id.nil?
 
-        user_id = 0
-        last_active = ""
-        Store.db.each_values(SESSION_USER, [token]) do |row|
-          user_id = row[0].to_i
-          last_active = row[1].to_s
-        end
-        return 0 if user_id.zero?
-
-        if last_active < HOUR_AGO.value
+        if last_active.to_s < HOUR_AGO.value
           now = Store.now
-          Store.execute("UPDATE sessions SET last_active_at = ?, updated_at = ? WHERE token = ?", [now, now, token])
+          Store[:sessions].where(token: token).update(last_active_at: now, updated_at: now)
         end
-        user_id
+        user_id.to_i
       end
     end
   end

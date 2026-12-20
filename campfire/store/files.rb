@@ -194,41 +194,36 @@ module Campfire
         raise
       end
 
-      BLOB = "b.id AS blob_id, b.key, b.filename, b.content_type, b.byte_size, b.checksum, b.metadata"
+      BLOB = {active_storage_blobs: %i[id key filename content_type byte_size checksum metadata]}.freeze
+      ATTACHED = Spinoff.from(:active_storage_attachments).join(:active_storage_blobs, id: :blob_id)
+      IN_MESSAGES = ATTACHED.where(active_storage_attachments: {record_type: "Message", name: "attachment"})
+      ATTACHMENT = IN_MESSAGES.join(:messages, id: {active_storage_attachments: :record_id}).where(active_storage_attachments: {id: ARG})
+        .select({active_storage_attachments: {id: :attachment_id, record_id: :record_id}, messages: :room_id}, BLOB).query
 
       def find_attachment(id)
-        row = Store.row(
-          "SELECT a.id AS attachment_id, a.record_id, m.room_id, #{BLOB} " \
-          "FROM active_storage_attachments a " \
-          "JOIN active_storage_blobs b ON b.id = a.blob_id " \
-          "JOIN messages m ON m.id = a.record_id " \
-          "WHERE a.id = ? AND a.record_type = 'Message' AND a.name = 'attachment' LIMIT 1",
-          [id]
-        )
+        row = ATTACHMENT.first(Store.db, id)
         return nil if row.nil?
 
         Attachment.new(row["attachment_id"].to_i, row["record_id"].to_i, row["room_id"].to_i, blob_from(row))
       end
 
+      NEWEST = ATTACHED.where(active_storage_attachments: {record_type: ARG, record_id: ARG, name: ARG})
+        .reverse_order(active_storage_attachments: :id).select(BLOB).query
+
       def find_attached_blob(record_type, record_id, name)
-        row = Store.row(
-          "SELECT #{BLOB} " \
-          "FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id " \
-          "WHERE a.record_type = ? AND a.record_id = ? AND a.name = ? ORDER BY a.id DESC LIMIT 1",
-          [record_type, record_id, name]
-        )
+        row = NEWEST.first(Store.db, record_type, record_id, name)
         row.nil? ? nil : blob_from(row)
       end
 
+      # Variants made of a blob, each with its own blob.
+      VARIANTS = Spinoff.from(:active_storage_variant_records)
+        .join(:active_storage_attachments, record_id: :id, record_type: Spinoff.lit("'ActiveStorage::VariantRecord'"), name: Spinoff.lit("'image'"))
+        .where(active_storage_variant_records: {variation_digest: ARG})
+      VARIANT = VARIANTS.join(:active_storage_blobs, id: :blob_id).where(active_storage_variant_records: {blob_id: ARG}).select(BLOB).query
+      HAVE_VARIANT = VARIANTS.where(Store.among("active_storage_variant_records.blob_id")).select(active_storage_variant_records: :blob_id).query
+
       def find_variant_blob(blob_id, digest)
-        row = Store.row(
-          "SELECT #{BLOB} " \
-          "FROM active_storage_variant_records v " \
-          "JOIN active_storage_attachments a ON a.record_type = 'ActiveStorage::VariantRecord' AND a.record_id = v.id AND a.name = 'image' " \
-          "JOIN active_storage_blobs b ON b.id = a.blob_id " \
-          "WHERE v.blob_id = ? AND v.variation_digest = ? LIMIT 1",
-          [blob_id, digest]
-        )
+        row = VARIANT.first(Store.db, digest, blob_id)
         row.nil? ? nil : blob_from(row)
       end
 
@@ -250,19 +245,14 @@ module Campfire
         blob
       end
 
-      def attachments_for_messages(message_ids, thumb_digest)
-        return [] if message_ids.empty?
+      def attachments_for_messages(id_list) = OF_MESSAGES.all(Store.db, id_list)
 
-        Store.rows(
-          "SELECT a.id AS attachment_id, a.record_id AS message_id, " \
-          "b.id AS blob_id, b.filename, b.content_type, b.metadata, " \
-          "EXISTS (SELECT 1 FROM active_storage_variant_records v   " \
-          "JOIN active_storage_attachments va ON va.record_type = 'ActiveStorage::VariantRecord' AND va.record_id = v.id AND va.name = 'image'   " \
-          "WHERE v.blob_id = b.id AND v.variation_digest = ?) AS has_thumb " \
-          "FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id " \
-          "WHERE a.record_type = 'Message' AND a.name = 'attachment' AND a.record_id IN (#{Store::IDS})",
-          [thumb_digest, Store.id_list(message_ids)]
-        )
+      OF_MESSAGES = IN_MESSAGES.where(Store.among("active_storage_attachments.record_id"))
+        .select({active_storage_attachments: {id: :attachment_id, record_id: :message_id}}, BLOB).query
+
+      # Those of these blobs that have this variant.
+      def with_variant(blob_ids, digest)
+        blob_ids.empty? ? [] : HAVE_VARIANT.select_map(Store.db, digest, Store.id_list(blob_ids)).map(&:to_i)
       end
 
       def blob_ids_for_messages(message_ids)
@@ -332,7 +322,7 @@ module Campfire
       def blob_from(row)
         key = row["key"].to_s
         path = key.match?(VALID_KEY) ? path_for(key) : ""
-        Blob.new(row["blob_id"].to_i, key, row["filename"].to_s, row["content_type"].to_s,
+        Blob.new(row["id"].to_i, key, row["filename"].to_s, row["content_type"].to_s,
           row["byte_size"].to_i, row["checksum"].to_s, parse_metadata(row["metadata"]), path)
       end
     end

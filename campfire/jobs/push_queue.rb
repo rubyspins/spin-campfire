@@ -15,32 +15,30 @@ module Campfire
 
       HANDLER = "push"
       ATTEMPTS = 4 # a push service that is busy or down is asked again three times
-      SUBSCRIPTIONS = "SELECT p.id, p.user_id, m.involvement FROM push_subscriptions p " \
-                      "JOIN users u ON u.id = p.user_id AND u.status = 0 " \
-                      "JOIN memberships m ON m.user_id = p.user_id AND m.room_id = ? " \
-                      "WHERE p.user_id != ? AND m.involvement IN ('everything', 'mentions') " \
-                      "AND (m.connected_at IS NULL OR m.connected_at < ?) ORDER BY p.id"
+      SUBSCRIPTIONS = Spinoff.from(:push_subscriptions).join(:users, id: :user_id).join(:memberships, user_id: {push_subscriptions: :user_id})
+        .where(users: {status: 0}, memberships: {room_id: Spinoff::ARG, involvement: %w[everything mentions]})
+        .where("push_subscriptions.user_id != ?", Spinoff::ARG)
+        .where("memberships.connected_at IS NULL OR memberships.connected_at < ?", Spinoff::ARG)
+        .order(push_subscriptions: :id).select(push_subscriptions: %i[id user_id], memberships: :involvement).query
 
       # Call it inside the transaction that makes the message, so the jobs commit with it.
       def enqueue(message_id, room_id, creator_id, html)
         return unless Campfire::Push.enabled?
 
-        db = Store.db
-        ids = []
-        mentioned = nil
-        db.each_values(SUBSCRIPTIONS, [room_id, creator_id, Store::Presence.cutoff]) do |row|
-          if row[2].to_s == "everything"
-            ids << row[0].to_i
-          else
-            mentioned ||= WebhookQueue.mentioned(html)
-            ids << row[0].to_i if mentioned.include?(row[1].to_i)
-          end
-        end
+        ids = listeners(room_id, creator_id, html)
         return if ids.empty?
 
         keys = ids.map { |sub_id| "push-#{message_id}-#{sub_id}" }
         payloads = ids.map { |sub_id| "message:#{message_id}:#{sub_id}" }
-        SpinJobs::Queue.new(db).enqueue_many HANDLER, keys, payloads, max_attempts: ATTEMPTS
+        SpinJobs::Queue.new(Store.db).enqueue_many HANDLER, keys, payloads, max_attempts: ATTEMPTS
+      end
+
+      # The subscriptions of those who follow everything, and of those mentioned.
+      def listeners(room_id, creator_id, html)
+        rows = SUBSCRIPTIONS.select_rows(Store.db, room_id, creator_id, Store::Presence.cutoff)
+        followers, others = rows.partition { |_id, _user_id, involvement| involvement == "everything" }
+        mentioned = others.empty? ? [] : WebhookQueue.mentioned(html)
+        (followers + others.select { |_id, user_id| mentioned.include?(user_id.to_i) }).map { |id, *| id.to_i }
       end
 
       # The test notification on the subscriptions page.

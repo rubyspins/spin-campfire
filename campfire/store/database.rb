@@ -47,7 +47,7 @@ module Campfire
     # its connection: SQLite fails with "locking protocol" in workers forked while one is open.
     def prepare
       make_directory(File.dirname(path))
-      fresh = db.fetch_all("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'", []).empty?
+      fresh = db[:sqlite_master].where(type: "table", name: "accounts").empty?
       db.run(Schema::TABLES)
       db.run(Schema::MIGRATED) if fresh
       Upstream.upgrade(db)
@@ -77,20 +77,18 @@ module Campfire
     # Timestamps as Rails writes them: UTC, microseconds.
     def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
 
-    # A table, for Spinoff's queries. Joins and hot paths are SQL, through row and rows.
+    # A table, for Spinoff's queries. One that runs for every request or message is a constant
+    # instead, its SQL written once: Spinoff.from(:users).where(id: ARG).query.
     def [](table) = db[table]
 
     def ids(dataset, column = :id) = dataset.select_map(column).map(&:to_i)
 
-    # Ids for `IN (#{IDS})`, bound as one value. Ids written into the SQL would make each list
-    # a statement of its own, which would churn Spinoff's statement cache.
-    IDS = "SELECT value FROM json_each(?)"
-    def id_list(ids) = "[#{ids.map(&:to_i).join(",")}]"
+    ARG = Spinoff::ARG
 
-    def row(sql, binds) = db.fetch_all(sql, binds).first
-    def rows(sql, binds) = db.fetch_all(sql, binds)
-    def value(sql, binds = []) = db.single_value(sql, binds)
-    def execute(sql, binds = []) = db.write(sql, binds)
+    # A column among ids given as one value, id_list's. Ids written into the SQL would make each
+    # list a statement of its own, which would churn Spinoff's statement cache.
+    def among(column) = Spinoff.lit("#{column} IN (SELECT value FROM json_each(?))", ARG)
+    def id_list(ids) = "[#{ids.map(&:to_i).join(",")}]"
   end
 end
 
