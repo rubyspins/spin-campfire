@@ -73,7 +73,7 @@ module Campfire
 
     def store_still(blob, digest, still)
       staged = Store::Files.stage_path(still.path, filename: Media.variant_filename(blob.filename, "webp"), content_type: "image/webp")
-      meta = JSON.generate({"identified" => true, "analyzed" => true, "width" => still.width, "height" => still.height})
+      meta = {"identified" => true, "analyzed" => true, "width" => still.width, "height" => still.height}
       made = Store::Files.store_variant(blob.id, digest, staged, meta)
       size(blob, made)
       made
@@ -84,7 +84,7 @@ module Campfire
       return if blob.metadata["width"].to_i > 0 && blob.metadata["height"].to_i > 0
 
       updated = blob.metadata.merge("width" => still.metadata["width"].to_i, "height" => still.metadata["height"].to_i)
-      Store::Files.update_metadata(blob.id, JSON.generate(updated))
+      Store::Files.update_metadata(blob.id, updated)
     end
 
     # Arguments as a list, never through a shell. Each child gets TIMEOUT seconds of CPU and

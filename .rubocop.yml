@@ -1,4 +1,6 @@
 inherit_from: .rubocop_todo.yml
+inherit_mode:
+  merge: [Exclude]
 
 # bin/lint. Cops that suggest what Spinel refuses, or what CONTRIBUTING.md asks against, are off.
 plugins:
@@ -68,6 +70,7 @@ Style/GlobalVars:
 
 Layout/LineLength:
   Max: 150
+  Exclude: [test/**/*]
   AllowedPatterns:
     - '\A\s*#' # comments wrap where they read best
     - '"\s*\\\z' # SQL continued across lines
@@ -93,15 +96,19 @@ Naming/PredicateMethod:
 Naming/VariableNumber:
   Enabled: false
 
-# Short methods: split into private helpers.
+# Short methods in the app: split into private helpers.
 Metrics/MethodLength:
+  Exclude: [test/**/*]
   Max: 15
   CountAsOne: [array, hash, heredoc, method_call]
 Metrics/AbcSize:
+  Exclude: [test/**/*]
   Max: 25
 Metrics/CyclomaticComplexity:
+  Exclude: [test/**/*]
   Max: 8
 Metrics/PerceivedComplexity:
+  Exclude: [test/**/*]
   Max: 9
 Metrics/ParameterLists:
   Max: 6

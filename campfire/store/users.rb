@@ -55,14 +55,13 @@ module Campfire
 
       # Adds a member to every open room. 0 when the email address is taken.
       def join(name, email, digest)
-        user_id = 0
         Store.write do
-          if Store[:users].where(email_address: email).empty?
-            user_id = create(name, email, digest, 0)
-            Rooms.join_open(user_id)
-          end
+          next 0 if Store[:users].where(email_address: email).any?
+
+          user_id = create(name, email, digest, 0)
+          Rooms.join_open(user_id)
+          user_id
         end
-        user_id
       end
 
       SIGN_IN_LIMIT = 10
@@ -72,12 +71,11 @@ module Campfire
       # every worker sees it. True when the address is over the limit.
       def too_many_attempts?(ip)
         period = Time.now.to_i / SIGN_IN_PERIOD
-        attempts = 0
-        Store.write do
+        attempts = Store.write do
           tries = Store[:campfire_sign_in_attempts]
           tries.where(Spinoff[:period] < period).delete
           tries.insert_conflict(target: [:ip_address], update: {attempts: Spinoff[:attempts] + 1}).insert(ip_address: ip, period: period, attempts: 1)
-          attempts = tries.where(ip_address: ip).get(:attempts).to_i
+          tries.where(ip_address: ip).get(:attempts).to_i
         end
         attempts > SIGN_IN_LIMIT
       end
@@ -94,17 +92,16 @@ module Campfire
       # a password change, ban or deactivation commits either before, and refuses this, or after,
       # and ends this session with the others.
       def start_session(user_id, ip, user_agent, digest = "")
-        token = ""
         Store.write do
-          row = Store[:users].where(id: user_id).select(:status, :password_digest).first
-          if !row.nil? && row["status"].to_i == ACTIVE && (digest.empty? || row["password_digest"].to_s == digest)
-            token = SecureRandom.hex(32)
-            now = Store.now
-            Store[:sessions].insert(user_id: user_id, token: token, ip_address: ip, user_agent: user_agent,
-              last_active_at: now, created_at: now, updated_at: now)
-          end
+          person = Store[:users].where(id: user_id, status: ACTIVE).select(:password_digest).first
+          next "" if person.nil? || (!digest.empty? && person["password_digest"].to_s != digest)
+
+          token = SecureRandom.hex(32)
+          now = Store.now
+          Store[:sessions].insert(user_id: user_id, token: token, ip_address: ip, user_agent: user_agent,
+            last_active_at: now, created_at: now, updated_at: now)
+          token
         end
-        token
       end
 
       def end_session(token) = Store[:sessions].where(token: token).delete

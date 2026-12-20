@@ -1,5 +1,5 @@
 # bin/lint. Off: what RuboCop's Metrics already cover, and what this codebase does on purpose
-# (`extend self` modules of functions, `nil?` checks, constants for SQL and templates).
+# (`extend self` modules of functions, `nil?` checks, constants for SQL and templates, a local read twice).
 detectors:
   TooManyStatements:
     enabled: false
@@ -18,181 +18,51 @@ detectors:
   FeatureEnvy:
     enabled: false
   DuplicateMethodCall:
-    max_calls: 3
-    exclude: # todo: fix and remove
-      - "Campfire::Helpers#current_user_id"
-      - "Campfire::Cable::Connection#access_changed"
-      - "Campfire::Cable::Connection#arrive"
-      - "Campfire::Cable::Connection#listen"
-      - "Campfire::Cable::Connection#perform"
-      - "Campfire::Cable::Connection#received"
-      - "Campfire::Cable::Connection#requested"
-      - "Campfire::Cable::Connection#subscribe"
-      - "Campfire::Cable::Connection#unsubscribe"
-      - "Campfire::Content#initialize"
-      - "Campfire::Content#self.clean"
-      - "Campfire::Jobs::Previews::Still#perform"
-      - "Campfire::Jobs::PushDelivery#seconds"
-      - "Campfire::Jobs::PushQueue#enqueue"
-      - "Campfire::Jobs::WebhookQueue#enqueue"
-      - "Campfire::Jobs::Webhooks#payload"
-      - "Campfire::Jobs::Webhooks#worker"
-      - "Campfire::Jobs::Webhooks::Delivery#attach"
-      - "Campfire::Jobs::Webhooks::Delivery#perform"
-      - "Campfire::Jobs::Webhooks::Delivery#post"
-      - "Campfire::Media#prepare_thumbnail"
-      - "Campfire::Media#variant"
-      - "Campfire::Preview#make"
-      - "Campfire::Preview#run"
-      - "Campfire::Preview#size"
-      - "Campfire::AccountHelpers#save_avatar"
-      - "Campfire::BotApiHelpers#bot_in_room"
-      - "Campfire::BotApiHelpers#bot_messages"
-      - "Campfire::AssetCache#fetch"
-      - "Campfire::FrontendHelpers#serve_asset"
-      - "Campfire::MessageHelpers#delete_message"
-      - "Campfire::MessageHelpers#update_message"
-      - "Campfire::PushHelpers#subscribe"
-      - "Campfire::RoomHelpers#create_room"
-      - "Campfire::RoomHelpers#show_room"
-      - "Campfire::RoomHelpers#update_room"
-      - "Campfire::SettingsHelpers#change_role"
-      - "Campfire::SettingsHelpers#save_logo"
-      - "Campfire::UserHelpers#show_profile"
-      - "Campfire::UserHelpers#update_profile"
-      - "Campfire::Store::Accounts#new_join_code"
-      - "Campfire::Store::Bots#all"
-      - "Campfire::Store::Bots#save_webhook"
-      - "Campfire::Store#db"
-      - "Campfire::Store#make_directory"
-      - "Campfire::Store::Files#purge_blobs"
-      - "Campfire::Store::Files#sniff"
-      - "Campfire::Store::Files#stage"
-      - "Campfire::Store::Files#store_variant"
-      - "Campfire::Store::Messages#create_attachment"
-      - "Campfire::Store::Messages#present"
-      - "Campfire::Store::Messages#record_search"
-      - "Campfire::Store::Presence#leave"
-      - "Campfire::Store::Rooms#add"
-      - "Campfire::Store::Rooms#delete"
-      - "Campfire::Store::Rooms#direct_id"
-      - "Campfire::Store::Rooms#load_all"
-      - "Campfire::Store::Settings#ban"
-      - "Campfire::Store::Settings#remove_messages"
-      - "Campfire::Store::Settings#update_profile"
-      - "Campfire::Store::Users#authenticate"
-      - "Campfire::Store::Users#forget_attempt"
-      - "Campfire::Store::Users#password?"
-      - "Campfire::RailsIds#leading_id"
-      - "Campfire::RailsIds#mentioned_user"
-      - "Campfire::RailsIds#user_in_gid"
-      - "Campfire::Tokens#avatar_user"
-      - "Views#crc32"
-      - "Views#message_content"
-      - "Views#sound_content"
-      - "Campfire::UI::Room#display_name"
-      - "Campfire::UI::Platform#agent_platform"
-      - "Campfire::UI::RichText#editable"
-      - "Campfire::UI::RichText#embed_from"
-      - "Campfire::UI::RichText#linked"
-      - "Campfire::UI::RichText#plain_text"
-      - "Campfire::UI::RichText#remove_solo_link"
-      - "Campfire::UI::RichText#render"
-      - "Campfire::UI::RichText#shown"
+    enabled: false
+  ControlParameter:
+    enabled: false
   LongParameterList:
     max_params: 5
     exclude: # todo: fix and remove
-      - "Campfire::Cable::Connection#listen"
-      - "Campfire::Cable::Live#message_changed"
-      - "Campfire::Jobs::PushQueue#enqueue"
-      - "Campfire::Jobs::WebhookQueue#enqueue"
-      - "Campfire::Jobs::Webhooks#payload"
-      - "Campfire::Jobs::Webhooks::Delivery#answer"
-      - "Campfire::Jobs::Webhooks::Delivery#attach"
       - "Campfire::Push#notification"
-      - "Campfire::BotApiHelpers#bot_unboost"
-      - "Campfire::MessageHelpers#announce"
-      - "Campfire::Store::Files#attach"
-      - "Campfire::Store::Files#replace_attachment"
-      - "Campfire::Store::Files#store_variant"
       - "Campfire::Store::Messages#create"
-      - "Campfire::Store::Messages#create_attachment"
       - "Campfire::Store::Messages#insert"
-      - "Campfire::Store::Rooms#add"
-      - "Campfire::Store::Rooms#create"
-      - "Campfire::Store::Rooms#update"
       - "Campfire::Store::Settings#update_profile"
-      - "Campfire::Store::Users#create"
-      - "Campfire::Store::Users#start_session"
-      - "Campfire::RailsIds#message"
-      - "Views#icon"
-      - "Views#turbo_stream"
       - "Campfire::UI::Attachment#initialize"
       - "Campfire::UI::Message#initialize"
       - "Campfire::UI::Person#initialize"
   NestedIterators:
     max_allowed_nesting: 2
     exclude: # todo: fix and remove
-      - "Campfire::Content#self.clean"
       - "Campfire::Jobs::Webhooks::Delivery#post"
-      - "Campfire::UI::RichText#editable"
-      - "Campfire::UI::RichText#remove_solo_link"
-      - "Campfire::UI::RichText#shown"
   TooManyInstanceVariables:
     max_instance_variables: 8
     exclude: # todo: fix and remove
-      - "Campfire::UI::Account"
-      - "Campfire::UI::Attachment"
       - "Campfire::UI::Message"
       - "Campfire::UI::Page"
       - "Campfire::UI::Person"
-      - "Campfire::UI::Room"
   TooManyMethods:
     max_methods: 40
-    exclude: # todo: fix and remove
-      - "Campfire::Cable::Connection"
-      - "Campfire::UI::Person"
-      - "Campfire::UI::Platform"
   UncommunicativeVariableName:
     accept: ['/^[a-z]$/', '/^_/', '/[0-9]$/']
-    exclude: # todo: fix and remove
-      - "Campfire::Jobs::Webhooks::Delivery#perform"
-      - "SpinJobs::Queue#claim"
-      - "Campfire::App"
-      - "Campfire::Store::Upstream#upgrade"
   UncommunicativeParameterName:
     accept: ['/^[a-z]$/', '/^_/']
+  UncommunicativeMethodName:
+    accept: ['/64$/', '/_md5$/', '/32$/']
   BooleanParameter:
     exclude: # todo: fix and remove
-      - "Views#avatar"
       - "Campfire::UI::Attachment#initialize"
-  ControlParameter:
-    exclude: # todo: fix and remove
-      - "Campfire::Jobs::WebhookQueue#enqueue"
-      - "Campfire::BotApiHelpers#bot_message"
-      - "Campfire::MessageHelpers#room_message"
-      - "Campfire::Store::Settings#people"
-      - "Campfire::Store::Settings#rooms"
-      - "Campfire::Store::Settings#transferable"
       - "Views#avatar"
   DataClump:
     exclude: # todo: fix and remove
-      - "Campfire::Cable::Connection"
       - "Campfire::BotApiHelpers"
+      - "Campfire::Cable::Connection"
       - "Campfire::Store"
       - "Campfire::Store::Files"
       - "Campfire::Store::Messages"
       - "Campfire::Store::Presence"
       - "Campfire::Store::Rooms"
-      - "Campfire::UI::MessageFragments"
   RepeatedConditional:
     exclude: # todo: fix and remove
       - "Campfire::Cable::Connection"
-      - "Campfire::App"
-      - "Campfire::UI::MessageFragments"
       - "Campfire::UI::Room"
-  UncommunicativeMethodName:
-    exclude: # todo: fix and remove
-      - "Campfire::Store::Files#checksum_md5"
-      - "Campfire::RailsIds#decode64"
-      - "Views#crc32"

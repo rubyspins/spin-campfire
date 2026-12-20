@@ -17,16 +17,27 @@ module Campfire
         return Views.turbo_stream("remove", "boost_#{boost_id}", "") if kind == "unboost"
 
         record = Store::Messages.find(id.to_i)
-        return "" if record.nil?
+        record.nil? ? "" : shown(kind, record, boost_id.to_i)
+      end
 
+      private
+
+      def shown(kind, message, boost_id)
         case kind
-        when "create" then Views.turbo_stream("append", "messages_room_#{record.room.id}", Views.messages_message(message: record, base_url: @base_url))
-        when "update" then Views.turbo_stream("replace", "presentation_message_#{id}", Views.messages_presentation(message: record), "maintain_scroll")
-        when "boost"
-          boost = record.boosts.find { |item| item.id == boost_id.to_i }
-          boost.nil? ? "" : Views.turbo_stream("append", "boosts_message_#{id}", Views.messages_boosts_boost(boost: boost), "maintain_scroll")
+        when "create"
+          Views.turbo_stream("append", "messages_room_#{message.room.id}", Views.messages_message(message: message, base_url: @base_url))
+        when "update"
+          Views.turbo_stream("replace", "presentation_message_#{message.id}", Views.messages_presentation(message: message), "maintain_scroll")
+        when "boost" then boosted(message, boost_id)
         else ""
         end
+      end
+
+      def boosted(message, boost_id)
+        boost = message.boosts.find { |item| item.id == boost_id }
+        return "" if boost.nil?
+
+        Views.turbo_stream("append", "boosts_message_#{message.id}", Views.messages_boosts_boost(boost: boost), "maintain_scroll")
       end
     end
   end

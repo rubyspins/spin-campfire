@@ -16,8 +16,6 @@ module Campfire
       DIRECTS = "SELECT r.id FROM memberships mine JOIN rooms r ON r.id = mine.room_id AND r.type = 'Rooms::Direct' WHERE mine.user_id = ?"
       # How many faces the sidebar's row of direct rooms and suggestions shows.
       FACES = 20
-      # Messages deleted per transaction, so other writers get turns.
-      BATCH = 500
 
       # User ids. A room change that touches nobody has both empty.
       Change = Struct.new(:room_id, :gained, :lost)
@@ -111,64 +109,42 @@ module Campfire
 
       # Everyone joins an open room. A closed one has its creator and user_ids.
       def create(type, name, creator_id, user_ids)
-        change = Change.new(0, [], [])
-        Store.write do
-          change = add(type, name, creator_id, type == OPEN ? active_ids : active_ids & (user_ids + [creator_id]))
-        end
-        change
+        Store.write { add(type, name, creator_id, type == OPEN ? active_ids : active_ids & (user_ids + [creator_id])) }
       end
 
       # The direct room with exactly these people and the creator, made if there is none.
       def start_direct(creator_id, user_ids)
-        change = Change.new(0, [], [])
         Store.write do
           ids = active_ids & (user_ids + [creator_id])
           existing = direct_id(ids)
-          change = existing > 0 ? Change.new(existing, [], []) : add(DIRECT, "", creator_id, ids)
+          existing > 0 ? Change.new(existing, [], []) : add(DIRECT, "", creator_id, ids)
         end
-        change
       end
 
       # Renames a shared room and sets who is in it: everyone when open, else user_ids.
       # Someone has to stay, so an empty list keeps the person asking.
       def update(room_id, type, name, actor_id, user_ids)
-        change = Change.new(room_id, [], [])
         Store.write do
           Store[:rooms].where(id: room_id).update(type: type, name: name, updated_at: Store.now)
           wanted = type == OPEN ? active_ids : active_ids & user_ids
           wanted = [actor_id] if wanted.empty?
           current = member_ids(room_id)
-          change.gained = wanted - current
-          change.lost = current - wanted
+          change = Change.new(room_id, wanted - current, current - wanted)
           revoke(room_id, change.lost)
           grant(room_id, change.gained, "mentions")
+          change
         end
-        change
       end
 
       # Others lose the room at once. The person deleting keeps it until the messages are
       # gone, so an interrupted deletion can be repeated.
       def delete(room_id, actor_id)
-        lost = []
-        Store.write do
-          lost = member_ids(room_id)
-          revoke(room_id, lost - [actor_id])
+        lost = Store.write do
+          members = member_ids(room_id)
+          revoke(room_id, members - [actor_id])
+          members
         end
-        messages = Store[:messages]
-        loop do
-          ids = []
-          blob_ids = []
-          Store.write do
-            ids = Store.ids(messages.where(room_id: room_id).limit(BATCH))
-            next if ids.empty?
-
-            blob_ids = Files.blob_ids_for_messages(ids)
-            messages.where(id: ids).delete
-          end
-          break if ids.empty?
-
-          Files.purge_blobs(blob_ids) unless blob_ids.empty?
-        end
+        Files.delete_messages(Store[:messages].where(room_id: room_id))
         Store[:rooms].where(id: room_id).delete
         Change.new(room_id, [], lost)
       end

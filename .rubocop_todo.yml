@@ -12,32 +12,12 @@
 Layout/LineLength:
   Exclude:
     - 'campfire/app.rb'
-    - 'campfire/cable/room_feed.rb'
     - 'campfire/routes/messages.rb'
-    - 'campfire/store/accounts.rb'
-    - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
     - 'campfire/store/rooms.rb'
     - 'campfire/ui/helpers.rb'
     - 'campfire/ui/models.rb'
     - 'campfire/ui/translations.rb'
-    - 'test/accounts_test.rb'
-    - 'test/bot_api_test.rb'
-    - 'test/bots_test.rb'
-    - 'test/cable_test.rb'
-    - 'test/drop_in_test.rb'
-    - 'test/frontend_test.rb'
-    - 'test/messages_test.rb'
-    - 'test/passwords_test.rb'
-    - 'test/preview_test.rb'
-    - 'test/push_test.rb'
-    - 'test/security_test.rb'
-    - 'test/settings_test.rb'
-    - 'test/templates.rb'
-    - 'test/uploads_test.rb'
-    - 'test/upstream_schema_test.rb'
-    - 'test/views_test.rb'
-    - 'test/webhooks_test.rb'
 
 # Configuration parameters: IgnoreLiteralBranches, IgnoreConstantBranches, IgnoreDuplicateElseBranch.
 Lint/DuplicateBranch:
@@ -63,92 +43,29 @@ Lint/RedundantDirGlobSort:
 Metrics/AbcSize:
   Exclude:
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/accounts.rb'
-    - 'campfire/store/bots.rb'
-    - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
-    - 'campfire/tokens.rb'
-    - 'test/accounts_test.rb'
-    - 'test/bot_api_test.rb'
-    - 'test/bots_test.rb'
-    - 'test/cable_test.rb'
-    - 'test/drop_in_test.rb'
-    - 'test/media_test.rb'
-    - 'test/messages_test.rb'
-    - 'test/passwords_test.rb'
-    - 'test/preview_test.rb'
-    - 'test/push_test.rb'
-    - 'test/rooms_test.rb'
-    - 'test/security_test.rb'
-    - 'test/sessions_test.rb'
-    - 'test/settings_test.rb'
-    - 'test/store_test.rb'
-    - 'test/unfurl_test.rb'
-    - 'test/uploads_test.rb'
-    - 'test/upstream_schema_test.rb'
-    - 'test/views_test.rb'
-    - 'test/webhooks_test.rb'
 
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/CyclomaticComplexity:
   Exclude:
-    - 'campfire/cable/room_feed.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/bots.rb'
-    - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
-    - 'campfire/tokens.rb'
     - 'campfire/ui/platform.rb'
-    - 'test/cable_test.rb'
-    - 'test/push_test.rb'
-    - 'test/support/cable_client.rb'
-    - 'test/unfurl_test.rb'
-    - 'test/uploads_test.rb'
-    - 'test/webhooks_test.rb'
 
 # Configuration parameters: CountComments, Max, CountAsOne, AllowedMethods, AllowedPatterns.
 Metrics/MethodLength:
   Exclude:
     - 'campfire/jobs/push_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
-    - 'campfire/store/rooms.rb'
-    - 'campfire/store/settings.rb'
-    - 'campfire/tokens.rb'
-    - 'test/accounts_test.rb'
-    - 'test/bot_api_test.rb'
-    - 'test/bots_test.rb'
-    - 'test/cable_test.rb'
-    - 'test/media_test.rb'
-    - 'test/preview_test.rb'
-    - 'test/push_test.rb'
-    - 'test/settings_test.rb'
-    - 'test/store_test.rb'
-    - 'test/unfurl_test.rb'
-    - 'test/uploads_test.rb'
-    - 'test/upstream_schema_test.rb'
-    - 'test/webhooks_test.rb'
 
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/PerceivedComplexity:
   Exclude:
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
-    - 'campfire/tokens.rb'
-    - 'campfire/ui/platform.rb'
-    - 'test/cable_test.rb'
-    - 'test/uploads_test.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: EnforcedStyleForLeadingUnderscores.
-# SupportedStylesForLeadingUnderscores: disallowed, required, optional
-Naming/MemoizedInstanceVariableName:
-  Exclude:
-    - 'test/unfurl_test.rb'
 
 # Configuration parameters: MinNameLength, AllowNamesEndingInNumbers, AllowedNames, ForbiddenNames.
 # AllowedNames: as, at, by, cc, db, id, if, in, io, ip, of, on, os, pp, to
@@ -156,22 +73,6 @@ Naming/MethodParameterName:
   Exclude:
     - 'campfire/store/settings.rb'
     - 'test/bot_api_test.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Performance/MapCompact:
-  Exclude:
-    - 'test/accounts_test.rb'
-    - 'test/preview_test.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Style/ArrayIntersect:
-  Exclude:
-    - 'test/webhooks_test.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Style/BitwisePredicate:
-  Exclude:
-    - 'campfire/store/files.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/CombinableLoops:
@@ -183,18 +84,6 @@ Style/IdenticalConditionalBranches:
   Exclude:
     - 'test/rooms_test.rb'
 
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Style/MapToHash:
-  Exclude:
-    - 'test/webhooks_test.rb'
-
-# Configuration parameters: AllowedClasses.
-Style/OneClassPerFile:
-  Exclude:
-    - 'spec/**/*'
-    - 'test/**/*'
-    - 'campfire/jobs/webhooks.rb'
-
 # Configuration parameters: AllowedMethods.
 # AllowedMethods: respond_to_missing?
 Style/OptionalBooleanParameter:
@@ -203,25 +92,15 @@ Style/OptionalBooleanParameter:
     - 'test/templates.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: Methods.
-Style/RedundantArgument:
-  Exclude:
-    - 'campfire/ui/models.rb'
-    - 'campfire/ui/platform.rb'
-    - 'test/views_test.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Style/RedundantInterpolation:
-  Exclude:
-    - 'test/bots_test.rb'
-
-# This cop supports safe autocorrection (--autocorrect).
-Style/RescueModifier:
-  Exclude:
-    - 'test/uploads_test.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: Mode.
 Style/StringConcatenation:
   Exclude:
     - 'campfire/ui/helpers.rb'
+
+Style/RescueModifier:
+  Exclude:
+    - 'test/uploads_test.rb'
+
+Naming/MemoizedInstanceVariableName:
+  Exclude:
+    - 'test/unfurl_test.rb'

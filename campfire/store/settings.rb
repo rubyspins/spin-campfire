@@ -47,13 +47,13 @@ module Campfire
 
       # Deletes an avatar or logo and its files.
       def remove_attachment(record_type, record_id, name)
-        blob_ids = []
-        Store.write do
+        blob_ids = Store.write do
           attached = Store[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name)
-          blob_ids = Store.ids(attached, :blob_id)
+          ids = Store.ids(attached, :blob_id)
           attached.delete
+          ids
         end
-        Files.purge_blobs(blob_ids) unless blob_ids.empty?
+        Files.purge_blobs(blob_ids)
       end
 
       def avatar?(user_id) = !Files.find_attached_blob("User", user_id, "avatar").nil?
@@ -92,21 +92,17 @@ module Campfire
       # subscription. Returns that browser's new session token, "" when the password stays, or
       # nil when the password changed after checked (the digest the current password matched).
       def update_profile(user_id, changes, digest, checked, ip, user_agent)
-        token = ""
         Store.write do
-          if !checked.empty? && password_digest(user_id) != checked
-            token = nil
-          else
-            person(user_id).update(changes.merge({"updated_at" => Store.now}))
-            unless digest.empty?
-              person(user_id).update(password_digest: digest)
-              Store[:sessions].where(user_id: user_id).delete
-              Store[:push_subscriptions].where(user_id: user_id).delete
-              token = Users.start_session(user_id, ip, user_agent, digest)
-            end
-          end
+          next nil if !checked.empty? && password_digest(user_id) != checked
+
+          person(user_id).update(changes.merge({"updated_at" => Store.now}))
+          next "" if digest.empty?
+
+          person(user_id).update(password_digest: digest)
+          Store[:sessions].where(user_id: user_id).delete
+          Store[:push_subscriptions].where(user_id: user_id).delete
+          Users.start_session(user_id, ip, user_agent, digest)
         end
-        token
       end
 
       # Whether taking user_id off the administrators would leave none who can sign in.
@@ -118,54 +114,52 @@ module Campfire
       # false when the change would leave no administrator. The checks share the write lock,
       # so two administrators demoting each other at once can't both succeed.
       def set_role(user_id, role)
-        done = false
         Store.write do
-          unless role == MEMBER && last_administrator?(user_id)
-            person(user_id).exclude(role: BOT).update(role: role, updated_at: Store.now)
-            done = true
-          end
+          next false if role == MEMBER && last_administrator?(user_id)
+
+          person(user_id).exclude(role: BOT).update(role: role, updated_at: Store.now)
+          true
         end
-        done
       end
 
       # Leaves direct rooms and messages, frees the email address for someone new.
       def deactivate(user_id)
-        done = false
         Store.write do
-          unless last_administrator?(user_id)
-            Store[:memberships].where(user_id: user_id, room_id: Store[:rooms].exclude(type: Rooms::DIRECT).select(:id)).delete
-            %i[push_subscriptions searches sessions].each { |table| Store[table].where(user_id: user_id).delete }
-            freed = Spinoff.lit("REPLACE(email_address, '@', ?)", "-deactivated-#{SecureRandom.uuid}@")
-            person(user_id).update(status: DEACTIVATED, email_address: freed, updated_at: Store.now)
-            done = true
-          end
+          next false if last_administrator?(user_id)
+
+          Store[:memberships].where(user_id: user_id, room_id: Store[:rooms].exclude(type: Rooms::DIRECT).select(:id)).delete
+          %i[push_subscriptions searches sessions].each { |table| Store[table].where(user_id: user_id).delete }
+          freed = Spinoff.lit("REPLACE(email_address, '@', ?)", "-deactivated-#{SecureRandom.uuid}@")
+          person(user_id).update(status: DEACTIVATED, email_address: freed, updated_at: Store.now)
+          true
         end
-        done
       end
 
       # Signs the person out, blocks every public address they signed in from and removes
       # their messages. Private and loopback addresses are a proxy's or a whole office's,
       # so they are left alone. false when they are the last administrator.
       def ban(user_id)
-        allowed = false
-        Store.write do
-          unless last_administrator?(user_id)
-            now = Store.now
-            sessions = Store[:sessions].where(user_id: user_id)
-            sessions.distinct.select_map(:ip_address).each do |ip|
-              address = ip.to_s.strip
-              next if address.empty? || Road.proxy_address?(address)
-              next if Store[:bans].where(user_id: user_id, ip_address: address).any?
+        banned = Store.write do
+          next false if last_administrator?(user_id)
 
-              Store[:bans].insert(user_id: user_id, ip_address: address, created_at: now, updated_at: now)
-            end
-            sessions.delete
-            person(user_id).update(status: BANNED, updated_at: now)
-            allowed = true
-          end
+          sessions = Store[:sessions].where(user_id: user_id)
+          ban_addresses(user_id, sessions.distinct.select_map(:ip_address))
+          sessions.delete
+          person(user_id).update(status: BANNED, updated_at: Store.now)
+          true
         end
-        remove_messages(user_id) if allowed
-        allowed
+        remove_messages(user_id) if banned
+        banned
+      end
+
+      def ban_addresses(user_id, addresses)
+        now = Store.now
+        bans = Store[:bans]
+        addresses.map { |ip| ip.to_s.strip }.uniq.each do |address|
+          next if address.empty? || Road.proxy_address?(address) || bans.where(user_id: user_id, ip_address: address).any?
+
+          bans.insert(user_id: user_id, ip_address: address, created_at: now, updated_at: now)
+        end
       end
 
       RECENT = 100
@@ -175,26 +169,11 @@ module Campfire
         Store[:messages].where(creator_id: user_id).reverse_order(:id).limit(RECENT).select(:id, :room_id).all
       end
 
-      # A batch per transaction, so a prolific author doesn't hold the write lock.
       def remove_messages(user_id)
-        room_ids = []
-        ids = message_ids(user_id)
-        until ids.empty?
-          blob_ids = []
-          Store.write do
-            messages = Store[:messages].where(id: ids)
-            blob_ids = Files.blob_ids_for_messages(ids)
-            room_ids |= Store.ids(messages.distinct, :room_id)
-            messages.delete
-          end
-          Files.purge_blobs(blob_ids) unless blob_ids.empty?
-          ids = message_ids(user_id)
-        end
+        messages = Store[:messages].where(creator_id: user_id)
+        room_ids = Store.ids(messages.distinct, :room_id)
+        Files.delete_messages(messages)
         Store[:rooms].where(id: room_ids).update(updated_at: Store.now)
-      end
-
-      def message_ids(user_id)
-        Store.ids(Store[:messages].where(creator_id: user_id).order(:id).limit(Rooms::BATCH))
       end
 
       def unban(user_id)

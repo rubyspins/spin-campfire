@@ -69,8 +69,8 @@ module Campfire
       def deactivated? = @status == DEACTIVATED
       def banned? = @status == BANNED
       def title = @bio.strip.empty? ? @name : "#{@name} – #{@bio}"
-      def first_name = @name.split(" ").first.to_s
-      def short_initials = @name.split(" ").first(3).map { |word| word[0, 1].to_s.capitalize }.join
+      def first_name = @name.split.first.to_s
+      def short_initials = @name.split.first(3).map { |word| word[0, 1].to_s.capitalize }.join
       def initials = @name.scan(/\b\w/).join
       def bot_key = "#{@id}-#{@bot_token}"
 

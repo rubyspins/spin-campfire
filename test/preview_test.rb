@@ -172,7 +172,7 @@ class PreviewTest < CampfireTest
   def path_without(program)
     links = Dir.mktmpdir("path")
     dirs = ENV.fetch("PATH").split(":").uniq.select { |dir| File.directory?(dir) }
-    dirs.map do |dir|
+    dirs.filter_map do |dir|
       next dir unless File.exist?(File.join(dir, program))
 
       Dir.children(dir).each do |name|
@@ -181,6 +181,6 @@ class PreviewTest < CampfireTest
         File.symlink(File.join(dir, name), File.join(links, name))
       end
       nil
-    end.compact.push(links).join(":")
+    end.push(links).join(":")
   end
 end

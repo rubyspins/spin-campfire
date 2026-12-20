@@ -23,7 +23,7 @@ class ViewsTest < Minitest::Test
 
   def test_renders_every_template
     templates = Dir.chdir("#{ROOT}/views") { Dir["**/*.erb"] }.map { |file| file.delete_suffix(".erb") }
-    assert_empty templates - pages.keys.map { |name| name.split(" ").first }
+    assert_empty templates - pages.keys.map { |name| name.split.first }
   end
 
   def test_both_runtimes_render_the_same_html
