@@ -98,9 +98,9 @@ module Campfire
       before = query["before"].to_s
       after = query["after"].to_s
       messages = if !before.empty? then Store::Messages.before(bot_message(room_id, before.to_i))
-      elsif !after.empty? then Store::Messages.after(bot_message(room_id, after.to_i))
-      else Store::Messages.last_page(room_id)
-      end
+                 elsif !after.empty? then Store::Messages.after(bot_message(room_id, after.to_i))
+                 else Store::Messages.last_page(room_id)
+                 end
       set_header "x-total-count", Store::Bots.message_count(room_id).to_s
       unless messages.empty?
         if after.empty?

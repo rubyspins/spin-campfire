@@ -4,9 +4,9 @@ require "securerandom"
 # The same storage volume moves between this app and Rails Campfire, both ways.
 class DropInTest < Minitest::Test
   RAILS_VERSIONS = %w[20231215043540 20231220143106 20240110071740 20240115124901 20240130003150 20240130213001
-    20240131105830 20240209110503 20250825100957 20250825100958 20250825100959 20251126092013 20251126115722
-    20251126130131 20251212154340 20261004225000 20261005022000 20261007190000 20261201150000 20261203200000
-    20261204130000 20261205120000].freeze
+                      20240131105830 20240209110503 20250825100957 20250825100958 20250825100959 20251126092013 20251126115722
+                      20251126130131 20251212154340 20261004225000 20261005022000 20261007190000 20261201150000 20261203200000
+                      20261204130000 20261205120000].freeze
 
   # Without these rows Rails takes a database this app made for an empty one and its first
   # migration fails on the existing tables.
@@ -14,7 +14,7 @@ class DropInTest < Minitest::Test
     app = Server::Fresh.new
     app.start
     assert_equal RAILS_VERSIONS, app.db.execute("SELECT version FROM schema_migrations ORDER BY version").flatten
-    assert_equal [["environment", "production"]], app.db.execute("SELECT key, value FROM ar_internal_metadata")
+    assert_equal [%w[environment production]], app.db.execute("SELECT key, value FROM ar_internal_metadata")
   ensure
     app&.stop
   end

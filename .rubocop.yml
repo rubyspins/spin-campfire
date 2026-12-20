@@ -43,6 +43,8 @@ Style/ExplicitBlockArgument:
   Enabled: false
 Style/ModuleFunction:
   EnforcedStyle: extend_self
+Style/AccessModifierDeclarations:
+  Enabled: false # `private def` where constants must follow the helpers they call
 Style/AccessorGrouping:
   Enabled: false
 Style/ClassAndModuleChildren:
@@ -115,3 +117,9 @@ Metrics/ModuleLength:
 
 Lint/MissingSuper:
   Enabled: false
+
+# Rails' schema and triggers, kept byte for byte.
+Layout/HeredocIndentation:
+  Exclude: [campfire/store/schema.rb]
+Style/RedundantHeredocDelimiterQuotes:
+  Exclude: [campfire/store/schema.rb]

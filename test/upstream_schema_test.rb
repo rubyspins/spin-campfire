@@ -4,9 +4,9 @@ require "test_helper"
 # it, and rooms.messages_count staying right through this app's writes.
 class UpstreamSchemaTest < CampfireTest
   NEW_VERSIONS = %w[20261004225000 20261005022000 20261007190000 20261201150000 20261203200000 20261204130000
-    20261205120000].freeze
+                    20261205120000].freeze
   COUNT_TRIGGERS = %w[messages_ad_rooms_messages_count messages_ai_rooms_messages_count
-    messages_au_rooms_messages_count].freeze
+                      messages_au_rooms_messages_count].freeze
   NEW_TABLES = %w[custom_emojis import_origins imports].freeze
 
   def test_a_new_database_is_at_b48ff19

@@ -64,12 +64,12 @@ module Campfire
       def key_for(message, base_url)
         # These also depend on other people, file variants or embedded records.
         return nil if message.room.direct? || message.attachment || !message.boosts.empty? ||
-          message.body.include?("<action-text-attachment")
+                      message.body.include?("<action-text-attachment")
 
         author = message.creator
         [base_url, message.id.to_s, message.client_message_id, message.created_at, message.updated_at,
-          message.body, message.plain_text, author.id.to_s, author.name, author.bio, author.updated_at,
-          message.room.id.to_s, message.room.name]
+         message.body, message.plain_text, author.id.to_s, author.name, author.bio, author.updated_at,
+         message.room.id.to_s, message.room.name]
       end
 
       def build_entry(key, html)

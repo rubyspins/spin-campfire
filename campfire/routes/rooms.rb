@@ -96,10 +96,10 @@ module Campfire
 
     # Every user_ids[] in the body and the query. form and query keep only the last one.
     def user_ids
-      "#{body}&#{req.query_string}".split("&").filter_map { |pair|
+      "#{body}&#{req.query_string}".split("&").filter_map do |pair|
         key, value = pair.split("=", 2)
         value.to_i if Road.unescape(key.to_s) == "user_ids[]" && value.to_s.match?(/\A\d{1,18}\z/)
-      }.uniq
+      end.uniq
     end
   end
 

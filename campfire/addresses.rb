@@ -8,6 +8,6 @@ module Campfire
   module Addresses
     extend self
 
-    def client(peer, forwarded) = (peer.empty? || Road.proxy_address?(peer)) ? forwarded : peer
+    def client(peer, forwarded) = peer.empty? || Road.proxy_address?(peer) ? forwarded : peer
   end
 end

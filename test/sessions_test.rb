@@ -73,7 +73,7 @@ class SessionsTest < CampfireTest
     sleep left if left < 10
     wrong = {email_address: "nobody@example.test", password: "guess"}
     codes = Array.new(12) { Thread.new { post("/session", wrong, **address).code } }.map(&:value)
-    assert_equal ["401"] * 10 + ["429"] * 2, codes.sort
+    assert_equal (["401"] * 10) + (["429"] * 2), codes.sort
     refused = post("/session", credentials("ada"), **address)
     assert_equal "429", refused.code
     assert_includes refused.body, "Too many attempts"
@@ -116,7 +116,7 @@ class SessionsTest < CampfireTest
 
   def test_the_session_cookie_has_the_rails_name
     res = post("/session", credentials("ada"))
-    assert_equal ["302", "session_token"], [res.code, res["set-cookie"][/\A[^=]+/]]
+    assert_equal %w[302 session_token], [res.code, res["set-cookie"][/\A[^=]+/]]
   end
 
   private

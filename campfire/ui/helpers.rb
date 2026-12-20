@@ -34,7 +34,7 @@ module Views
 
   # A decorative image. attributes is trusted HTML.
   def icon(name, size = 0, css = "", attributes = "")
-    html = +%(<img src="#{asset(name)}" aria-hidden="true")
+    html = %(<img src="#{asset(name)}" aria-hidden="true")
     html << %( width="#{size}" height="#{size}") if size > 0
     html << %( class="#{css}") unless css.empty?
     html << " " << attributes unless attributes.empty?
@@ -135,7 +135,7 @@ module Views
   end
 
   # Custom styles come from an administrator, but must not close the element.
-  def style_text(css) = css.gsub(/<\/style/i, "<\\/style")
+  def style_text(css) = css.gsub(%r{</style}i, "<\\/style")
 
   def emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
 

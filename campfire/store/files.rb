@@ -250,9 +250,9 @@ module Campfire
         Store.rows(
           "SELECT a.id AS attachment_id, a.record_id AS message_id, " \
           "b.id AS blob_id, b.filename, b.content_type, b.metadata, " \
-          "EXISTS (SELECT 1 FROM active_storage_variant_records v " \
-          "  JOIN active_storage_attachments va ON va.record_type = 'ActiveStorage::VariantRecord' AND va.record_id = v.id AND va.name = 'image' " \
-          "  WHERE v.blob_id = b.id AND v.variation_digest = ?) AS has_thumb " \
+          "EXISTS (SELECT 1 FROM active_storage_variant_records v   " \
+          "JOIN active_storage_attachments va ON va.record_type = 'ActiveStorage::VariantRecord' AND va.record_id = v.id AND va.name = 'image'   " \
+          "WHERE v.blob_id = b.id AND v.variation_digest = ?) AS has_thumb " \
           "FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id " \
           "WHERE a.record_type = 'Message' AND a.name = 'attachment' AND a.record_id IN (#{Store::IDS})",
           [thumb_digest, Store.id_list(message_ids)]

@@ -22,7 +22,12 @@ class PushTest < CampfireTest
     end
 
     def url(path) = "http://127.0.0.1:#{@port}/#{path}"
-    def close = (@thread.kill; @server.close)
+
+    def close
+      @thread.kill
+      @server.close
+    end
+
     def request(seconds = 5) = @requests.pop(timeout: seconds)
 
     private
@@ -44,7 +49,8 @@ class PushTest < CampfireTest
                when "busy" then times == 1 ? 429 : 201
                when "broken" then times == 1 ? 503 : 201
                when "refused" then 400
-               when "slow" then (sleep 3; 201)
+               when "slow" then (sleep 3
+                                 201)
                else 201
                end
       client.write("HTTP/1.1 #{status} X\r\ncontent-length: 0\r\nretry-after: 0\r\nconnection: close\r\n\r\n")
@@ -127,7 +133,10 @@ class PushTest < CampfireTest
     headers.each { |name, value| req[name.to_s.tr("_", "-")] = value }
     req["cookie"] = as if as
     req.set_form_data(form) if form
-    (req["content-type"] = "application/json"; req.body = JSON.generate(json)) if json
+    if json
+      (req["content-type"] = "application/json"
+       req.body = JSON.generate(json))
+    end
     res = Net::HTTP.start("127.0.0.1", port) { |http| http.request(req) }
     res.body&.force_encoding(Encoding::UTF_8)
     refute_equal "500", res.code, "#{method} #{path}\n#{@app.log.lines.last(5).join}"
@@ -323,7 +332,7 @@ class PushTest < CampfireTest
 
   # The Authorization header is RFC 8292's, signed with the app's key for this service.
   def assert_vapid(headers)
-    assert_equal ["aes128gcm", "high", "2419200"], [headers["content-encoding"], headers["urgency"], headers["ttl"]]
+    assert_equal %w[aes128gcm high 2419200], [headers["content-encoding"], headers["urgency"], headers["ttl"]]
     token, key = headers["authorization"].match(/\Avapid t=([^,]+), k=(\S+)\z/).captures
     assert_equal VAPID_PUBLIC, key
     head, claims, signature = token.split(".")
@@ -331,7 +340,7 @@ class PushTest < CampfireTest
     claims = JSON.parse(Campfire::Push.decode64(claims))
     assert_equal "http://127.0.0.1:#{@service.port}", claims["aud"]
     assert_equal "mailto:ada@example.test", claims["sub"]
-    assert_in_delta Time.now.to_i + 12 * 3600, claims["exp"], 60
+    assert_in_delta Time.now.to_i + (12 * 3600), claims["exp"], 60
     raw = Campfire::Push.decode64(signature)
     der = OpenSSL::ASN1::Sequence([OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[0, 32], 2)), OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[32, 32], 2))]).to_der
     assert VAPID.verify("SHA256", der, "#{head}.#{token.split(".")[1]}")

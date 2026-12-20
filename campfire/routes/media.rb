@@ -37,11 +37,10 @@ module Campfire
     private
 
     def settle(version)
-      if @pid != Process.pid || version != @seen
-        @entries = {}
-        @pid = Process.pid
-        @seen = version
-      end
+      return unless @pid != Process.pid || version != @seen
+      @entries = {}
+      @pid = Process.pid
+      @seen = version
     end
   end
 

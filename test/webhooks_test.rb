@@ -10,8 +10,8 @@ class WebhooksTest < CampfireTest
   class BotServer
     PNG = begin
       chunk = ->(type, data) { [data.bytesize].pack("N") + type + data + [Zlib.crc32(type + data)].pack("N") }
-      "\x89PNG\r\n\x1A\n".b + chunk.("IHDR", [1, 1, 8, 2, 0, 0, 0].pack("NNC5")) +
-        chunk.("IDAT", Zlib::Deflate.deflate("\x00\xFF\x00\x00".b)) + chunk.("IEND", "")
+      "\x89PNG\r\n\x1A\n".b + chunk.call("IHDR", [1, 1, 8, 2, 0, 0, 0].pack("NNC5")) +
+        chunk.call("IDAT", Zlib::Deflate.deflate("\x00\xFF\x00\x00".b)) + chunk.call("IEND", "")
     end
 
     attr_reader :port
@@ -24,7 +24,11 @@ class WebhooksTest < CampfireTest
     end
 
     def url(path) = "http://127.0.0.1:#{@port}/#{path}"
-    def close = (@thread.kill; @server.close)
+
+    def close
+      @thread.kill
+      @server.close
+    end
 
     # The next request, or nil after seconds.
     def request(seconds = 5) = @requests.pop(timeout: seconds)
@@ -45,8 +49,9 @@ class WebhooksTest < CampfireTest
       when "/text" then answer(client, 200, "text/plain; charset=utf-8", "Deployed <b>it</b>")
       when "/html" then answer(client, 200, "text/html", "<p>Build <strong>passed</strong></p><script>x</script>")
       when "/image" then answer(client, 200, "image/png", PNG)
-      when "/slow" then (sleep 8; answer(client, 200, "text/plain", "too late"))
-      when "/large" then answer(client, 200, "text/plain", "x" * (1024 * 1024 + 1))
+      when "/slow" then (sleep 8
+                         answer(client, 200, "text/plain", "too late"))
+      when "/large" then answer(client, 200, "text/plain", "x" * ((1024 * 1024) + 1))
       when "/error" then answer(client, 500, "text/plain", "broken")
       when "/ack" then answer(client, 200, "text/html", " \r\n")
       when "/redirect" then answer(client, 302, "text/plain", "", "location: #{url("text")}\r\n")

@@ -24,7 +24,7 @@ module Campfire
       mac = token[cut + 2, token.length].to_s
       expected = signature(payload, purpose)
       return "" unless mac.bytesize == expected.bytesize && OpenSSL.fixed_length_secure_compare(mac, expected)
-      padded = payload.tr("-_", "+/") + "=" * ((4 - payload.length % 4) % 4)
+      padded = payload.tr("-_", "+/") + ("=" * ((4 - (payload.length % 4)) % 4))
       data = padded.unpack1("m0").to_s.force_encoding(Encoding::UTF_8)
       colon = data.index(":")
       return "" if colon.nil?
@@ -142,7 +142,7 @@ module Campfire
     # Standard or URL-safe Base64, padded or not, or "".
     def decode64(text)
       padded = text.tr("-_", "+/").delete("=")
-      padded += "=" * ((4 - padded.length % 4) % 4)
+      padded += "=" * ((4 - (padded.length % 4)) % 4)
       padded.unpack1("m0").to_s.force_encoding(Encoding::UTF_8)
     rescue ArgumentError
       ""

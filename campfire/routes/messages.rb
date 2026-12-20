@@ -128,9 +128,9 @@ module Campfire
         before = query["before"].to_s
         after = query["after"].to_s
         messages = if !before.empty? then Store::Messages.before(room_message(id, before.to_i))
-        elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
-        else Store::Messages.last_page(id)
-        end
+                   elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
+                   else Store::Messages.last_page(id)
+                   end
         halt 204 if messages.empty?
         revalidated
         html(Views.messages_list(messages, base_url))

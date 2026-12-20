@@ -20,7 +20,7 @@ module Campfire
       def milliseconds(text)
         return 0 if text.length < 19
         seconds = Time.utc(text[0, 4].to_i, text[5, 2].to_i, text[8, 2].to_i, text[11, 2].to_i, text[14, 2].to_i, text[17, 2].to_i).to_i
-        seconds * 1000 + text[20, 3].to_s.ljust(3, "0").to_i
+        (seconds * 1000) + text[20, 3].to_s.ljust(3, "0").to_i
       end
     end
 
@@ -73,10 +73,12 @@ module Campfire
       def short_initials = @name.split(" ").first(3).map { |word| word[0, 1].to_s.capitalize }.join
       def initials = @name.scan(/\b\w/).join
       def bot_key = "#{@id}-#{@bot_token}"
+
       def avatar_url
         return @avatar_url unless @avatar_url.empty?
         @avatar_url = "/users/#{Tokens.avatar_token(@id)}/avatar?v=#{Clock.milliseconds(@updated_at)}"
       end
+
       # Bound to the password, so changing it also ends sign-in links made before.
       def transfer_token = Tokens.generate("#{@id}.#{@password_tail}", "transfer", Time.now.to_i + TRANSFER_SECONDS)
       def mention_sgid = Tokens.mention(@id)

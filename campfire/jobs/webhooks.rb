@@ -92,7 +92,7 @@ module Campfire
                               "LEFT JOIN message_search_index i ON i.rowid = m.id WHERE m.id = ?", [message_id])
           bot = Store.row("SELECT u.id, u.name, u.bot_token, w.url FROM users u JOIN webhooks w ON w.user_id = u.id " \
                           "WHERE u.id = ? AND u.role = ? AND u.status = ? ORDER BY w.id LIMIT 1",
-                          [bot_id, WebhookQueue::BOT, WebhookQueue::ACTIVE])
+            [bot_id, WebhookQueue::BOT, WebhookQueue::ACTIVE])
           return if message.nil? || bot.nil?
           room = Store[:rooms].where(id: message["room_id"].to_i).select(:id, :name).first
           creator = Store[:users].where(id: message["creator_id"].to_i).select(:id, :name).first

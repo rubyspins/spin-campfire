@@ -26,8 +26,8 @@ module Campfire
     # Private, loopback, link-local, shared, documentation, benchmark, multicast and reserved
     # IPv4 networks, and Azure's host address, as [first address, prefix length].
     IPV4_REFUSED = [[0x00000000, 8], [0x0a000000, 8], [0x64400000, 10], [0x7f000000, 8], [0xa83f8110, 32],
-      [0xa9fe0000, 16], [0xac100000, 12], [0xc0000000, 24], [0xc0000200, 24], [0xc0586300, 24], [0xc0a80000, 16],
-      [0xc6120000, 15], [0xc6336400, 24], [0xcb007100, 24], [0xe0000000, 4], [0xf0000000, 4]].freeze
+                    [0xa9fe0000, 16], [0xac100000, 12], [0xc0000000, 24], [0xc0000200, 24], [0xc0586300, 24], [0xc0a80000, 16],
+                    [0xc6120000, 15], [0xc6336400, 24], [0xcb007100, 24], [0xe0000000, 4], [0xf0000000, 4]].freeze
 
     # A page that broke a limit: too slow, too large, or not HTTP.
     class Refused < StandardError; end
@@ -376,7 +376,7 @@ module Campfire
       # Reads what has arrived into the buffer. False when the server has closed.
       def more
         loop do
-          data = @tls.nil? ? @socket.read_nonblock(16384, exception: false) : @tls.read_nonblock(16384, exception: false)
+          data = @tls.nil? ? @socket.read_nonblock(16_384, exception: false) : @tls.read_nonblock(16_384, exception: false)
           return false if data.nil?
           if data.is_a?(String)
             @buffer << data

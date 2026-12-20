@@ -66,7 +66,7 @@ class MediaTest < CampfireTest
   def attach(data, filename, content_type)
     boundary = "----MediaTest#{SecureRandom.hex(8)}"
     body = "--#{boundary}\r\nContent-Disposition: form-data; name=\"message[attachment]\"; filename=\"#{filename}\"\r\n".b +
-      "Content-Type: #{content_type}\r\n\r\n".b + data.b + "\r\n--#{boundary}--\r\n".b
+           "Content-Type: #{content_type}\r\n\r\n".b + data.b + "\r\n--#{boundary}--\r\n".b
     req = Net::HTTP::Post.new("/rooms/1/messages")
     req["cookie"] = @ada
     req["content-type"] = "multipart/form-data; boundary=#{boundary}"

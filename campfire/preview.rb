@@ -17,7 +17,7 @@ module Campfire
     MAX_STILL_BYTES = 16 * 1024 * 1024
     # macOS refuses an address-space limit below its default (EINVAL), so the limit holds
     # on Linux, where the image runs; a Mac keeps the CPU and wall-clock limits.
-    MAX_MEMORY = RUBY_PLATFORM.include?("darwin") ? 1 << 62 : 1 << 30
+    MAX_MEMORY = 1 << (RUBY_PLATFORM.include?("darwin") ? 62 : 30)
     SCALE = "scale=w='min(1200,iw)':h='min(800,ih)':force_original_aspect_ratio=decrease"
     # The demuxer for each type the upload sniffer names, so ffmpeg reads nothing else.
     DEMUXERS = {"video/mp4" => "mov", "video/quicktime" => "mov", "video/webm" => "matroska"}.freeze
@@ -55,8 +55,8 @@ module Campfire
         made = Store::Files.store_variant(blob.id, digest, staged, meta)
         size(blob, made)
         made
-      rescue Failed, Vips::Error, SystemCallError => error
-        warn "Posted #{blob.filename.inspect} without a preview: #{error.message.lines.first.to_s.chomp}"
+      rescue Failed, Vips::Error, SystemCallError => e
+        warn "Posted #{blob.filename.inspect} without a preview: #{e.message.lines.first.to_s.chomp}"
         nil
       ensure
         Store::Files.delete_file(frame)

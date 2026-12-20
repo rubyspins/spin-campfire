@@ -42,7 +42,6 @@ module Campfire
         matches && !digest.empty?
       end
 
-
       def digest(password) = BCrypt::Password.create(password).to_s
 
       # A new person's id. Call it in the transaction that adds them to rooms.

@@ -87,7 +87,7 @@ module Campfire
           height = meta["height"].to_i
           ct = row["content_type"].to_s
           preview = row["has_thumb"].to_i == 1 ||
-            (Media.image_type?(ct) && width > 0 && height > 0 && Media.dimensions_allowed?(width, height) && meta["preview"] != false)
+                    (Media.image_type?(ct) && width > 0 && height > 0 && Media.dimensions_allowed?(width, height) && meta["preview"] != false)
           message.attachment = UI::Attachment.new(id: row["attachment_id"].to_i, filename: row["filename"].to_s,
             content_type: ct, width: width, height: height, preview: preview)
         end

@@ -11,7 +11,7 @@ require_relative "views"
 module Campfire
   # What a cached page also depends on, besides its address and cookies: the layout reads
   # the user agent, and a Turbo frame gets the page without it.
-  PAGE_VARY = ["user-agent", "turbo-frame"].freeze
+  PAGE_VARY = %w[user-agent turbo-frame].freeze
 
   module Helpers
     # A path on this site, short enough for the session cookie. "//host" and "/\\host" are
@@ -123,7 +123,7 @@ module Campfire
       next unless UNSAFE.include?(request_method)
       site = header("sec-fetch-site").to_s
       origin = header("origin").to_s
-      allowed = site.empty? ? (origin.empty? || origin == base_url) : ["same-origin", "same-site"].include?(site)
+      allowed = site.empty? ? (origin.empty? || origin == base_url) : %w[same-origin same-site].include?(site)
       halt 422, {error: "cross_site"} unless allowed
     end
 
