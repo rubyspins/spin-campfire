@@ -94,7 +94,6 @@ Lint/UselessDefaultValueArgument:
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
 Metrics/AbcSize:
   Exclude:
-    - 'campfire/cable/connection.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
     - 'campfire/routes/bots.rb'
@@ -137,7 +136,6 @@ Metrics/BlockNesting:
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/CyclomaticComplexity:
   Exclude:
-    - 'campfire/cable/connection.rb'
     - 'campfire/cable/room_feed.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
@@ -160,7 +158,6 @@ Metrics/CyclomaticComplexity:
 # Configuration parameters: CountComments, Max, CountAsOne, AllowedMethods, AllowedPatterns.
 Metrics/MethodLength:
   Exclude:
-    - 'campfire/cable/connection.rb'
     - 'campfire/jobs/push_queue.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
@@ -190,7 +187,6 @@ Metrics/MethodLength:
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/PerceivedComplexity:
   Exclude:
-    - 'campfire/cable/connection.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
