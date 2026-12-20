@@ -63,6 +63,8 @@ Style/ZeroLengthPredicate:
   Enabled: false
 Style/SafeNavigationChainLength:
   Enabled: false
+Style/MixinUsage:
+  Exclude: [spec/**/*] # a spec file is a program of its own, and its helpers go to every example
 Style/OpenStructUse:
   Enabled: true
 Style/GlobalVars:
@@ -70,7 +72,7 @@ Style/GlobalVars:
 
 Layout/LineLength:
   Max: 150
-  Exclude: [test/**/*]
+  Exclude: [spec/**/*]
   AllowedPatterns:
     - '\A\s*#' # comments wrap where they read best
     - '"\s*\\\z' # SQL continued across lines
@@ -98,17 +100,17 @@ Naming/VariableNumber:
 
 # Short methods in the app: split into private helpers.
 Metrics/MethodLength:
-  Exclude: [test/**/*]
+  Exclude: [spec/**/*]
   Max: 15
   CountAsOne: [array, hash, heredoc, method_call]
 Metrics/AbcSize:
-  Exclude: [test/**/*]
+  Exclude: [spec/**/*]
   Max: 25
 Metrics/CyclomaticComplexity:
-  Exclude: [test/**/*]
+  Exclude: [spec/**/*]
   Max: 8
 Metrics/PerceivedComplexity:
-  Exclude: [test/**/*]
+  Exclude: [spec/**/*]
   Max: 9
 Metrics/ParameterLists:
   Max: 6

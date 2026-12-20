@@ -34,7 +34,7 @@ To try a local checkout, use `path:` in `Gemfile` and `path =` in `spin.toml`, a
 
    If the push is refused, someone has the task. Take another one.
 2. Open a draft pull request into `main` and link the handoff.
-3. Edit only the files your handoff owns. Keep changes to shared files small: `bin/campfire.rb`, `views/layouts`, `Gemfile`, `spin.toml`, `test/support/server.rb`.
+3. Edit only the files your handoff owns. Keep changes to shared files small: `bin/campfire.rb`, `views/layouts`, `Gemfile`, `spin.toml`, `spec/support/server.rb`.
 4. Push when `bin/test cruby` and `bin/lint` pass. `bin/lint -a` fixes what RuboCop safely can; `.rubocop_todo.yml` and the `exclude` lists in `.reek.yml` only shrink. Wait for CI, because native failures show up only there.
 5. When CI is green, update the README if it is out of date, mark the pull request ready and stop. The owner merges.
 

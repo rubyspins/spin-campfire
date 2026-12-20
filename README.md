@@ -29,7 +29,7 @@ tests, and a Spinel checkout at the revision in `deps.env`.
 bundle install
 export SPINEL_ROOT=/path/to/spinel
 bin/build                        # build/bin/campfire
-bin/test                         # both runtimes; or: bin/test cruby test/rooms_test.rb
+bin/test                         # both runtimes; or: bin/test cruby spec/rooms_spec.rb
 ```
 
 CRuby takes its gems from `Gemfile.lock`, native builds from `spin.lock`, which `bin/build` fetches.
@@ -107,7 +107,7 @@ comes from a private or loopback address, as a proxy's does.
 | `views/` | Templates. `bin/generate` compiles them into `campfire/views.rb`, and setup, build and test run it |
 | `frontend/` | Campfire's JavaScript. After a change, `bin/frontend` fingerprints it into `public/assets/`: commit both |
 
-A new template needs a line in `test/templates.rb`, which renders each one on both runtimes.
+A new template needs a line in `spec/templates.rb`, which renders each one on both runtimes.
 
 In a route, don't call helpers such as `form` or `current_user_id` inside a nested block.
 Natively that raises `NameError`. Read them into a local variable first.

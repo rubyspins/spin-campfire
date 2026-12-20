@@ -1,0 +1,100 @@
+require "spec_helper"
+
+module AccountsHelpers
+  def person(name)
+    {"user[name]" => name.capitalize, "user[email_address]" => "#{name}@example.test", "user[password]" => Server::PASSWORD}
+  end
+
+  # Sends this test's requests to app.
+  def on(app)
+    @app = app
+    yield
+  ensure
+    @app = nil
+  end
+
+  def request(method, path, as: nil, form: nil, headers: {})
+    return super if @app.nil?
+
+    req = Net::HTTP.const_get(method).new(path)
+    headers.each { |name, value| req[name.to_s.tr("_", "-")] = value }
+    req["cookie"] = as if as
+    req.set_form_data(form) if form
+    res = Net::HTTP.start("127.0.0.1", @app.port) { |http| http.request(req) }
+    expect(res.code).not_to(eq("500"), "#{method} #{path}\n#{@app.log.lines.last(5).join}")
+    res
+  end
+end
+
+include AccountsHelpers
+
+describe "Accounts" do
+  it "first run once an account exists" do
+    expect(get("/first_run")["location"]).to eq("/")
+    expect(post("/first_run", person("late"))["location"]).to eq("/")
+    expect(Server.db.execute("SELECT COUNT(*) FROM accounts").flatten).to eq([1])
+  end
+
+  # On a server of its own, with an empty database and SSL on.
+  it "first run" do
+    app = Server::Fresh.new
+    app.start
+    on(app) do
+      expect(get("/")["location"]).to eq("/first_run")
+      expect(get("/session/new")["location"]).to eq("/first_run")
+      expect(get("/first_run").code).to eq("200")
+      expect(post("/first_run", person("ada").merge("user[name]" => " ")).code).to eq("422")
+
+      expect(app.workers.size).to eq(2)
+      answers = Array.new(2) { |i| Thread.new { post("/first_run", person("admin#{i}")) } }.map(&:value)
+      expect(%w[accounts users rooms].map { |table| app.db.execute("SELECT COUNT(*) FROM #{table}").flatten.first }).to eq([1, 1, 1])
+      expect(app.db.execute("SELECT r.id, r.name, r.type, m.user_id FROM rooms r JOIN memberships m ON m.room_id = r.id")).to eq([[1, "All Talk", "Rooms::Open", 1]])
+      expect(app.db.execute("SELECT role FROM users").flatten).to eq([1])
+      expect(answers.map { |res| res["location"] }).to eq(["/", "/"])
+
+      cookie = answers.filter_map { |res| res["set-cookie"] }
+      expect(cookie.size).to eq(1)
+      expect(cookie.first).to match(/;\s*secure/i)
+      expect(get("/", as: cookie.first.split(";").first)["location"]).to eq("/rooms/1")
+      expect(get("/first_run")["location"]).to eq("/")
+      expect(get("/rooms/1")["location"]).to eq("/session/new")
+    end
+  ensure
+    app&.stop
+  end
+
+  it "join with a wrong code" do
+    ["/join/wrong", "/join/#{Server::JOIN_CODE}x", "/join/"].each do |path|
+      expect(get(path).code).to(eq("404"), path)
+      expect(post(path, person("stranger")).code).to(eq("404"), path)
+    end
+  end
+
+  it "join with a used email address" do
+    res = post("/join/#{Server::JOIN_CODE}", person("eve"))
+    expect(res.code).to eq("409")
+    expect(res["set-cookie"]).to be_nil
+    expect(Server.db.execute("SELECT COUNT(*) FROM users WHERE email_address = 'eve@example.test'").flatten).to eq([1])
+  end
+
+  it "join refuses missing fields" do
+    {"user[name]" => "", "user[email_address]" => "nobody", "user[password]" => ""}.each do |field, value|
+      expect(post("/join/#{Server::JOIN_CODE}", person("blank").merge(field => value)).code).to(eq("422"), field)
+    end
+  end
+
+  it "join" do
+    form = get("/join/#{Server::JOIN_CODE}")
+    expect(form.code).to eq("200")
+    expect(form.body).to include(%(action="/join/#{Server::JOIN_CODE}"))
+
+    name = "joiner#{rand(10**9)}"
+    res = post("/join/#{Server::JOIN_CODE}", person(name))
+    expect([res.code, res["location"]]).to eq(["303", "/"])
+    id = Server.db.execute("SELECT id FROM users WHERE email_address = ? AND role = 0", ["#{name}@example.test"]).flatten.first
+    open_rooms = Server.db.execute("SELECT id FROM rooms WHERE type = 'Rooms::Open' ORDER BY id").flatten
+    expect(Server.db.execute("SELECT room_id FROM memberships WHERE user_id = ? ORDER BY room_id", [id]).flatten).to eq(open_rooms)
+    expect(get("/", as: res["set-cookie"].split(";").first)["location"]).to eq("/rooms/#{open_rooms.first}")
+    expect(post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD}).code).to eq("302")
+  end
+end

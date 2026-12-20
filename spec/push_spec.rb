@@ -3,11 +3,11 @@ require "openssl"
 require "securerandom"
 require "socket"
 require "spin_webpush"
-require "test_helper"
+require "spec_helper"
 
 # Web Push, against a second app with VAPID keys and a push service in this process that
 # decrypts what it is sent, as a browser does.
-class PushTest < CampfireTest
+module PushHelpers
   # A push service. The path's first part picks the answer; every request is kept.
   class PushService
     attr_reader :port
@@ -115,20 +115,10 @@ class PushTest < CampfireTest
       (1..5).each { |user| app.db.execute("INSERT INTO memberships (room_id, user_id, created_at, updated_at) VALUES (1, ?, ?, ?)", [user, at, at]) }
       app.db.execute("INSERT INTO accounts (name, join_code, created_at, updated_at) VALUES ('Campfire', 'join', ?, ?)", [at, at])
       app.start
-      Minitest.after_run { app.stop }
+      SpinSpec.after_suite { app.stop }
       app
     end
   end
-
-  def setup
-    @app = PushTest.app
-    @service = PushService.new
-    @app.db.execute("DELETE FROM push_subscriptions")
-    @app.db.execute("UPDATE memberships SET involvement = 'mentions', connected_at = NULL")
-    @ada = sign_in("ada")
-  end
-
-  def teardown = @service.close
 
   def request(method, path, as: nil, form: nil, headers: {}, json: nil, port: @app.port)
     req = Net::HTTP.const_get(method).new(path)
@@ -141,152 +131,9 @@ class PushTest < CampfireTest
     end
     res = Net::HTTP.start("127.0.0.1", port) { |http| http.request(req) }
     res.body&.force_encoding(Encoding::UTF_8)
-    refute_equal "500", res.code, "#{method} #{path}\n#{@app.log.lines.last(5).join}"
+    expect(res.code).not_to(eq("500"), "#{method} #{path}\n#{@app.log.lines.last(5).join}")
     res
   end
-
-  def test_a_browser_subscribes_once_and_only_on_a_push_service
-    browser = Browser.new
-    fields = {endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh_key: browser.p256dh, auth_key: browser.auth}
-    2.times { assert_equal "200", subscribe(fields, user_agent: "Mozilla/5.0 (Macintosh) Firefox/140.0").code }
-    assert_equal [["https://fcm.googleapis.com/fcm/send/abc", "Mozilla/5.0 (Macintosh) Firefox/140.0"]],
-      @app.db.execute("SELECT endpoint, user_agent FROM push_subscriptions WHERE user_id = 1")
-    ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "https://attacker.example.com/fcm.googleapis.com",
-     "https://fcm.googleapis.com.attacker.example/x", "https://user@fcm.googleapis.com/x", ""].each do |endpoint|
-      assert_equal "422", subscribe(fields.merge(endpoint: endpoint)).code, endpoint
-    end
-    assert_equal "200", subscribe(fields.merge(endpoint: "https://wns2-par02p.notify.windows.com/w/?token=x")).code
-    assert_equal "422", subscribe(fields.merge(p256dh_key: "BAAA")).code
-    assert_equal "422", subscribe(fields.merge(auth_key: "short")).code
-    assert_equal "422", request(:Post, "/users/me/push_subscriptions", as: @ada, json: {endpoint: "x"}).code
-    assert_equal "401", request(:Post, "/users/me/push_subscriptions", json: {push_subscription: fields}).code
-    assert_equal [2], @app.db.execute("SELECT COUNT(*) FROM push_subscriptions").flatten
-  end
-
-  def test_the_subscriptions_page_lists_tests_and_deletes
-    mine = subscription(1, "ok/ada")
-    theirs = subscription(2, "ok/eve")
-    page = request(:Get, "/users/me/push_subscriptions", as: @ada)
-    assert_equal "200", page.code
-    assert_includes page.body, @service.url("ok/ada")
-    refute_includes page.body, @service.url("ok/eve")
-    assert_equal "/users/me/push_subscriptions", request(:Post, "/users/me/push_subscriptions/#{mine}/test_notifications", as: @ada)["location"]
-    sent = @service.request
-    assert_equal "/ok/ada", sent[:path]
-    notification = @browsers[mine].read(sent[:body])
-    assert_equal "Campfire Test", notification["title"]
-    assert_match(/\A\h{8}-/, notification["options"]["body"])
-    assert_equal "/users/me/push_subscriptions", notification["options"]["data"]["path"]
-    assert_equal "404", request(:Post, "/users/me/push_subscriptions/#{theirs}/test_notifications", as: @ada).code
-    assert_equal "303", request(:Delete, "/users/me/push_subscriptions/#{theirs}", as: @ada).code
-    assert_equal "303", request(:Delete, "/users/me/push_subscriptions/#{mine}", as: @ada).code
-    assert_equal [theirs], @app.db.execute("SELECT id FROM push_subscriptions").flatten
-  end
-
-  def test_a_message_notifies_who_follows_everything_or_is_mentioned_and_is_away
-    subscriptions = (1..5).to_h { |user| [user, subscription(user, "ok/#{user}")] }
-    involve(2, "everything") # Eve
-    involve(4, "mentions")   # Cy, mentioned below
-    involve(5, "everything") # Dee, who has the room open
-    @app.db.execute("UPDATE memberships SET connected_at = ? WHERE user_id = 5", [now])
-    involve(3, "mentions")   # Bob, not mentioned
-    say(1, "<p>Hello #{mention(4)} and all</p>", as: @ada)
-    sent = Array.new(2) { @service.request }.sort_by { |request| request[:path] }
-    assert_nil @service.request(1.5), "only Eve and Cy"
-    assert_equal ["/ok/2", "/ok/4"], sent.map { |request| request[:path] }
-    eve = @browsers[subscriptions[2]].read(sent[0][:body])
-    assert_equal "Lobby", eve["title"]
-    assert_match(/\AAda: Hello .*Cy.* and all\z/, eve["options"]["body"])
-    data = eve["options"]["data"]
-    assert_equal ["/rooms/1", 1, 1], [data["path"], data["room_id"], data["badge"]]
-    assert_in_delta Time.now.to_f, data["at"], 30
-    assert_equal "/account/logo", eve["options"]["icon"]
-    assert_equal "Lobby", @browsers[subscriptions[4]].read(sent[1][:body])["title"]
-    assert_vapid sent[0][:headers]
-  end
-
-  def test_a_direct_message_reaches_the_other_person_with_the_author_as_title
-    eve = subscription(2, "ok/eve")
-    subscription(1, "ok/ada")
-    at = Server::NOW
-    @app.db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (2, NULL, 'Rooms::Direct', 1, ?, ?)", [at, at])
-    [1, 2].each { |user| @app.db.execute("INSERT INTO memberships (room_id, user_id, involvement, created_at, updated_at) VALUES (2, ?, 'everything', ?, ?)", [user, at, at]) }
-    say(2, "<p>#{"word " * 60}</p>", as: @ada)
-    sent = @service.request
-    assert_nil @service.request(1.5), "never the author"
-    notification = @browsers[eve].read(sent[:body])
-    assert_equal "Ada", notification["title"]
-    assert_equal 200, notification["options"]["body"].length
-    assert notification["options"]["body"].end_with?("…")
-    assert_equal "/rooms/2", notification["options"]["data"]["path"]
-  ensure
-    @app.db.execute("DELETE FROM memberships WHERE room_id = 2")
-    @app.db.execute("DELETE FROM rooms WHERE id = 2")
-  end
-
-  def test_a_subscription_the_service_forgot_is_deleted
-    gone = subscription(2, "gone/eve")
-    missing = subscription(3, "missing/bob")
-    kept = subscription(4, "refused/cy")
-    [2, 3, 4].each { |user| involve(user, "everything") }
-    say(1, "<p>Anyone?</p>", as: @ada)
-    assert_equal %w[/gone/eve /missing/bob /refused/cy], Array.new(3) { @service.request[:path] }.sort
-    wait_until { @app.db.execute("SELECT id FROM push_subscriptions ORDER BY id").flatten == [kept] }
-    wait_until { job_state(kept) == "failed" }
-    assert_equal %w[done done], [gone, missing].map { |id| job_state(id) }
-  end
-
-  def test_a_busy_or_broken_service_is_asked_again
-    busy = subscription(2, "busy/eve")
-    broken = subscription(3, "broken/bob")
-    [2, 3].each { |user| involve(user, "everything") }
-    say(1, "<p>Again</p>", as: @ada)
-    paths = Array.new(4) { @service.request(10)[:path] }
-    assert_equal %w[/broken/bob /broken/bob /busy/eve /busy/eve], paths.sort
-    wait_until { [job_state(busy), job_state(broken)] == %w[done done] }
-    assert_equal [[4, 2], [4, 2]], [busy, broken].map { |id| @app.db.execute("SELECT max_attempts, attempts FROM spin_jobs WHERE payload LIKE ?", ["%:#{id}"]).first }
-  end
-
-  def test_a_slow_service_does_not_hold_up_chat
-    slow = subscription(2, "slow/eve")
-    involve(2, "everything")
-    say(1, "<p>One</p>", as: @ada)
-    assert_equal "/slow/eve", @service.request[:path]
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    say(1, "<p>Two</p>", as: @ada)
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1
-    assert_equal "running", job_state(slow, "push-%-#{slow}")
-    wait_until { job_state(slow, "push-%-#{slow}") == "done" }
-  end
-
-  def test_signing_out_with_an_endpoint_removes_that_subscription
-    subscription(1, "ok/phone")
-    laptop = subscription(1, "ok/laptop")
-    assert_equal "303", request(:Delete, "/session", as: @ada, form: {"push_subscription_endpoint" => @service.url("ok/phone")}).code
-    assert_equal [laptop], @app.db.execute("SELECT id FROM push_subscriptions").flatten
-  end
-
-  def test_without_keys_there_is_no_push
-    eve = sign_in_main("eve")
-    [[:Get, "/users/me/push_subscriptions"], [:Post, "/users/me/push_subscriptions"],
-     [:Delete, "/users/me/push_subscriptions/1"], [:Post, "/users/me/push_subscriptions/1/test_notifications"]].each do |method, path|
-      assert_equal "404", request(method, path, as: eve, port: Server.port, json: {}).code, path
-    end
-    room = request(:Get, "/rooms/#{LOBBY}", as: eve, port: Server.port).body
-    refute_includes room, "vapid-public-key"
-    refute_includes room, "notifications#attemptToSubscribe"
-    refute_includes room, "push-subscription-sync"
-    assert_includes room, %(src="/rooms/#{LOBBY}/involvement")
-    keyed = request(:Get, "/rooms/1", as: @ada).body
-    assert_includes keyed, %(<meta name="vapid-public-key" content="#{VAPID_PUBLIC}">)
-    assert_includes keyed, "notifications#attemptToSubscribe"
-    # Every page posts the browser's subscription again once per session, named without its token.
-    marker = keyed[/data-push-subscription-sync-session-value="(\h{64})"/, 1]
-    refute_nil marker
-    refute_includes keyed, @ada.split("=", 2).last
-  end
-
-  private
 
   def subscribe(fields, user_agent: "Mozilla/5.0")
     request(:Post, "/users/me/push_subscriptions", as: @ada, json: {push_subscription: fields}, headers: {user_agent: user_agent})
@@ -324,22 +171,176 @@ class PushTest < CampfireTest
 
   # The Authorization header is RFC 8292's, signed with the app's key for this service.
   def assert_vapid(headers)
-    assert_equal %w[aes128gcm high 2419200], [headers["content-encoding"], headers["urgency"], headers["ttl"]]
+    expect([headers["content-encoding"], headers["urgency"], headers["ttl"]]).to eq(%w[aes128gcm high 2419200])
     token, key = headers["authorization"].match(/\Avapid t=([^,]+), k=(\S+)\z/).captures
-    assert_equal VAPID_PUBLIC, key
+    expect(key).to eq(VAPID_PUBLIC)
     head, claims, signature = token.split(".")
-    assert_equal({"typ" => "JWT", "alg" => "ES256"}, JSON.parse(SpinWebPush::Codec.from_base64url(head)))
+    expect(JSON.parse(SpinWebPush::Codec.from_base64url(head))).to eq({"typ" => "JWT", "alg" => "ES256"})
     claims = JSON.parse(SpinWebPush::Codec.from_base64url(claims))
-    assert_equal "http://127.0.0.1:#{@service.port}", claims["aud"]
-    assert_equal "mailto:ada@example.test", claims["sub"]
-    assert_in_delta Time.now.to_i + 12 * 3600, claims["exp"], 60
+    expect(claims["aud"]).to eq("http://127.0.0.1:#{@service.port}")
+    expect(claims["sub"]).to eq("mailto:ada@example.test")
+    expect(claims["exp"]).to be_within(60).of(Time.now.to_i + 12 * 3600)
     raw = SpinWebPush::Codec.from_base64url(signature)
     der = OpenSSL::ASN1::Sequence([OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[0, 32], 2)), OpenSSL::ASN1::Integer(OpenSSL::BN.new(raw[32, 32], 2))]).to_der
-    assert VAPID.verify("SHA256", der, "#{head}.#{token.split(".")[1]}")
+    expect(VAPID.verify("SHA256", der, "#{head}.#{token.split(".")[1]}")).to be_truthy
   end
 
   def wait_until(seconds = 10)
-    (seconds * 20).times { yield ? (return pass) : sleep(0.05) }
-    flunk "timed out"
+    (seconds * 20).times { yield ? (return true) : sleep(0.05) }
+    raise "timed out"
+  end
+end
+
+include PushHelpers
+
+describe "Push" do
+  before do
+    @app = PushHelpers.app
+    @service = PushService.new
+    @app.db.execute("DELETE FROM push_subscriptions")
+    @app.db.execute("UPDATE memberships SET involvement = 'mentions', connected_at = NULL")
+    @ada = sign_in("ada")
+  end
+
+  after { @service.close }
+
+  it "a browser subscribes once and only on a push service" do
+    browser = Browser.new
+    fields = {endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh_key: browser.p256dh, auth_key: browser.auth}
+    2.times { expect(subscribe(fields, user_agent: "Mozilla/5.0 (Macintosh) Firefox/140.0").code).to eq("200") }
+    expect(@app.db.execute("SELECT endpoint, user_agent FROM push_subscriptions WHERE user_id = 1")).to eq([["https://fcm.googleapis.com/fcm/send/abc", "Mozilla/5.0 (Macintosh) Firefox/140.0"]])
+    ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "https://attacker.example.com/fcm.googleapis.com",
+     "https://fcm.googleapis.com.attacker.example/x", "https://user@fcm.googleapis.com/x", ""].each do |endpoint|
+      expect(subscribe(fields.merge(endpoint: endpoint)).code).to(eq("422"), endpoint)
+    end
+    expect(subscribe(fields.merge(endpoint: "https://wns2-par02p.notify.windows.com/w/?token=x")).code).to eq("200")
+    expect(subscribe(fields.merge(p256dh_key: "BAAA")).code).to eq("422")
+    expect(subscribe(fields.merge(auth_key: "short")).code).to eq("422")
+    expect(request(:Post, "/users/me/push_subscriptions", as: @ada, json: {endpoint: "x"}).code).to eq("422")
+    expect(request(:Post, "/users/me/push_subscriptions", json: {push_subscription: fields}).code).to eq("401")
+    expect(@app.db.execute("SELECT COUNT(*) FROM push_subscriptions").flatten).to eq([2])
+  end
+
+  it "the subscriptions page lists tests and deletes" do
+    mine = subscription(1, "ok/ada")
+    theirs = subscription(2, "ok/eve")
+    page = request(:Get, "/users/me/push_subscriptions", as: @ada)
+    expect(page.code).to eq("200")
+    expect(page.body).to include(@service.url("ok/ada"))
+    expect(page.body).not_to include(@service.url("ok/eve"))
+    expect(request(:Post, "/users/me/push_subscriptions/#{mine}/test_notifications", as: @ada)["location"]).to eq("/users/me/push_subscriptions")
+    sent = @service.request
+    expect(sent[:path]).to eq("/ok/ada")
+    notification = @browsers[mine].read(sent[:body])
+    expect(notification["title"]).to eq("Campfire Test")
+    expect(notification["options"]["body"]).to match(/\A\h{8}-/)
+    expect(notification["options"]["data"]["path"]).to eq("/users/me/push_subscriptions")
+    expect(request(:Post, "/users/me/push_subscriptions/#{theirs}/test_notifications", as: @ada).code).to eq("404")
+    expect(request(:Delete, "/users/me/push_subscriptions/#{theirs}", as: @ada).code).to eq("303")
+    expect(request(:Delete, "/users/me/push_subscriptions/#{mine}", as: @ada).code).to eq("303")
+    expect(@app.db.execute("SELECT id FROM push_subscriptions").flatten).to eq([theirs])
+  end
+
+  it "a message notifies who follows everything or is mentioned and is away" do
+    subscriptions = (1..5).to_h { |user| [user, subscription(user, "ok/#{user}")] }
+    involve(2, "everything") # Eve
+    involve(4, "mentions")   # Cy, mentioned below
+    involve(5, "everything") # Dee, who has the room open
+    @app.db.execute("UPDATE memberships SET connected_at = ? WHERE user_id = 5", [now])
+    involve(3, "mentions")   # Bob, not mentioned
+    say(1, "<p>Hello #{mention(4)} and all</p>", as: @ada)
+    sent = Array.new(2) { @service.request }.sort_by { |request| request[:path] }
+    expect(@service.request(1.5)).to(be_nil, "only Eve and Cy")
+    expect(sent.map { |request| request[:path] }).to eq(["/ok/2", "/ok/4"])
+    eve = @browsers[subscriptions[2]].read(sent[0][:body])
+    expect(eve["title"]).to eq("Lobby")
+    expect(eve["options"]["body"]).to match(/\AAda: Hello .*Cy.* and all\z/)
+    data = eve["options"]["data"]
+    expect([data["path"], data["room_id"], data["badge"]]).to eq(["/rooms/1", 1, 1])
+    expect(data["at"]).to be_within(30).of(Time.now.to_f)
+    expect(eve["options"]["icon"]).to eq("/account/logo")
+    expect(@browsers[subscriptions[4]].read(sent[1][:body])["title"]).to eq("Lobby")
+    assert_vapid sent[0][:headers]
+  end
+
+  it "a direct message reaches the other person with the author as title" do
+    eve = subscription(2, "ok/eve")
+    subscription(1, "ok/ada")
+    at = Server::NOW
+    @app.db.execute("INSERT INTO rooms (id, name, type, creator_id, created_at, updated_at) VALUES (2, NULL, 'Rooms::Direct', 1, ?, ?)", [at, at])
+    [1, 2].each { |user| @app.db.execute("INSERT INTO memberships (room_id, user_id, involvement, created_at, updated_at) VALUES (2, ?, 'everything', ?, ?)", [user, at, at]) }
+    say(2, "<p>#{"word " * 60}</p>", as: @ada)
+    sent = @service.request
+    expect(@service.request(1.5)).to(be_nil, "never the author")
+    notification = @browsers[eve].read(sent[:body])
+    expect(notification["title"]).to eq("Ada")
+    expect(notification["options"]["body"].length).to eq(200)
+    expect(notification["options"]["body"].end_with?("…")).to be_truthy
+    expect(notification["options"]["data"]["path"]).to eq("/rooms/2")
+  ensure
+    @app.db.execute("DELETE FROM memberships WHERE room_id = 2")
+    @app.db.execute("DELETE FROM rooms WHERE id = 2")
+  end
+
+  it "a subscription the service forgot is deleted" do
+    gone = subscription(2, "gone/eve")
+    missing = subscription(3, "missing/bob")
+    kept = subscription(4, "refused/cy")
+    [2, 3, 4].each { |user| involve(user, "everything") }
+    say(1, "<p>Anyone?</p>", as: @ada)
+    expect(Array.new(3) { @service.request[:path] }.sort).to eq(%w[/gone/eve /missing/bob /refused/cy])
+    wait_until { @app.db.execute("SELECT id FROM push_subscriptions ORDER BY id").flatten == [kept] }
+    wait_until { job_state(kept) == "failed" }
+    expect([gone, missing].map { |id| job_state(id) }).to eq(%w[done done])
+  end
+
+  it "a busy or broken service is asked again" do
+    busy = subscription(2, "busy/eve")
+    broken = subscription(3, "broken/bob")
+    [2, 3].each { |user| involve(user, "everything") }
+    say(1, "<p>Again</p>", as: @ada)
+    paths = Array.new(4) { @service.request(10)[:path] }
+    expect(paths.sort).to eq(%w[/broken/bob /broken/bob /busy/eve /busy/eve])
+    wait_until { [job_state(busy), job_state(broken)] == %w[done done] }
+    expect([busy, broken].map { |id| @app.db.execute("SELECT max_attempts, attempts FROM spin_jobs WHERE payload LIKE ?", ["%:#{id}"]).first }).to eq([[4, 2], [4, 2]])
+  end
+
+  it "a slow service does not hold up chat" do
+    slow = subscription(2, "slow/eve")
+    involve(2, "everything")
+    say(1, "<p>One</p>", as: @ada)
+    expect(@service.request[:path]).to eq("/slow/eve")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    say(1, "<p>Two</p>", as: @ada)
+    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to(be < 1)
+    expect(job_state(slow, "push-%-#{slow}")).to eq("running")
+    wait_until { job_state(slow, "push-%-#{slow}") == "done" }
+  end
+
+  it "signing out with an endpoint removes that subscription" do
+    subscription(1, "ok/phone")
+    laptop = subscription(1, "ok/laptop")
+    expect(request(:Delete, "/session", as: @ada, form: {"push_subscription_endpoint" => @service.url("ok/phone")}).code).to eq("303")
+    expect(@app.db.execute("SELECT id FROM push_subscriptions").flatten).to eq([laptop])
+  end
+
+  it "without keys there is no push" do
+    eve = sign_in_main("eve")
+    [[:Get, "/users/me/push_subscriptions"], [:Post, "/users/me/push_subscriptions"],
+     [:Delete, "/users/me/push_subscriptions/1"], [:Post, "/users/me/push_subscriptions/1/test_notifications"]].each do |method, path|
+      expect(request(method, path, as: eve, port: Server.port, json: {}).code).to(eq("404"), path)
+    end
+    room = request(:Get, "/rooms/#{LOBBY}", as: eve, port: Server.port).body
+    expect(room).not_to include("vapid-public-key")
+    expect(room).not_to include("notifications#attemptToSubscribe")
+    expect(room).not_to include("push-subscription-sync")
+    expect(room).to include(%(src="/rooms/#{LOBBY}/involvement"))
+    keyed = request(:Get, "/rooms/1", as: @ada).body
+    expect(keyed).to include(%(<meta name="vapid-public-key" content="#{VAPID_PUBLIC}">))
+    expect(keyed).to include("notifications#attemptToSubscribe")
+    # Every page posts the browser's subscription again once per session, named without its token.
+    marker = keyed[/data-push-subscription-sync-session-value="(\h{64})"/, 1]
+    expect(marker).not_to be_nil
+    expect(keyed).not_to include(@ada.split("=", 2).last)
   end
 end

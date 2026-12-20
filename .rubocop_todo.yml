@@ -22,11 +22,11 @@ Layout/LineLength:
 # Configuration parameters: IgnoreLiteralBranches, IgnoreConstantBranches, IgnoreDuplicateElseBranch.
 Lint/DuplicateBranch:
   Exclude:
-    - 'test/rooms_test.rb'
+    - 'spec/rooms_spec.rb'
 
 Lint/IneffectiveAccessModifier:
   Exclude:
-    - 'test/security_test.rb'
+    - 'spec/security_spec.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Lint/NonAtomicFileOperation:
@@ -72,24 +72,24 @@ Metrics/PerceivedComplexity:
 Naming/MethodParameterName:
   Exclude:
     - 'campfire/store/settings.rb'
-    - 'test/bot_api_test.rb'
+    - 'spec/bot_api_spec.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/CombinableLoops:
   Exclude:
-    - 'test/cable_test.rb'
+    - 'spec/cable_spec.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/IdenticalConditionalBranches:
   Exclude:
-    - 'test/rooms_test.rb'
+    - 'spec/rooms_spec.rb'
 
 # Configuration parameters: AllowedMethods.
 # AllowedMethods: respond_to_missing?
 Style/OptionalBooleanParameter:
   Exclude:
     - 'campfire/ui/helpers.rb'
-    - 'test/templates.rb'
+    - 'spec/templates.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: Mode.
@@ -99,8 +99,8 @@ Style/StringConcatenation:
 
 Style/RescueModifier:
   Exclude:
-    - 'test/uploads_test.rb'
+    - 'spec/uploads_spec.rb'
 
 Naming/MemoizedInstanceVariableName:
   Exclude:
-    - 'test/unfurl_test.rb'
+    - 'spec/unfurl_spec.rb'

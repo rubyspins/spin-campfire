@@ -18,6 +18,12 @@ GIT
     spin-road (0.10.0)
 
 GIT
+  remote: https://github.com/rubyspins/spin-spec.git
+  revision: db98776afeae27729d9920d580209d2d1fc180fb
+  specs:
+    spin-spec (0.1.0)
+
+GIT
   remote: https://github.com/rubyspins/spin-unfurl.git
   revision: d802ca82ffcfc8d64c415ece1adf67337e0a5cac
   specs:
@@ -101,7 +107,6 @@ GEM
     lint_roller (1.1.0)
     logger (1.7.0)
     mini_portile2 (2.8.9)
-    minitest (5.27.0)
     nokogiri (1.19.7)
       mini_portile2 (~> 2.8.2)
       racc (~> 1.4)
@@ -205,7 +210,6 @@ DEPENDENCIES
   bcrypt (~> 3.1)
   debride (~> 1.13)
   flay (~> 2.13)
-  minitest (~> 5.27)
   nokogiri (~> 1.19)
   rack (~> 3.2)
   reek (~> 6.5)
@@ -217,6 +221,7 @@ DEPENDENCIES
   spin-memo!
   spin-off!
   spin-road!
+  spin-spec!
   spin-unfurl!
   spin-webpush!
   sqlite3 (~> 2.9)
@@ -255,7 +260,6 @@ CHECKSUMS
   lint_roller (1.1.0) sha256=2c0c845b632a7d172cb849cc90c1bce937a28c5c8ccccb50dfd46a485003cc87
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
-  minitest (5.27.0) sha256=2d3b17f8a36fe7801c1adcffdbc38233b938eb0b4966e97a6739055a45fa77d5
   nokogiri (1.19.7) sha256=abe94507c54cb18f872777b16bdca4aad32b1abdc4c52fe843f1c80fbdf992b8
   nokogiri (1.19.7-aarch64-linux-gnu) sha256=8f5e15d299602456406e1f03a9f3456cceb33a0722811e818d2ee2214eb4c84a
   nokogiri (1.19.7-aarch64-linux-musl) sha256=efe0c3602e6e54521bc21c681930ce5568e2d11203de17400710b2b3ca2e4cb4
@@ -287,6 +291,7 @@ CHECKSUMS
   spin-memo (0.1.0)
   spin-off (0.10.0)
   spin-road (0.10.0)
+  spin-spec (0.1.0)
   spin-unfurl (0.1.0)
   spin-webpush (0.1.0)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964

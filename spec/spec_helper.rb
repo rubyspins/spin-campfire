@@ -1,14 +1,15 @@
 # bin/test runs CRuby with frozen string literals, as Spinel has them.
 raise "run the tests with bin/test (--enable-frozen-string-literal)" unless "".frozen?
 
-require "minitest/autorun"
+require "spin_spec/autorun"
 require_relative "support/server"
 require_relative "support/cable_client"
 
 Server.start
-Minitest.after_run { Server.stop }
+SpinSpec.after_suite { Server.stop }
 
-class CampfireTest < Minitest::Test
+# What every spec calls: requests to the app, and people and messages in it.
+module CampfireHelpers
   PRIVATE = 1
   LOBBY = 2
 
@@ -25,14 +26,14 @@ class CampfireTest < Minitest::Test
     req.set_form_data(form) if form
     res = Net::HTTP.start("127.0.0.1", Server.port) { |http| http.request(req) }
     res.body&.force_encoding(Encoding::UTF_8)
-    refute_equal "500", res.code, "#{method} #{path}\n#{Server.log.lines.last(5).join}"
+    expect(res.code).not_to(eq("500"), "#{method} #{path}\n#{Server.log.lines.last(5).join}")
     res
   end
 
   # Signs in and returns the cookie to pass as `as:`.
   def sign_in(name)
     res = post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD})
-    assert_equal "302", res.code
+    expect(res.code).to eq("302")
     res["set-cookie"].split(";").first
   end
 
@@ -46,7 +47,9 @@ class CampfireTest < Minitest::Test
 
   def say(room, body, as:)
     res = post("/rooms/#{room}/messages", {"message[body]" => body}, as: as)
-    assert_equal "200", res.code, res.body
+    expect(res.code).to(eq("200"), res.body)
     res.body[/id="message_(\d+)"/, 1].to_i
   end
 end
+
+include CampfireHelpers

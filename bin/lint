@@ -7,7 +7,7 @@ export LANG=${LANG:-en_US.UTF-8}
 files=$(git ls-files 'campfire/*.rb' 'bin/*.rb' | grep -v -e '^campfire/views.rb$' -e '^campfire/ui/assets.rb$')
 status=0
 # Our gems' commits, as "repository commit" lines: CRuby and native builds must run the same code.
-pins() { grep -A1 github.com/rubyspins/ "$1" | grep -oE 'rubyspins/[a-z-]+|[0-9a-f]{40}' | paste - - | sort; }
+pins() { grep -A1 github.com/rubyspins/ "$1" | grep -oE 'rubyspins/[a-z-]+|[0-9a-f]{40}' | paste - - | grep -v spin-spec | sort; }
 echo "== pins"; diff <(pins Gemfile.lock) <(pins spin.lock) || { echo "Gemfile.lock and spin.lock differ"; status=1; }
 echo "== rubocop"; bundle exec rubocop ${1:+"$1"} || status=1
 echo "== reek"; bundle exec reek $files || status=1
