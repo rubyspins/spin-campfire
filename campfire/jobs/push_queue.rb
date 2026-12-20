@@ -23,16 +23,27 @@ module Campfire
                       "WHERE p.user_id != ? AND m.involvement IN ('everything', 'mentions') " \
                       "AND (m.connected_at IS NULL OR m.connected_at < ?) ORDER BY p.id"
 
+      INSERT_JOB = "INSERT INTO spin_jobs (key, handler, payload, payload_version, state, run_at, max_attempts, created_at, updated_at) " \
+                   "VALUES (?, ?, ?, 1, 'pending', ?, ?, ?, ?) ON CONFLICT (key) DO NOTHING"
+
       # Call it inside the transaction that makes the message, so the jobs commit with it.
       def enqueue(message_id, room_id, creator_id, html)
         return unless Campfire::Push.enabled?
-        rows = Store.rows(SUBSCRIPTIONS, [room_id, creator_id, Store::Presence.cutoff])
-        return if rows.empty?
-        mentioned = WebhookQueue.mentioned(html)
-        queue = SpinJobs::Queue.new(Store.db)
-        rows.each do |row|
-          next unless row["involvement"].to_s == "everything" || mentioned.include?(row["user_id"].to_i)
-          queue.enqueue("push-#{message_id}-#{row["id"]}", HANDLER, "message:#{message_id}:#{row["id"]}", max_attempts: ATTEMPTS)
+        db = Store.db
+        ids = []
+        mentioned = nil
+        db.each_values(SUBSCRIPTIONS, [room_id, creator_id, Store::Presence.cutoff]) do |row|
+          if row[2].to_s == "everything"
+            ids << row[0].to_i
+          else
+            mentioned ||= WebhookQueue.mentioned(html)
+            ids << row[0].to_i if mentioned.include?(row[1].to_i)
+          end
+        end
+        return if ids.empty?
+        now = Process.clock_gettime(Process::CLOCK_REALTIME, :millisecond)
+        ids.each do |sub_id|
+          db.write(INSERT_JOB, ["push-#{message_id}-#{sub_id}", HANDLER, "message:#{message_id}:#{sub_id}", now, ATTEMPTS, now, now])
         end
       end
 

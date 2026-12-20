@@ -22,12 +22,14 @@ module Campfire
       def reads(user_id) = "user:#{user_id}:reads"
       def user_rooms(user_id) = "user:#{user_id}:rooms"
 
+      def message_created(room_id, message_id, created_at)
+        message_changed(room_id, "create", message_id)
+        Road.broadcast(UNREADS, "#{room_id}:#{UI::Clock.milliseconds(created_at)}")
+      end
+
       # kind: see RoomFeed#stream_for.
       def message_changed(room_id, kind, message_id, boost_id = 0)
         Road.broadcast(messages(room_id), boost_id > 0 ? "#{kind}:#{message_id}:#{boost_id}" : "#{kind}:#{message_id}")
-        return unless kind == "create"
-        row = Store.row("SELECT created_at FROM messages WHERE id = ?", [message_id])
-        Road.broadcast(UNREADS, "#{room_id}:#{UI::Clock.milliseconds(row["created_at"].to_s)}") unless row.nil?
       end
 
       # A room was made, renamed or deleted, or other people are in it now.

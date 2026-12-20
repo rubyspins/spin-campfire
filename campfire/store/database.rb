@@ -83,13 +83,14 @@ module Campfire
     def ids(dataset, column = :id) = dataset.select_map(column).map(&:to_i)
 
     # Ids for `IN (#{IDS})`, bound as one value. Ids written into the SQL would make each list
-    # a statement of its own, and Spinoff keeps every statement it prepares until the
-    # connection closes, so memory grew with every message posted or page shown.
+    # a statement of its own, which would churn Spinoff's statement cache.
     IDS = "SELECT value FROM json_each(?)"
     def id_list(ids) = "[#{ids.map(&:to_i).join(",")}]"
 
     def row(sql, binds) = db.fetch_all(sql, binds).first
     def rows(sql, binds) = db.fetch_all(sql, binds)
+    def value(sql, binds = []) = db.single_value(sql, binds)
+    def execute(sql, binds = []) = db.write(sql, binds)
   end
 end
 

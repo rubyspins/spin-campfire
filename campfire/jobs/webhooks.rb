@@ -150,7 +150,7 @@ module Campfire
           content = Content.new(text.dup.force_encoding(Encoding::UTF_8)) { |sgid| Store::Users.mentioned_name(sgid) }
           return if content.empty?
           posted = Store::Messages.create(room_id, bot_id, "webhook-#{message_id}", content.html, content.text)
-          Cable::Live.message_changed(room_id, "create", posted.id) if posted.created
+          Cable::Live.message_created(room_id, posted.id, posted.created_at) if posted.created
         rescue Campfire::Error
           raise SpinJobs::Permanent, "reply is not valid text"
         end
@@ -173,7 +173,7 @@ module Campfire
           end
           return unless posted.created
           Media.prepare_thumbnail(posted.blob) unless posted.blob.nil?
-          Cable::Live.message_changed(room_id, "create", posted.id)
+          Cable::Live.message_created(room_id, posted.id, posted.created_at)
         end
       end
     end
