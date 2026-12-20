@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "bcrypt"
 require "securerandom"
 require_relative "database"

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "securerandom"
 require "test_helper"
 %w[vendor/road vendor/spinoff vendor/spin-jobs].each { |dir| $LOAD_PATH.unshift(File.join(Server::ROOT, dir)) }

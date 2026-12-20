@@ -35,6 +35,7 @@ To compare a page with Rails Campfire, see [test/parity/README.md](test/parity/R
 
 ## Style
 
+- No `# frozen_string_literal` comments: string literals are always frozen in Spinel, and `bin/test` and `bin/campfire-cruby` run CRuby with `--enable-frozen-string-literal`. Use `+""` for a buffer.
 - Plain `def`s, no `def self.`: a module starts with `extend self`. Route helpers go in a module above the routes, which `App` takes with `extend`.
 - Queries on one table use Spinoff: `Store[:users].where(id: id).update(name: name)`. Joins, full-text search and what runs for every delivered message stay SQL, through `Store.rows`.
 

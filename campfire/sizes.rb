@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Campfire
   # Sizes as Rails Campfire reads and writes them, for MAX_ATTACHMENT_SIZE. Loaded by the store and
   # the views alike, so it needs nothing else.

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "road/server"
 require "road/session"
 require "road/page_cache"

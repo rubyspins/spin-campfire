@@ -3,4 +3,4 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 export BUNDLE_GEMFILE="$root/Gemfile"
-exec bundle exec ruby -I"$root" -I"$root/vendor/road" -I"$root/vendor/spinoff" -I"$root/vendor/spin-jobs" "$root/bin/campfire.rb" "$@"
+exec bundle exec ruby --enable-frozen-string-literal -I"$root" -I"$root/vendor/road" -I"$root/vendor/spinoff" -I"$root/vendor/spin-jobs" "$root/bin/campfire.rb" "$@"

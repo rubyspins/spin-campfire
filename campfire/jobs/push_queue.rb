@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "securerandom"
 require "spin_jobs"
 require_relative "../push"

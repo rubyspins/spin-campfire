@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Campfire
   module Store
     # Campfire's own database at upstream b48ff19 (Rails schema version 2026_12_05_120000), so a

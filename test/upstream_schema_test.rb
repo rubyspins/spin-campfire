@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "test_helper"
 
 # Upstream Campfire's database at b48ff19: what this app makes, how it brings a 90b3300 one up to

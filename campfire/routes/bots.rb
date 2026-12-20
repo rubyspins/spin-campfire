@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "securerandom"
 require_relative "../app"
 require_relative "../content"

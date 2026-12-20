@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "road"
 require_relative "../content"
 require_relative "../tokens"

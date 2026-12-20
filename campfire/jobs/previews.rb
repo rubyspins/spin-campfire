@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "spin_jobs"
 require_relative "../cable/live"
 require_relative "../preview"
