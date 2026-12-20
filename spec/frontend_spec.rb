@@ -28,7 +28,7 @@ describe "Frontend" do
   it "the policy allows exactly the inline scripts" do
     res = get("/session/new")
     policy = res["content-security-policy"]
-    res.body.scan(%r{<script[^>]*>(.*?)</script>}m).flatten.each do |script|
+    res.body.scan(%r{<script[^>]*>(.*?)</script>}mi).flatten.each do |script|
       expect(policy).to include("'sha256-#{Digest::SHA256.base64digest(script)}'")
     end
     expect(policy).not_to match(/script-src[^;]*unsafe/)
