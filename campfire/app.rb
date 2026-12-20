@@ -28,9 +28,11 @@ module Campfire
     def current_user_id
       token = session["token"].to_s
       return 0 if token.empty?
+
       rid = req.request_id.to_s
       cached = Thread.current[:campfire_auth]
       return cached.user_id if cached && cached.request_id == rid && cached.token == token
+
       id = Store::Users.id_for_session(token)
       Thread.current[:campfire_auth] = AuthCache.new(rid, token, id)
       id
@@ -59,6 +61,7 @@ module Campfire
     # A frame opened on its own gets the bare layout, as in Rails.
     def show_frame(content)
       return html(content) unless header("turbo-frame").to_s.empty?
+
       show new_page("Campfire"), content
     end
 
@@ -121,6 +124,7 @@ module Campfire
     # site's form does not carry it.
     before do
       next unless UNSAFE.include?(request_method)
+
       site = header("sec-fetch-site").to_s
       origin = header("origin").to_s
       allowed = site.empty? ? (origin.empty? || origin == base_url) : %w[same-origin same-site].include?(site)
@@ -130,10 +134,12 @@ module Campfire
     before do
       next if PUBLIC.include?(path) || path.start_with?("/assets/") || path.start_with?("/join/") || path.start_with?("/session/transfers/")
       next if path.start_with?("/rooms/") && path.match?(BOT_API)
+
       if current_user_id.zero?
         if request_method == "GET" && path != "/cable"
           not_found! unless router.path_matched?(path) # Rails answers an unknown address before asking who you are
           redirect "/first_run" unless Store::Accounts.exists?
+
           asked = req.query_string.to_s.empty? ? path : "#{path}?#{req.query_string}"
           session["return_to"] = asked if local_path?(asked)
           redirect "/session/new"

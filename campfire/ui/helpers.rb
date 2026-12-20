@@ -119,6 +119,7 @@ module Views
   def messages_list(messages, viewer_url)
     html = +""
     return html if messages.empty?
+
     batch = MESSAGE_FRAGMENTS.begin_batch
     messages.each do |message|
       cached = MESSAGE_FRAGMENTS.lookup(batch, message, viewer_url)
@@ -145,8 +146,10 @@ module Views
 
   def message_content(message)
     return attachment_content(message.attachment) unless message.attachment.nil?
+
     sound = message.sound
     return sound_content(sound) unless sound.nil?
+
     %(<div class="lexxy-content">#{Campfire::UI::RichText.render(message.body)}</div>)
   end
 

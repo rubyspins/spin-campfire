@@ -66,14 +66,17 @@ module Campfire
       deadline = clock + DEADLINE
       link = parse(url)
       return nil if link.nil? || link.target.split("?").first.to_s.match?(FILES)
+
       page = link
       page = Link.new(link.scheme, "fxtwitter.com", link.target) if TWITTER.include?(link.host) && link.target != "/"
       response = fetch(page, "GET", deadline)
       return nil if response.nil? || response.status != 200 || response.type != "text/html"
+
       found = meta(response.body)
       title = clean(found.fetch("title", ""), MAX_TITLE)
       description = clean(found.fetch("description", ""), MAX_DESCRIPTION)
       return nil if title.empty? || description.empty?
+
       canonical = parse(found.fetch("url", ""))
       canonical = nil if !canonical.nil? && address(canonical).empty?
       image = parse(found.fetch("image", ""))
@@ -86,17 +89,21 @@ module Campfire
     # and a host name in plain ASCII or an IP address.
     def parse(url)
       return nil if url.bytesize > MAX_URL || !url.valid_encoding?
+
       m = url.strip.match(%r{\A(https?)://([^/?#\\]*)([^#]*)}i)
       return nil if m.nil?
+
       scheme = m[1].to_s.downcase
       authority = m[2].to_s
       rest = m[3].to_s
       return nil if authority.include?("@") || authority.empty?
+
       host = authority
       port = ""
       if authority.start_with?("[")
         close = authority.index("]")
         return nil if close.nil?
+
         host = authority[1, close - 1].to_s
         port = authority[(close + 1)..].to_s
         return nil unless host.match?(/\A[0-9a-fA-F:.]+\z/) && host.include?(":")
@@ -106,17 +113,21 @@ module Campfire
         port = authority[colon..].to_s
       end
       return nil unless port.empty? || port == ":" || port == ":#{PORTS.fetch(scheme)}"
+
       host = host.downcase.delete_suffix(".")
       return nil unless host.include?(":") || (host.bytesize <= 253 && host.match?(HOST))
+
       target = rest.start_with?("/") ? rest : "/#{rest}"
       target = escape(target)
       return nil if target.match?(/[\x00-\x20\x7f]/)
+
       Link.new(scheme, host, target)
     end
 
     # Bytes outside printable ASCII, percent-encoded, as browsers send them.
     def escape(text)
       return text if text.ascii_only?
+
       out = +""
       text.each_byte { |byte| out << (byte > 0x7e ? format("%%%02X", byte) : byte.chr) }
       out
@@ -129,6 +140,7 @@ module Campfire
       return nil if location.empty? || location.match?(/\A[a-z][a-z0-9+.-]*:/i)
       return parse("#{link.scheme}:#{location}") if location.start_with?("//")
       return parse("#{link.scheme}://#{link.authority}#{location}") if location.start_with?("/")
+
       path = link.target.split("?").first.to_s
       parse("#{link.scheme}://#{link.authority}#{path[0, path.rindex("/").to_i + 1]}#{location}")
     end
@@ -138,8 +150,10 @@ module Campfire
       (MAX_REDIRECTS + 1).times do
         ip = address(link)
         return nil if ip.empty?
+
         response = exchange(link, ip, verb, deadline)
         return response unless response.status >= 300 && response.status < 400 && !response.location.empty?
+
         link = follow(link, response.location)
         return nil if link.nil?
       end
@@ -158,9 +172,11 @@ module Campfire
       tested = tested(link)
       return tested.split(":").first.to_s unless tested.empty?
       return (public_address?(link.host) ? link.host : "") if link.host.include?(":") || link.host.match?(/\A[0-9.]+\z/)
+
       rows = Socket.getaddrinfo(link.host, link.port, nil, Socket::SOCK_STREAM)
       ips = rows.map { |row| row[3].to_s }.uniq
       return "" if ips.empty? || !ips.all? { |ip| public_address?(ip) }
+
       ips.first.to_s
     rescue SocketError, SystemCallError
       ""
@@ -183,6 +199,7 @@ module Campfire
 
     def public_address?(ip)
       return public_ipv6?(ip) if ip.include?(":")
+
       n = ipv4(ip)
       !n.nil? && IPV4_REFUSED.none? { |net| within?(n, net[0], net[1]) }
     end
@@ -193,6 +210,7 @@ module Campfire
     def ipv4(text)
       parts = text.split(".", -1)
       return nil unless parts.size == 4 && parts.all? { |part| part.match?(/\A\d{1,3}\z/) && part.to_i <= 255 }
+
       parts.reduce(0) { |n, part| (n << 8) | part.to_i }
     end
 
@@ -201,12 +219,14 @@ module Campfire
     def public_ipv6?(text)
       groups = ipv6(text)
       return false if groups.nil?
+
       embedded = ((groups[6] << 16) | groups[7])
       return public_address?(dotted(embedded)) if groups[0, 6] == [0, 0, 0, 0, 0, 0xffff]
       return public_address?(dotted(embedded)) if groups[0, 6] == [0x64, 0xff9b, 0, 0, 0, 0]
       return false unless (groups[0] & 0xe000) == 0x2000
       return false if groups[0] == 0x2001 && (groups[1] < 0x200 || groups[1] == 0xdb8)
       return false if groups[0] == 0x2002 || (groups[0] == 0x3fff && groups[1] < 0x1000)
+
       true
     end
 
@@ -215,12 +235,15 @@ module Campfire
     # Eight 16-bit groups, or nil. Takes "::" and a dotted quad at the end.
     def ipv6(text)
       return nil if text.include?("%") || !text.match?(/\A[0-9a-fA-F:.]+\z/) || text.scan("::").size > 1
+
       tail = []
       if text.include?(".")
         last = text.rindex(":")
         return nil if last.nil?
+
         n = ipv4(text[(last + 1)..].to_s)
         return nil if n.nil?
+
         tail = [n >> 16, n & 0xffff]
         text = text[0, last + 1].to_s
         text = text.delete_suffix(":") unless text.end_with?("::")
@@ -229,8 +252,10 @@ module Campfire
       front = halves[0].to_s.empty? ? [] : halves[0].to_s.split(":", -1)
       back = halves.size > 1 && !halves[1].to_s.empty? ? halves[1].to_s.split(":", -1) : []
       return nil unless (front + back).all? { |group| group.match?(/\A[0-9a-fA-F]{1,4}\z/) }
+
       count = front.size + back.size + tail.size
       return nil if halves.size == 1 ? count != 8 : count > 7
+
       middle = Array.new(8 - count, 0)
       front.map { |group| group.to_i(16) } + (halves.size > 1 ? middle : []) + back.map { |group| group.to_i(16) } + tail
     end
@@ -244,6 +269,7 @@ module Campfire
         name = node["property"].to_s
         name = node["name"].to_s if name.empty?
         next unless name.start_with?("og:")
+
         key = name.delete_prefix("og:")
         content = node["content"].to_s
         found[key] = content if %w[title url image description].include?(key) && !content.strip.empty?
@@ -263,6 +289,7 @@ module Campfire
     def exchange(link, ip, verb, deadline)
       left = deadline - clock
       raise Refused, "out of time" if left <= 0
+
       wire = Wire.new(TCPSocket.new(ip, connect_port(link), connect_timeout: left), deadline)
       begin
         wire.secure(link.host) if link.scheme == "https"
@@ -303,6 +330,7 @@ module Campfire
         loop do
           state = tls.connect_nonblock(exception: false)
           break unless state == :wait_readable || state == :wait_writable
+
           wait(state == :wait_writable)
         end
       end
@@ -314,6 +342,7 @@ module Campfire
             data = data.byteslice(sent, data.bytesize - sent).to_s
           else
             raise IOError, "closed" if sent.nil?
+
             wait(sent == :wait_writable)
           end
         end
@@ -338,6 +367,7 @@ module Campfire
           length = headers.fetch("content-length", "")
           limit = length.match?(/\A\d+\z/) ? length.to_i : -1
           raise Refused, "too large" if limit > MAX_BYTES
+
           while limit < 0 || @buffer.bytesize < limit
             raise Refused, "too large" if @buffer.bytesize > MAX_BYTES
             break unless more
@@ -355,8 +385,10 @@ module Campfire
           end
           size = @buffer.byteslice(0, ends).to_s.split(";").first.to_s.strip.to_i(16)
           raise Refused, "too large" if body.bytesize + size > MAX_BYTES
+
           @buffer = @buffer.byteslice(ends + 2, @buffer.bytesize - ends - 2).to_s
           return body if size == 0
+
           while @buffer.bytesize < size + 2
             raise Refused, "cut short" unless more
           end
@@ -378,6 +410,7 @@ module Campfire
         loop do
           data = @tls.nil? ? @socket.read_nonblock(16_384, exception: false) : @tls.read_nonblock(16_384, exception: false)
           return false if data.nil?
+
           if data.is_a?(String)
             @buffer << data
             return true
@@ -389,6 +422,7 @@ module Campfire
       def wait(writing)
         left = @deadline - OpenGraph.clock
         raise Refused, "out of time" if left <= 0
+
         ready = writing ? IO.select(nil, [@socket], nil, left) : IO.select([@socket], nil, nil, left)
         raise Refused, "out of time" if ready.nil?
       end

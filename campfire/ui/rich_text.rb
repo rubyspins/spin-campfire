@@ -31,6 +31,7 @@ module Campfire
 
       def render(body)
         return body if Content.plain?(body) && !body.match?(LINK)
+
         fragment = Nokogiri::HTML5.fragment(body)
         # Rails stores what the editor sent and cleans it when rendering, so its rows need this.
         Content.clean(fragment)
@@ -59,15 +60,18 @@ module Campfire
 
       def attachment(node)
         return Views.action_text_opengraph_embed(embed: embed_from(node)) if node["content-type"].to_s == EMBED
+
         id = Tokens.mentioned_user(node["sgid"].to_s)
         person = id > 0 && !@finder.nil? ? @finder.find(id) : nil
         return %(<span class="attachment attachment--missing">Missing attachment</span>) if person.nil?
+
         Views.users_mention(user: person)
       end
 
       def embed_from(node)
         filename = node["filename"].to_s
         return Embed.new(web_url(node["href"].to_s), web_url(node["url"].to_s), filename, node["caption"].to_s) unless filename.empty?
+
         og_embed(Nokogiri::HTML5.fragment(node["content"].to_s))
       end
 
@@ -90,11 +94,14 @@ module Campfire
       def web_url(value)
         match = value.match(%r{\Ahttps?://([^/?#]+)}i)
         return "" if match.nil?
+
         host = match[1].to_s.downcase
         return "" if host.include?("@") || host.include?("%")
+
         host = host.split(":").first.to_s.delete_suffix(".")
         label = host.split(".").last.to_s
         return "" unless host.include?(".") && label.match?(/[a-z]/) && !label.start_with?("0x")
+
         value
       end
 
@@ -103,6 +110,7 @@ module Campfire
       def remove_solo_link(fragment, nodes)
         embeds = nodes.select { |node| node["content-type"].to_s == EMBED }
         return unless embeds.length == 1 && solo_link?(fragment, embeds[0])
+
         divs = fragment.css("div").to_a
         if divs.empty?
           fragment.css("p").to_a.each { |node| node.remove if node.css("action-text-attachment").to_a.empty? }
@@ -131,9 +139,11 @@ module Campfire
       # The text Action Text's to_plain_text gives, as far as a lone link can tell it apart.
       def plain_text(node)
         return chomped(node.text) if node.text?
+
         name = node.name
         return "" if NO_TEXT.include?(name)
         return "\n" if name == "br"
+
         inner = node.children.to_a.map { |child| plain_text(child) }.join
         wrap = BLOCK_TEXT[name]
         wrap.nil? ? inner : "#{wrap[0]}#{chomped(inner)}#{wrap[1]}"
@@ -143,6 +153,7 @@ module Campfire
       def shown(node)
         node.children.to_a.each do |child|
           next unless child.element?
+
           shown(child)
           if SHOWN_TAGS.include?(child.name)
             strip_attributes(child)
@@ -199,6 +210,7 @@ module Campfire
 
       def address(value)
         return "http://#{value}" if value.start_with?("www.")
+
         value.include?("@") && !value.include?("://") ? "mailto:#{value}" : value
       end
     end

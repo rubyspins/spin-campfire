@@ -76,6 +76,7 @@ class PushTest < CampfireTest
       salt = body.byteslice(0, 16)
       assert_header = body.byteslice(16, 5)
       raise "record size" unless assert_header == "\x00\x00\x10\x00\x41".b
+
       server = body.byteslice(21, 65)
       sealed = body.byteslice(86, body.bytesize - 86)
       group = @key.group
@@ -89,6 +90,7 @@ class PushTest < CampfireTest
       cipher.auth_data = ""
       plain = cipher.update(sealed.byteslice(0, sealed.bytesize - 16)) + cipher.final
       raise "padding" unless plain.end_with?("\x02")
+
       JSON.parse(plain.chomp("\x02").force_encoding(Encoding::UTF_8))
     end
 

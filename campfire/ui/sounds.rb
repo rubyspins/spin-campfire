@@ -69,6 +69,7 @@ module Campfire
       # The sound a "/play name" message asks for, or nil.
       def for(plain_text)
         return nil unless plain_text.start_with?("/play ")
+
         ALL[plain_text.delete_prefix("/play ")]
       end
     end

@@ -167,6 +167,7 @@ class UnfurlTest < CampfireTest
 
   def unfurl(url, form: false)
     return call(:Post, "/unfurl_link", form: {url: url}) if form
+
     call(:Post, "/unfurl_link", body: JSON.generate(url: url), type: "application/json")
   end
 

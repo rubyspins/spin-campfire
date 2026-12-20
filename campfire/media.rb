@@ -50,6 +50,7 @@ module Campfire
     # Damaged images stay downloadable without a thumbnail.
     def analyze(path, content_type)
       return {"identified" => true} unless image_type?(content_type)
+
       image = Vips::Image.new_from_file(path)
       width = image.width
       height = image.height
@@ -72,6 +73,7 @@ module Campfire
       return existing if Store::Files.on_disk?(existing)
       return nil if name == :thumb && blob.metadata["preview"] == false
       return nil unless resizable?(blob)
+
       resize(blob, spec)
     end
 
@@ -86,6 +88,7 @@ module Campfire
         return nil
       end
       return nil unless image_type?(type) && blob.metadata["preview"] != false
+
       thumb = variant(blob, :thumb)
       note_thumbnail(blob, thumb)
       thumb
@@ -106,6 +109,7 @@ module Campfire
 
     def resizable?(blob)
       return false unless image_type?(blob.content_type) && Store::Files.on_disk?(blob)
+
       meta = blob.metadata
       width = meta["width"].to_i
       height = meta["height"].to_i
@@ -115,6 +119,7 @@ module Campfire
     def resize(blob, spec)
       image = Vips::Image.new_from_file("#{blob.path}[fail-on=error]")
       return nil unless dimensions_allowed?(image.width, image.height)
+
       resized = image.thumbnail_image(spec.width, height: spec.height, size: :down)
       Store.make_directory(Store::Files.root)
       path = File.join(Store::Files.root, "tmp_#{SecureRandom.hex(8)}.#{spec.ext}")

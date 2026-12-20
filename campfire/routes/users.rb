@@ -14,6 +14,7 @@ module Campfire
 
     def qr_text(value)
       return "" if value.bytesize > MAX_QR_VALUE
+
       padded = value.tr("-_", "+/").delete("=")
       padded += "=" * ((4 - (padded.length % 4)) % 4)
       text = padded.unpack1("m0").to_s.force_encoding(Encoding::UTF_8)
@@ -26,6 +27,7 @@ module Campfire
     def administrator!
       user = Store::Users.find(current_user_id)
       halt 403, "" if user.nil? || !user.administrator?
+
       user
     end
 
@@ -48,6 +50,7 @@ module Campfire
       save_avatar user_id
       token = Store::Settings.update_profile(user_id, changes, digest, checked, client_ip, header("user-agent").to_s)
       profile_refused CHALLENGE_WRONG if token.nil?
+
       password_changed(user_id, token) unless digest.empty?
       redirect "/users/me/profile", 303
     end
@@ -70,6 +73,7 @@ module Campfire
     def checked_name
       name = person_name
       profile_refused "Enter a name of up to 100 characters." unless name.valid_encoding? && !name.empty? && name.length <= 100
+
       name
     end
 
@@ -77,23 +81,27 @@ module Campfire
       email = person_email
       profile_refused "Enter a valid email address." unless email.valid_encoding? && email.match?(/\A[^\s@]+@[^\s@]+\z/)
       profile_refused "Someone else has that email address." if Store::Settings.email_taken?(email, user_id)
+
       email
     end
 
     def checked_bio(text)
       bio = stripped(text)
       profile_refused "Keep the bio under #{MAX_BIO} characters." unless bio.valid_encoding? && bio.length <= MAX_BIO
+
       bio
     end
 
     def checked_password(password)
       profile_refused "Use a password of up to 72 bytes." unless password.valid_encoding? && password.bytesize <= 72
+
       password
     end
 
     # A new password, or a new email address, needs the current password.
     def challenge?(password, changes, user_id)
       return true unless password.empty?
+
       changes.key?("email_address") && changes["email_address"] != Store::Settings.email(user_id)
     end
 
@@ -105,10 +113,13 @@ module Campfire
     # can't be guessed here instead.
     def password_challenge(user_id, challenge)
       profile_refused CHALLENGE_MISSING if challenge.empty?
+
       address = "profile #{client_ip}"
       profile_refused "Too many attempts. Try again in a few minutes." if Store::Users.too_many_attempts?(address)
+
       digest = Store::Settings.password_digest(user_id)
       profile_refused CHALLENGE_WRONG unless challenge.valid_encoding? && Store::Users.password?(digest, challenge)
+
       Store::Users.forget_attempt(address)
       digest
     end
@@ -149,8 +160,10 @@ module Campfire
       administrator = administrator!
       not_found! if Store::Users.find(id).nil?
       halt 422, {error: "self"} if id == administrator.id
+
       recent = Store::Settings.recent_messages(id)
       halt 422, {error: "last_administrator"} unless Store::Settings.ban(id)
+
       Cable::Live.sessions_ended(id)
       recent.each { |row| announce(row["room_id"].to_i, "delete", row["id"].to_i) }
       redirect "/users/#{id}", 303
@@ -179,6 +192,7 @@ module Campfire
       dot = value.index(".")
       user_id = dot.nil? ? 0 : Store::Settings.transferable(value[0, dot].to_i, value[dot + 1, value.length].to_s)
       halt 400, {error: "invalid_transfer"} if user_id.zero?
+
       start_session user_id
       redirect "/", 303
     end
@@ -187,6 +201,7 @@ module Campfire
     get "/qr_code/:value" do |value|
       text = qr_text(value)
       halt 400, {error: "invalid"} if text.empty?
+
       svg = ""
       begin
         svg = RQRCode::QRCode.new(text).as_svg(viewbox: true, fill: :white, color: :black)

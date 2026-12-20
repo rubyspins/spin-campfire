@@ -33,6 +33,7 @@ module Campfire
         row = Store[:users].where(email_address: email, status: ACTIVE).select(:id, :password_digest).first
         digest = row.nil? ? "" : row["password_digest"].to_s
         return nil unless password?(digest, password) && !row.nil?
+
         Credentials.new(row["id"].to_i, digest)
       end
 
@@ -146,6 +147,7 @@ module Campfire
       # The signed-in user's id, or 0. Marks the session active at most once an hour.
       def id_for_session(token)
         return 0 if token.empty?
+
         user_id = 0
         last_active = ""
         Store.db.each_values(SESSION_USER, [token]) do |row|
@@ -153,6 +155,7 @@ module Campfire
           last_active = row[1].to_s
         end
         return 0 if user_id.zero?
+
         if last_active < hour_ago
           now = Store.now
           Store.execute("UPDATE sessions SET last_active_at = ?, updated_at = ? WHERE token = ?", [now, now, token])
@@ -166,6 +169,7 @@ module Campfire
         sec = Time.now.to_i
         cached = Thread.current[:campfire_hour_ago]
         return cached.formatted if cached && cached.second == sec
+
         formatted = Time.at(sec - 3600).utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
         Thread.current[:campfire_hour_ago] = HourAgo.new(sec, formatted)
         formatted

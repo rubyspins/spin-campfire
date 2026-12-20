@@ -174,8 +174,10 @@ class PreviewTest < CampfireTest
     dirs = ENV.fetch("PATH").split(":").uniq.select { |dir| File.directory?(dir) }
     dirs.map do |dir|
       next dir unless File.exist?(File.join(dir, program))
+
       Dir.children(dir).each do |name|
         next if name == program || File.exist?(File.join(links, name))
+
         File.symlink(File.join(dir, name), File.join(links, name))
       end
       nil

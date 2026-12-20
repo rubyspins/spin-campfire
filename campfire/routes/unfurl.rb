@@ -8,8 +8,10 @@ module Campfire
     def unfurl_link
       url = form_body?(header("content-type")) ? form["url"].to_s : json_url
       halt 400, {error: "url"} if url.strip.empty?
+
       found = OpenGraph.preview(url)
       halt 204 if found.nil?
+
       json found
     end
 

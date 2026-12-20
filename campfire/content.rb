@@ -38,8 +38,10 @@ module Campfire
     # body as UTF-8, or Error when it is too large or not valid UTF-8.
     def self.checked_body(body)
       raise Error, "Message is too large" if body.to_s.bytesize > MAX_BYTES
+
       body = body.to_s.dup.force_encoding(Encoding::UTF_8)
       raise Error, "Message must use valid UTF-8" unless body.valid_encoding?
+
       body
     end
 
@@ -79,6 +81,7 @@ module Campfire
       name = attribute.name
       return ATTACHMENT_ATTRIBUTES.include?(name) if tag == "action-text-attachment"
       return safe_url?(attribute.value) if name == "href" || name == "cite"
+
       ATTRIBUTES.include?(name)
     end
 

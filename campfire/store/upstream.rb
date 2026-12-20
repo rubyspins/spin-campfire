@@ -56,6 +56,7 @@ module Campfire
       def count_triggers(db)
         names = db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'trigger'", []).map { |row| row["name"].to_s }
         return if COUNT_TRIGGERS.all? { |name| names.include?(name) }
+
         COUNT_TRIGGERS.each { |name| db.run("DROP TRIGGER IF EXISTS #{name}") }
         db.run(COUNT_BACKFILL)
         db.run(COUNT_CREATE)

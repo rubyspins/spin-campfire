@@ -29,6 +29,7 @@ module Campfire
         end
         found = @dbs[id]
         return found unless found.nil?
+
         Road.finished_threads(@dbs.keys).each { |gone| @dbs.delete(gone)&.close }
         opened = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: BUSY_TIMEOUT,
           write_lock: WRITES)
@@ -58,6 +59,7 @@ module Campfire
     # FileUtils.mkdir_p, without compiling all of fileutils into the native binary for it.
     def make_directory(dir)
       return if File.directory?(dir)
+
       make_directory(File.dirname(dir))
       Dir.mkdir(dir)
     rescue SystemCallError
@@ -117,6 +119,7 @@ if RUBY_ENGINE == "spinel"
           busy = sql.start_with?("BEGIN") && CampfireSQLiteBusy.busy?(@db)
           deadline = CampfireSQLiteBusy.deadline if busy && deadline == 0.0
           raise Spinoff::SQLiteError.for(SpinoffSQL.spinoff_db_errmsg(@db)) if !busy || CampfireSQLiteBusy.past?(deadline)
+
           sleep 0.002
         end
         self
@@ -129,6 +132,7 @@ if RUBY_ENGINE == "spinel"
             busy = CampfireSQLiteBusy.busy?(@db)
             deadline = CampfireSQLiteBusy.deadline if busy && deadline == 0.0
             raise Spinoff::SQLiteError.for(SpinoffSQL.spinoff_db_errmsg(@db)) if !busy || CampfireSQLiteBusy.past?(deadline)
+
             CampfireSQLiteBusy.sqlite3_reset(@st)
             sleep 0.002
           end

@@ -28,6 +28,7 @@ module Campfire
 
     get "/session/new" do
       redirect "/first_run" unless Store::Accounts.exists?
+
       page = new_page("Sign in")
       page.head = %(<meta name="turbo-visit-control" content="reload">)
       show page, Views.sessions_new(page: page)
@@ -39,8 +40,10 @@ module Campfire
       address = client_ip
       email = form["email_address"].to_s
       sign_in_refused 429, "Too many attempts. Try again in a few minutes.", email if Store::Users.too_many_attempts?(address)
+
       signed = Store::Users.authenticate(email, form["password"].to_s)
       sign_in_refused 401, "Wrong email address or password.", email if signed.nil?
+
       Store::Users.forget_attempt(address)
       return_to = session.delete("return_to").to_s
       start_session signed.user_id, signed.digest

@@ -48,6 +48,7 @@ module Campfire
       # first. 0 when they are in none.
       def landing_id(user_id, last_id)
         return last_id if last_id > 0 && member?(user_id, last_id)
+
         first_id("SELECT r.id FROM memberships m JOIN rooms r ON r.id = m.room_id WHERE m.user_id = ? ORDER BY r.created_at, r.id LIMIT 1", [user_id])
       end
 
@@ -75,6 +76,7 @@ module Campfire
         taken = Store.row("SELECT COUNT(DISTINCT user_id) AS total FROM memberships WHERE room_id IN (#{DIRECTS})", [user_id])["total"].to_i
         limit = FACES - taken - 1
         return [] if limit <= 0
+
         Store.rows("SELECT * FROM users WHERE status = 0 AND id != ? AND id NOT IN " \
                    "(SELECT user_id FROM memberships WHERE room_id IN (#{DIRECTS})) ORDER BY created_at, id LIMIT ?",
           [user_id, user_id, limit]).map { |row| UI::Person.from(row) }
@@ -84,6 +86,7 @@ module Campfire
       def users_by_room(room_ids)
         users = {}
         return users if room_ids.empty?
+
         Store.rows("SELECT m.room_id, u.* FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.room_id IN (#{Store::IDS}) ORDER BY m.room_id, m.user_id", [Store.id_list(room_ids)]).each do |row|
           (users[row["room_id"].to_i] ||= []) << UI::Person.from(row)
         end
@@ -158,10 +161,12 @@ module Campfire
           Store.write do
             ids = Store.ids(messages.where(room_id: room_id).limit(BATCH))
             next if ids.empty?
+
             blob_ids = Files.blob_ids_for_messages(ids)
             messages.where(id: ids).delete
           end
           break if ids.empty?
+
           Files.purge_blobs(blob_ids) unless blob_ids.empty?
         end
         Store[:rooms].where(id: room_id).delete
@@ -196,6 +201,7 @@ module Campfire
 
       def grant(room_id, user_ids, involvement)
         return if user_ids.empty?
+
         now = Store.now
         rows = user_ids.map { |id| [room_id, id, involvement, now, now] }
         Store[:memberships].import(%i[room_id user_id involvement created_at updated_at], rows)

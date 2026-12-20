@@ -19,8 +19,10 @@ module Campfire
       return found if found
       return nil unless File.file?(path)
       return nil if File.size(path) > MAX_BYTES
+
       raw = File.binread(path).freeze
       return nil if raw.bytesize > MAX_BYTES
+
       compressible = COMPRESSIBLE.any? { |prefix| type.start_with?(prefix) }
       gz = compressible && !raw.empty? ? Road::Gzip.compress(raw).freeze : ""
       entry = Entry.new(type, raw, gz)
@@ -44,6 +46,7 @@ module Campfire
       type = type_of(file)
       entry = header("range").nil? ? ASSETS.fetch("#{PUBLIC_DIR}/#{name}", type) : nil
       return public_file(name, type, FOREVER) if entry.nil?
+
       set_header "cache-control", FOREVER
       if entry.gzipped.empty?
         res.file(entry.type, entry.raw)
@@ -73,6 +76,7 @@ module Campfire
     def error_page(code)
       path = "#{PUBLIC_DIR}/#{code}.html"
       return false unless request_method == "GET" && header("turbo-frame").to_s.empty? && header("accept").to_s.include?("text/html") && File.file?(path)
+
       res.send_path("text/html; charset=utf-8", path)
       true
     end

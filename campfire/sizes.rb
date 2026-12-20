@@ -11,6 +11,7 @@ module Campfire
     def parse_size(value)
       found = value.to_s.strip.downcase.match(/\A(\d+(?:\.\d+)?) *([kmg]?b)?\z/)
       return nil if found.nil?
+
       bytes = (found[1].to_f * SIZE_UNITS.fetch(found[2].to_s, 1)).floor
       bytes > 0 ? bytes : nil
     end
@@ -19,6 +20,7 @@ module Campfire
     def max_file_bytes
       own = ENV["MAX_UPLOAD_BYTES"].to_s
       return own.to_i unless own.empty?
+
       parse_size(ENV["MAX_ATTACHMENT_SIZE"].to_s) || (25 * 1024 * 1024)
     end
 
@@ -28,6 +30,7 @@ module Campfire
 
     def human_size(bytes)
       return bytes == 1 ? "1 Byte" : "#{bytes} Bytes" if bytes < 1024
+
       unit, scale = size_unit(bytes)
       places = decimal_places(bytes, scale)
       shift = 10**places
@@ -51,12 +54,14 @@ module Campfire
     # Enough places for three significant digits.
     def decimal_places(bytes, scale)
       return 0 if bytes >= scale * 100
+
       bytes >= scale * 10 ? 1 : 2
     end
 
     # ".5" for a remainder of 50 in two places, "" when nothing is left after trailing zeros.
     def decimals(remainder, places)
       return "" if places.zero?
+
       digits = remainder.to_s.rjust(places, "0").sub(/0+\z/, "")
       digits.empty? ? "" : ".#{digits}"
     end

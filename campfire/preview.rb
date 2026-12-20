@@ -30,6 +30,7 @@ module Campfire
       existing = Store::Files.find_variant_blob(blob.id, digest)
       return existing if Store::Files.on_disk?(existing)
       return nil unless Media.previewable?(blob.content_type) && Store::Files.on_disk?(blob)
+
       Store.make_directory(Store::Files.root)
       base = File.join(Store::Files.root, "tmp_#{SecureRandom.hex(8)}")
       begin
@@ -59,8 +60,10 @@ module Campfire
     def shrink(frame, target)
       raise Failed, "no still" unless File.file?(frame)
       raise Failed, "still over #{MAX_STILL_BYTES} bytes" if File.size(frame) > MAX_STILL_BYTES
+
       image = Vips::Image.new_from_file("#{frame}[fail-on=error]")
       raise Failed, "still of #{image.width}x#{image.height}" unless Media.dimensions_allowed?(image.width, image.height)
+
       thumb = image.thumbnail_image(1200, height: 800, size: :down)
       thumb.write_to_file(target)
       Still.new(target, thumb.width, thumb.height)
@@ -79,6 +82,7 @@ module Campfire
     # The box a message draws around the still, as Rails' analyzers give a video or a PDF.
     def size(blob, still)
       return if blob.metadata["width"].to_i > 0 && blob.metadata["height"].to_i > 0
+
       updated = blob.metadata.merge("width" => still.metadata["width"].to_i, "height" => still.metadata["height"].to_i)
       Store::Files.update_metadata(blob.id, JSON.generate(updated))
     end
@@ -109,6 +113,7 @@ module Campfire
         unless done.nil?
           status = done[1]
           raise Failed, "#{name} failed" unless status.success?
+
           return
         end
         stop(name, pid) if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline

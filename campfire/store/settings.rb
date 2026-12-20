@@ -156,6 +156,7 @@ module Campfire
               address = ip.to_s.strip
               next if address.empty? || Road.proxy_address?(address)
               next if Store[:bans].where(user_id: user_id, ip_address: address).any?
+
               Store[:bans].insert(user_id: user_id, ip_address: address, created_at: now, updated_at: now)
             end
             sessions.delete
@@ -208,6 +209,7 @@ module Campfire
       def transferable(user_id, tail)
         row = person(user_id).where(status: ACTIVE).exclude(role: BOT).select(:id, :password_digest).first
         return 0 if row.nil? || Tokens.password_tail(row["password_digest"].to_s) != tail
+
         row["id"].to_i
       end
     end

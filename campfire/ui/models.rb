@@ -19,6 +19,7 @@ module Campfire
 
       def milliseconds(text)
         return 0 if text.length < 19
+
         seconds = Time.utc(text[0, 4].to_i, text[5, 2].to_i, text[8, 2].to_i, text[11, 2].to_i, text[14, 2].to_i, text[17, 2].to_i).to_i
         (seconds * 1000) + text[20, 3].to_s.ljust(3, "0").to_i
       end
@@ -76,6 +77,7 @@ module Campfire
 
       def avatar_url
         return @avatar_url unless @avatar_url.empty?
+
         @avatar_url = "/users/#{Tokens.avatar_token(@id)}/avatar?v=#{Clock.milliseconds(@updated_at)}"
       end
 
@@ -134,12 +136,14 @@ module Campfire
 
       def kind
         return "directs" if direct?
+
         @type == "Rooms::Closed" ? "closeds" : "opens"
       end
 
       # A direct room is named after the others in it.
       def display_name(viewer)
         return @name unless direct?
+
         names = others(viewer).map(&:name)
         case names.length
         when 0 then viewer.name
@@ -261,6 +265,7 @@ module Campfire
       # Which theme-color applies: the device's choice, unless the person picked a scheme.
       def theme_color_media(scheme)
         return "(prefers-color-scheme: #{scheme})" if @color_scheme.empty?
+
         @color_scheme == scheme ? "all" : "not all"
       end
 

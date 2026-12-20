@@ -31,20 +31,24 @@ module Campfire
       def enqueue(message_id, room_id, creator_id, html, direct = nil)
         targets = direct == true ? nil : mentioned(html)
         return if direct == false && targets.empty?
+
         rows = Store.rows(BOTS, [creator_id, room_id])
         return if rows.empty?
+
         bots = rows.map { |row| row["id"].to_i }
         unless rows.first["type"] == "Rooms::Direct"
           targets ||= mentioned(html)
           bots &= targets
         end
         return if bots.empty?
+
         queue = SpinJobs::Queue.new(Store.db)
         bots.each { |bot| queue.enqueue("webhook-#{message_id}-#{bot}", HANDLER, "#{message_id}:#{bot}", max_attempts: ATTEMPTS) }
       end
 
       def mentioned(html)
         return [] unless html.include?("action-text-attachment")
+
         ids = []
         Nokogiri::HTML5.fragment(html).css("action-text-attachment").each do |node|
           id = Tokens.mentioned_user(node["sgid"].to_s)

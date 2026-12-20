@@ -84,7 +84,7 @@ Layout/ArgumentAlignment:
 Layout/LineEndStringConcatenationIndentation:
   Enabled: false
 Layout/EmptyLineAfterGuardClause:
-  Enabled: false
+  Enabled: true # a blank line after anything that leaves early
 
 Naming/MethodParameterName:
   AllowedNames: [id, io, db, ip, to, as, n, a, b, x, y, s]

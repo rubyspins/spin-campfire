@@ -81,6 +81,7 @@ module Campfire
       user = new_page("").user
       room = shared_room(id)
       halt 403, "" unless user.can_administer?(room.creator_id)
+
       change = Store::Rooms.update(id, type, room_name, user.id, user_ids)
       Cable::Live.room_changed(id)
       redirect change.lost.include?(user.id) ? "/" : "/rooms/#{id}", 303
@@ -89,8 +90,10 @@ module Campfire
     def room_name
       name = form["room[name]"].to_s
       halt 422, {error: "encoding"} unless name.valid_encoding?
+
       name = name.strip
       halt 422, {error: "name"} if name.empty? || name.length > NAME_LENGTH
+
       name
     end
 
@@ -112,6 +115,7 @@ module Campfire
     get "/" do
       room_id = landing_id
       redirect "/rooms/#{room_id}" if room_id > 0
+
       page = new_page("No rooms yet")
       page.body_class = "sidebar"
       page.sidebar = Views.users_sidebars_placeholder
@@ -135,6 +139,7 @@ module Campfire
     delete "/rooms/:id(int)" do |id|
       room = member_room(id)
       halt 403, "" unless room.direct? || new_page("").user.can_administer?(room.creator_id)
+
       Store::Rooms.delete(id, current_user_id)
       Cable::Live.room_changed(id)
       redirect "/", 303
@@ -149,6 +154,7 @@ module Campfire
       member_room(id)
       value = (query["involvement"] || form["involvement"]).to_s
       halt 422, {error: "involvement"} unless UI::Room::INVOLVEMENTS.include?(value)
+
       Store::Rooms.set_involvement(current_user_id, id, value)
       Cable::Live.sidebar_changed(current_user_id, id)
       redirect "/rooms/#{id}/involvement", 303

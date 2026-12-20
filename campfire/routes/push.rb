@@ -41,9 +41,11 @@ module Campfire
       params = json_body
       fields = params.is_a?(Hash) ? params["push_subscription"] : nil
       halt 422, {error: "push_subscription"} unless fields.is_a?(Hash)
+
       posted = Subscription.new(fields["endpoint"].to_s, fields["p256dh_key"].to_s, fields["auth_key"].to_s)
       halt 422, {error: "endpoint"} unless Push.permitted_endpoint?(posted.endpoint)
       halt 422, {error: "keys"} unless Push.valid_keys?(posted.p256dh, posted.auth)
+
       posted
     end
 

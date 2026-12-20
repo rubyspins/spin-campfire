@@ -15,6 +15,7 @@ Dir["frontend/**/*.js"].sort.each do |file|
   name = file.delete_prefix("frontend/")
   target = name.sub(/\.js\z/, "-#{Digest::SHA256.file(file).hexdigest[0, 8]}.js")
   next if manifest[name] == target
+
   abort "#{file} changed: run bin/frontend" if ARGV.include?("--check")
   FileUtils.mkdir_p(File.dirname("#{ASSETS}/#{target}"))
   FileUtils.cp(file, "#{ASSETS}/#{target}")
@@ -30,6 +31,7 @@ imports = {
 }
 manifest.each_key do |name|
   next unless name.match?(%r{\A(?:initializers|lib|controllers|helpers|models|languages)/.*\.js\z})
+
   imports[name.delete_suffix(".js").delete_suffix("/index")] = name
 end
 importmap = JSON.generate(imports: imports.transform_values { |name| "/assets/#{manifest.fetch(name)}" }).gsub("<", '\\u003c')
@@ -58,6 +60,7 @@ source = <<~RUBY
 RUBY
 {OUTPUT => source, MANIFEST => "#{JSON.pretty_generate(manifest.sort.to_h)}\n"}.each do |file, text|
   next if File.exist?(file) && File.read(file) == text
+
   File.write(file, text)
   puts "wrote #{file}"
 end

@@ -294,6 +294,7 @@ class SettingsTest < CampfireTest
 
   def request(method, path, as: nil, form: nil, headers: {})
     return super if @app.nil?
+
     req = Net::HTTP.const_get(method).new(path)
     headers.each { |name, value| req[name.to_s.tr("_", "-")] = value }
     req["cookie"] = as if as

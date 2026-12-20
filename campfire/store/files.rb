@@ -27,6 +27,7 @@ module Campfire
       def root
         configured = ENV["STORAGE_PATH"].to_s
         return configured unless configured.empty?
+
         db_dir = File.dirname(Store.path)
         File.basename(db_dir) == "db" ? File.join(File.dirname(db_dir), "files") : File.join(db_dir, "files")
       end
@@ -35,6 +36,7 @@ module Campfire
 
       def path_for(key)
         raise ArgumentError, "invalid blob key" unless key.match?(VALID_KEY)
+
         File.join(root, key[0, 2], key[2, 2], key)
       end
 
@@ -57,10 +59,12 @@ module Campfire
         return "image/gif" if bytes.start_with?("GIF87a".b) || bytes.start_with?("GIF89a".b)
         return "image/webp" if bytes.bytesize >= 12 && bytes[0, 4] == "RIFF".b && bytes[8, 4] == "WEBP".b
         return "application/pdf" if bytes.start_with?("%PDF-".b)
+
         if bytes.bytesize >= 12 && bytes[4, 4] == "ftyp".b
           brand = bytes[8, 4]
           return "audio/mp4" if brand == "M4A ".b || brand == "M4B ".b
           return "video/quicktime" if brand == "qt  ".b
+
           return "video/mp4"
         end
         return "video/webm" if bytes.start_with?("\x1A\x45\xDF\xA3".b) && bytes.include?("webm".b)
@@ -70,6 +74,7 @@ module Campfire
         if bytes.start_with?("ID3".b) || (bytes.bytesize >= 2 && bytes.getbyte(0) == 0xFF && (bytes.getbyte(1) & 0xE0) == 0xE0)
           return "audio/mpeg"
         end
+
         "application/octet-stream"
       end
 
@@ -91,6 +96,7 @@ module Campfire
       def stage(upload)
         dest = nil
         raise TooLargeError, "file exceeds #{MAX_FILE_BYTES} bytes" if upload.size > MAX_FILE_BYTES
+
         key = new_key
         dest = path_for(key)
         Store.make_directory(File.dirname(dest))
@@ -136,6 +142,7 @@ module Campfire
 
       def delete_file(path)
         return if path.nil? || path.empty?
+
         File.delete(path) if File.exist?(path)
         storage = root
         dir = File.dirname(path)
@@ -203,6 +210,7 @@ module Campfire
           [id]
         )
         return nil if row.nil?
+
         Attachment.new(row["attachment_id"].to_i, row["record_id"].to_i, row["room_id"].to_i, blob_from(row))
       end
 
@@ -235,6 +243,7 @@ module Campfire
         Store.write do
           existing = find_variant_blob(blob_id, digest)
           next unless existing.nil?
+
           Store[:active_storage_variant_records].where(blob_id: blob_id, variation_digest: digest).delete
           created_id = insert_blob(staged, metadata_json)
           variant_id = Store[:active_storage_variant_records].insert(blob_id: blob_id, variation_digest: digest)
@@ -252,6 +261,7 @@ module Campfire
 
       def attachments_for_messages(message_ids, thumb_digest)
         return [] if message_ids.empty?
+
         Store.rows(
           "SELECT a.id AS attachment_id, a.record_id AS message_id, " \
           "b.id AS blob_id, b.filename, b.content_type, b.metadata, " \
@@ -266,6 +276,7 @@ module Campfire
 
       def blob_ids_for_messages(message_ids)
         return [] if message_ids.empty?
+
         Store.ids(Store[:active_storage_attachments].where(record_type: "Message", record_id: message_ids).distinct, :blob_id)
       end
 
@@ -274,10 +285,12 @@ module Campfire
       def purge_blobs(blob_ids)
         ids = blob_ids.map(&:to_i).uniq.reject { |id| id <= 0 }
         return if ids.empty?
+
         keys_to_delete = []
         Store.write do
           unreferenced = unattached(ids)
           next if unreferenced.empty?
+
           variant_ids = Store.ids(Store[:active_storage_variant_records].where(blob_id: unreferenced))
           variant_blob_ids = []
           unless variant_ids.empty?
@@ -300,6 +313,7 @@ module Campfire
       def parse_metadata(raw)
         text = raw.to_s
         return {} if text.empty?
+
         parsed = JSON.parse(text)
         parsed.is_a?(Hash) ? parsed : {}
       rescue JSON::ParserError

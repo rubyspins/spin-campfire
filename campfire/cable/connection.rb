@@ -49,13 +49,16 @@ module Campfire
       # Also ends a socket that missed the news of its session's end.
       def tick(socket)
         return unless signed_in?(socket)
+
         socket.send_text(JSON.generate({"type" => "ping", "message" => Time.now.to_i}))
       end
 
       def received(socket, data)
         return socket.close(1009) if data.bytesize > MAX_COMMAND
+
         packet = JSON.parse(data)
         return socket.close(1003) unless packet.is_a?(Hash)
+
         identifier = packet["identifier"].to_s
         case packet["command"].to_s
         when "subscribe" then subscribe(socket, identifier)
@@ -81,6 +84,7 @@ module Campfire
 
       def signed_in?(socket)
         return true if Store::Users.session?(@token)
+
         socket.send_text(JSON.generate({"type" => "disconnect", "reason" => "unauthorized", "reconnect" => false}))
         socket.close(1000)
         false
@@ -101,6 +105,7 @@ module Campfire
       def room_access_changed(socket, room_id)
         lost = @subscriptions.select { |_identifier, subscription| subscription.room_id == room_id }.keys
         return if lost.empty? || Store::Rooms.member?(@user_id, room_id)
+
         lost.each do |identifier|
           unsubscribe(socket, identifier)
           answer(socket, identifier, "reject_subscription")
@@ -109,8 +114,10 @@ module Campfire
 
       def subscribe(socket, identifier)
         return answer(socket, identifier, "confirm_subscription") if @subscriptions.key?(identifier)
+
         subscription = @subscriptions.length < MAX_SUBSCRIPTIONS ? requested(socket, identifier) : nil
         return answer(socket, identifier, "reject_subscription") if subscription.nil?
+
         @subscriptions[identifier] = subscription
         arrive(subscription) if subscription.channel == "PresenceChannel"
         answer(socket, identifier, "confirm_subscription")
@@ -120,12 +127,15 @@ module Campfire
       def requested(socket, identifier)
         params = JSON.parse(identifier)
         return nil unless params.is_a?(Hash)
+
         channel = params["channel"].to_s
         stream = Tokens.verify(params["signed_stream_name"].to_s, "stream")
         room_id = requested_room(channel, params["room_id"].to_s, stream)
         return nil if room_id.nil?
+
         in_room = ROOM_CHANNELS.include?(channel) || channel == "RoomMessagesChannel"
         return nil if in_room && !Store::Rooms.member?(@user_id, room_id)
+
         subscription = Subscription.new(channel, room_id)
         listen(socket, identifier, subscription, stream)
         subscription
@@ -192,6 +202,7 @@ module Campfire
       def unsubscribe(socket, identifier)
         subscription = @subscriptions.delete(identifier)
         return if subscription.nil?
+
         socket.unsubscribe(subscription.handle) unless subscription.handle.nil?
         leave(subscription)
       end
@@ -200,6 +211,7 @@ module Campfire
       def perform(identifier, data)
         subscription = @subscriptions[identifier]
         return if subscription.nil?
+
         params = JSON.parse(data)
         action = params.is_a?(Hash) ? params["action"].to_s : ""
         case subscription.channel
@@ -219,6 +231,7 @@ module Campfire
 
       def typing(subscription, action)
         return unless action == "start" || action == "stop"
+
         room_id = subscription.room_id
         person = Store::Users.find(@user_id)
         Live.typed(room_id, action, person) if !person.nil? && Store::Rooms.reaches?(@token, room_id)
@@ -232,6 +245,7 @@ module Campfire
 
       def leave(subscription)
         return unless subscription.present
+
         subscription.present = false
         Store::Presence.leave(@user_id, subscription.room_id)
       end
@@ -243,6 +257,7 @@ module Campfire
         person = Store::Users.find(@user_id)
         return Views.turbo_stream("remove", "list_room_#{room_id}", "") if room.nil? || person.nil? || room.involvement == "invisible"
         return Views.turbo_stream("prepend", "direct_rooms", Views.users_sidebars_rooms_direct(room: room, user: person)) if room.direct?
+
         Views.turbo_stream("prepend", "shared_rooms", Views.users_sidebars_rooms_shared(room: room))
       end
 

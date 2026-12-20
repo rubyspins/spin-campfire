@@ -25,6 +25,7 @@ module Campfire
       def finish_batch(batch)
         updates = batch.updates
         return if updates.empty?
+
         @lock.synchronize do
           updates.each { |item| @entries[item.slot] = item.entry }
         end
@@ -33,14 +34,17 @@ module Campfire
       def lookup(batch, message, base_url)
         key = key_for(message, base_url)
         return "" if key.nil?
+
         entry = batch.entries[message.id % SLOTS]
         entry.key == key ? entry.html : ""
       end
 
       def stage(batch, message, base_url, html)
         return if html.empty?
+
         key = key_for(message, base_url)
         return if key.nil?
+
         saved = build_entry(key, html)
         batch.updates << Update.new(message.id % SLOTS, saved) if saved
       end

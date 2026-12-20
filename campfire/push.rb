@@ -27,6 +27,7 @@ module Campfire
     # A browser's endpoint must be one of HOSTS over https on the usual port.
     def permitted_endpoint?(url)
       return false if url.bytesize > 2000 || !url.start_with?("https://")
+
       uri = URI(url)
       uri.scheme == "https" && uri.port == 443 && uri.userinfo.nil? && push_host?(uri.host.to_s.downcase)
     rescue URI::InvalidURIError
@@ -38,8 +39,10 @@ module Campfire
     # A browser's p256dh key is a point on the curve, its auth secret 16 bytes.
     def valid_keys?(p256dh, auth)
       return false unless decode64(auth).bytesize == 16
+
       point = decode64(p256dh)
       return false unless point.bytesize == 65 && point.getbyte(0) == 4
+
       OpenSSL::PKey::EC::Point.new(group, point)
       true
     rescue OpenSSL::PKey::EC::Point::Error, OpenSSL::PKey::PKeyError, ArgumentError
@@ -148,6 +151,7 @@ module Campfire
     # is wrong is said once at start, without the keys.
     def read_keys(public_text, private_text)
       return ["", ""] if public_text.empty? && private_text.empty?
+
       point = decode64(public_text)
       scalar = decode64(private_text)
       if point.bytesize == 65 && scalar.bytesize == 32

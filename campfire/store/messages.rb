@@ -37,6 +37,7 @@ module Campfire
       def around(room_id, id)
         message = id > 0 ? find(id) : nil
         return last_page(room_id) if message.nil? || message.room.id != room_id
+
         present(rows_before(message) + Store.rows(SELECT + "WHERE m.id = ?", [id]) + rows_after(message))
       end
 
@@ -63,6 +64,7 @@ module Campfire
       # Rows as messages, with their people, rooms and boosts loaded in a few queries.
       def present(rows)
         return [] if rows.empty?
+
         ids = Store.id_list(rows.map { |row| row["id"] })
         people = {}
         Store.rows("SELECT * FROM users WHERE id IN (SELECT creator_id FROM messages WHERE id IN (#{Store::IDS}) " \
@@ -140,6 +142,7 @@ module Campfire
           row = Store.row(RETRY, [room_id, creator_id, client_message_id])
           id = row["id"].to_i unless row.nil?
           next unless row.nil?
+
           created = true
           id = insert(room_id, creator_id, client_message_id, "", staged.filename, now)
           blob_id = Files.insert_blob(staged, metadata_json)
@@ -205,6 +208,7 @@ module Campfire
       def search(user_id, query)
         terms = match_terms(query)
         return [] if terms.empty?
+
         present(Store.rows(SELECT + "WHERE m.id IN (SELECT idx.rowid FROM message_search_index idx JOIN messages found ON found.id = idx.rowid " \
                                     "JOIN memberships mm ON mm.room_id = found.room_id WHERE mm.user_id = ? AND idx.body MATCH ? " \
                                     "ORDER BY idx.rowid DESC LIMIT 100) ORDER BY m.id", [user_id, terms]))
