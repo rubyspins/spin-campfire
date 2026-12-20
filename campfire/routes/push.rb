@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require_relative "../app"
 require_relative "../push"
 require_relative "../jobs/push_queue"

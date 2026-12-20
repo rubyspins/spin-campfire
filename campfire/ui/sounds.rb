@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Campfire's /play sounds. Copyright 37signals, LLC. MIT.
 module Campfire
   module UI

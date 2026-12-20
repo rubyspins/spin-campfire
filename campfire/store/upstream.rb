@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Campfire
   module Store
     # Upstream Campfire's migrations after 90b3300, up to b48ff19, run on a database at 90b3300

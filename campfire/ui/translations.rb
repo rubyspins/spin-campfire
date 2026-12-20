@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # From Campfire's TranslationsHelper. Copyright 37signals, LLC. MIT.
 module Campfire
   module UI

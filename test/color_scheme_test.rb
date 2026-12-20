@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "test_helper"
 
 # Upstream Campfire's light and dark mode: a choice per browser, kept in the color_scheme cookie.

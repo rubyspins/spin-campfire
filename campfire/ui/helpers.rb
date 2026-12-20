@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "road"
 require_relative "assets"
 require_relative "models"

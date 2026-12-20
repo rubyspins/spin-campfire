@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Campfire
   module UI
     # The visitor's browser and system, for the notification help.

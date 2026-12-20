@@ -1,4 +1,5 @@
-# frozen_string_literal: true
+# bin/test runs CRuby with frozen string literals, as Spinel has them.
+raise "run the tests with bin/test (--enable-frozen-string-literal)" unless "".frozen?
 
 require "minitest/autorun"
 require_relative "support/server"

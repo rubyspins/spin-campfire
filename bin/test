@@ -19,5 +19,5 @@ templates() {
 for runtime in $runtimes; do
   echo "== $runtime"
   [ "$runtime" = cruby ] || templates
-  CAMPFIRE_RUNTIME=$runtime bundle exec ruby -Itest -e 'ARGV.each { |file| require File.expand_path(file) }' "${files[@]}"
+  CAMPFIRE_RUNTIME=$runtime bundle exec ruby --enable-frozen-string-literal -Itest -e 'ARGV.each { |file| require File.expand_path(file) }' "${files[@]}"
 done
