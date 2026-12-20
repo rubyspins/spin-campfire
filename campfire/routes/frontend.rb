@@ -4,10 +4,62 @@ require "json"
 require_relative "../app"
 
 module Campfire
+  # Immutable fingerprinted files under /assets/, kept in memory once read.
+  class AssetCache
+    MAX_ENTRIES = 128
+    MAX_BYTES = 262_144
+    COMPRESSIBLE = %w[text/css text/javascript image/svg+xml application/json].freeze
+    Entry = Struct.new(:type, :raw, :gzipped)
+
+    def initialize
+      @lock = Road::Lock.new
+      @entries = {}
+    end
+
+    def fetch(path, type)
+      found = @lock.synchronize { @entries[path] }
+      return found if found
+      return nil unless File.file?(path)
+      return nil if File.size(path) > MAX_BYTES
+      raw = File.binread(path).freeze
+      return nil if raw.bytesize > MAX_BYTES
+      compressible = COMPRESSIBLE.any? { |prefix| type.start_with?(prefix) }
+      gz = compressible && !raw.empty? ? Road::Gzip.compress(raw).freeze : ""
+      entry = Entry.new(type, raw, gz)
+      @lock.synchronize do
+        @entries.delete(@entries.keys.first) if @entries.length >= MAX_ENTRIES
+        @entries[path] ||= entry
+      end
+    end
+  end
+
   module FrontendHelpers
     # Where the files in public/ are. Relative to the working directory by default.
     PUBLIC_DIR = ENV.fetch("PUBLIC_DIR", "public")
+    FOREVER = "public, max-age=31536000, immutable"
     TYPES = {"mp3" => "audio/mpeg"}.freeze
+    ASSETS = AssetCache.new
+
+    def serve_asset(file)
+      name = "assets/#{file}"
+      not_found! unless Road.safe_path?(name)
+      type = type_of(file)
+      entry = header("range").nil? ? ASSETS.fetch("#{PUBLIC_DIR}/#{name}", type) : nil
+      return public_file(name, type, FOREVER) if entry.nil?
+      set_header "cache-control", FOREVER
+      if !entry.gzipped.empty?
+        set_header "vary", "accept-encoding"
+        if Road::Gzip.accepted?(header("accept-encoding"))
+          set_header "content-encoding", "gzip"
+          res.file(entry.type, entry.gzipped)
+        else
+          res.file(entry.type, entry.raw)
+        end
+      else
+        res.file(entry.type, entry.raw)
+      end
+      nil
+    end
 
     def public_file(name, type, cache)
       not_found! unless Road.safe_path?(name)
@@ -36,12 +88,10 @@ module Campfire
   class App < Road
     extend FrontendHelpers
 
-    FOREVER = "public, max-age=31536000, immutable"
-
     not_found { error_page(404) }
     error { |_error| text("Internal Server Error") unless error_page(500) }
 
-    get("/assets/*file") { |file| public_file("assets/#{file}", type_of(file), FOREVER) }
+    get("/assets/*file") { |file| serve_asset(file) }
     get("/service-worker") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
     get("/service-worker.js") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
 
