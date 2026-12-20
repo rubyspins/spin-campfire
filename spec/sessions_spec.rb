@@ -1,3 +1,4 @@
+require "securerandom"
 require "spec_helper"
 
 module SessionsHelpers
@@ -24,6 +25,16 @@ describe "Sessions" do
     it "accepts a digest from the bcrypt gem" do
       res = get("/", as: sign_in("ada"))
       expect([res.code, res["location"]]).to eq(["302", "/rooms/1"])
+    end
+
+    # A native worker's threads once read each other's password hashes.
+    it "never mixes up people who sign in at the same time" do
+      name = "busy#{SecureRandom.hex(4)}"
+      person(name)
+      answers = Array.new(12) do |i|
+        Thread.new { post("/session", {email_address: "#{name}@example.test", password: i.even? ? Server::PASSWORD : "wrong#{i}"}, x_forwarded_for: "198.51.100.#{100 + i}").code }
+      end.map(&:value)
+      expect(answers).to eq(%w[302 401] * 6)
     end
 
     it "refuses wrong credentials" do
