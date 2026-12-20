@@ -2,7 +2,8 @@
 
 require "road/server"
 require "road/session"
-require_relative "../vendor/road/lib/road/conditional_get"
+require "road/page_cache"
+require "road/sqlite"
 require_relative "addresses"
 require_relative "store/accounts"
 require_relative "store/users"
@@ -10,6 +11,10 @@ require_relative "ui/helpers"
 require_relative "views"
 
 module Campfire
+  # What a cached page also depends on, besides its address and cookies: the layout reads
+  # the user agent, and a Turbo frame gets the page without it.
+  PAGE_VARY = ["user-agent", "turbo-frame"].freeze
+
   module Helpers
     # A path on this site, short enough for the session cookie. "//host" and "/\\host" are
     # other sites to a browser, which also drops tabs and newlines.
@@ -53,11 +58,10 @@ module Campfire
       halt 406, "" if header("accept").to_s.start_with?("text/html")
     end
 
-    # Lets the browser keep this answer and ask whether it changed. Call it last.
-    def revalidate(_shown)
+    # For a page the browser may keep and ask about again (cached_page's etag: true).
+    def revalidated
       set_header "cache-control", "private, no-cache"
-      set_header "vary", "cookie, user-agent, turbo-frame"
-      etag Tokens.signature(res.body, "etag")
+      set_header "vary", "cookie"
       nil
     end
 
@@ -88,6 +92,10 @@ module Campfire
              "base-uri 'none'; form-action 'self'"
 
     method_override
+    # Rendered pages, kept by each worker and dropped at any commit to the database
+    # (road/page_cache). CAMPFIRE_RESPONSE_CACHE_MB, as in Rails Campfire; 0 turns it off.
+    DATA_VERSION = Road::SQLiteVersion.new(Store.path)
+    page_cache(megabytes: [ENV.fetch("CAMPFIRE_RESPONSE_CACHE_MB", "64").to_i, 0].max) { DATA_VERSION.version }
     # Makes the server hand each request its socket's peer, for client_ip.
     request_ids trust_proxy: :private
     # Named like the Rails app's cookie, which clients of it look for after signing in.

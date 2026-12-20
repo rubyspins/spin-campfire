@@ -33,16 +33,19 @@ module Campfire
         redirect "/"
       end
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
-      messages = Store::Messages.around(id, message_id)
-      page = new_page(room.name)
-      page.title = room.display_name(page.user)
-      page.body_class = "sidebar"
-      page.head = Views.rooms_show_head(room: room)
-      page.nav = Views.rooms_show_nav(page: page, room: room)
-      page.sidebar = Views.users_sidebars_placeholder
-      page.footer = Views.rooms_show_composer(room: room)
-      welcome = id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
-      revalidate show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
+      cached_page(etag: true, vary: PAGE_VARY) do
+        messages = Store::Messages.around(id, message_id)
+        page = new_page(room.name)
+        page.title = room.display_name(page.user)
+        page.body_class = "sidebar"
+        page.head = Views.rooms_show_head(room: room)
+        page.nav = Views.rooms_show_nav(page: page, room: room)
+        page.sidebar = Views.users_sidebars_placeholder
+        page.footer = Views.rooms_show_composer(room: room)
+        welcome = id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
+        revalidated
+        show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
+      end
     end
 
     def room_form_page(title, back)
@@ -202,11 +205,13 @@ module Campfire
     end
 
     get "/users/me/sidebar" do
-      page = new_page("Campfire")
-      id = page.user.id
-      sidebar = Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
-      # Alone for the frame that loads it; a whole page when opened directly, as in Rails.
-      header("turbo-frame").to_s.empty? ? show(page, sidebar) : html(sidebar)
+      cached_page(vary: PAGE_VARY) do
+        page = new_page("Campfire")
+        id = page.user.id
+        sidebar = Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
+        # Alone for the frame that loads it; a whole page when opened directly, as in Rails.
+        header("turbo-frame").to_s.empty? ? show(page, sidebar) : html(sidebar)
+      end
     end
   end
 end
