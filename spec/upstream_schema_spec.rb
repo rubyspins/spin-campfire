@@ -27,8 +27,8 @@ end
 
 include UpstreamSchemaHelpers
 
-describe "Upstream schema" do
-  it "a new database is at b48ff19" do
+describe "Upstream's schema" do
+  it "is at b48ff19 in a new database" do
     db = Server.db
     expect(tables(db) & NEW_TABLES).to eq(NEW_TABLES)
     expect(triggers(db)).to eq(COUNT_TRIGGERS)
@@ -39,7 +39,7 @@ describe "Upstream schema" do
     expect(NEW_VERSIONS - db.execute("SELECT version FROM schema_migrations").flatten).to be_empty
   end
 
-  it "messages count follows posts deletes and deleted rooms" do
+  it "counts messages through posts, deletes and deleted rooms" do
     ada = sign_in("ada")
     id = post("/rooms/closeds", {"room[name]" => "Counted", "user_ids[]" => "1"}, as: ada)["location"][/\d+/].to_i
     first = say(id, "<p>one</p>", as: ada)
@@ -85,7 +85,7 @@ describe "Upstream schema" do
   end
 
   # A database Rails made at b48ff19 already has the triggers: this app leaves them as they are.
-  it "keeps the rails triggers of an upstream database" do
+  it "keeps the Rails triggers of an upstream database" do
     app = Server::Fresh.new
     db = app.db
     before = db.execute("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'messages_%'")

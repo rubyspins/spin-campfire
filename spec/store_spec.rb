@@ -15,7 +15,7 @@ end
 include StoreHelpers
 
 describe "Store" do
-  it "a new page of messages reuses the statements" do
+  it "reuses its statements for a new page of messages" do
     old_path = ENV.fetch("DATABASE_PATH", nil)
     ENV["DATABASE_PATH"] = Server.db.filename
     ada = sign_in("ada")
@@ -32,12 +32,12 @@ describe "Store" do
 
   # Every post looks for a retry inside its write transaction, so reading the whole room
   # there made posting slower as the room grew.
-  it "a retry is found without reading the room" do
+  it "finds a retry without reading the room" do
     expect(plan(Campfire::Store::Messages::RETRY)).to include("USING COVERING INDEX campfire_messages_by_client_id")
   end
 
   # What runs for a request or a message goes by an index. A list of ids is a scan of json_each.
-  it "no kept query reads a whole table" do
+  it "goes by an index in every kept query" do
     modules = [Campfire::Store::Rooms, Campfire::Store::Messages, Campfire::Store::Users, Campfire::Store::Files, Campfire::Store::Bots,
                Campfire::Jobs::WebhookQueue, Campfire::Jobs::PushQueue]
     queries = modules.flat_map { |mod| mod.constants.map { |name| ["#{mod}::#{name}", mod.const_get(name)] } }
@@ -50,7 +50,7 @@ describe "Store" do
     end
   end
 
-  it "threads take turns writing and a nested write joins" do
+  it "lets threads take turns writing, and a nested write join" do
     old_path = ENV.fetch("DATABASE_PATH", nil)
     ENV["DATABASE_PATH"] = Server.db.filename
     Server.db.execute("CREATE TABLE store_test_writes (n integer)")
@@ -73,7 +73,7 @@ describe "Store" do
     Server.db.execute("DROP TABLE IF EXISTS store_test_writes")
   end
 
-  it "sizes read as rails writes them" do
+  it "reads sizes as Rails writes them" do
     require_relative "../campfire/sizes"
     {1 => "1 Byte", 900 => "900 Bytes", 1536 => "1.5 KB", 321_536 => "314 KB", 25 * 1024 * 1024 => "25 MB",
      11_010_048 => "10.5 MB", 1_610_612_736 => "1.5 GB"}.each do |bytes, label|

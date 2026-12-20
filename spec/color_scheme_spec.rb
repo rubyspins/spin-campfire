@@ -2,7 +2,7 @@ require "spec_helper"
 
 # Upstream Campfire's light and dark mode: a choice per browser, kept in the color_scheme cookie.
 describe "Color scheme" do
-  it "the profile offers light dark and the device" do
+  it "offers light, dark and the device's on the profile" do
     page = get("/users/me/profile", as: sign_in("ada")).body
     %w[light dark auto].each { |scheme| expect(page).to include(%(value="#{scheme}")) }
     expect(page).to match(/value="auto" checked/)
@@ -10,7 +10,7 @@ describe "Color scheme" do
     expect(page).to include(%(content="#000000" media="(prefers-color-scheme: dark)" data-color-scheme="dark"))
   end
 
-  it "a picked scheme applies before any script" do
+  it "applies the picked scheme before any script runs" do
     cookie = "#{sign_in("ada")}; color_scheme=dark"
     page = get("/rooms/#{LOBBY}", as: cookie).body
     expect(page).to include(%(<html data-color-scheme="dark" data-controller="color-scheme"))

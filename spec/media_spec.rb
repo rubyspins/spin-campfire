@@ -12,7 +12,7 @@ module MediaHelpers
     body = "--#{boundary}\r\nContent-Disposition: form-data; name=\"message[attachment]\"; filename=\"#{filename}\"\r\n".b +
            "Content-Type: #{content_type}\r\n\r\n".b + data.b + "\r\n--#{boundary}--\r\n".b
     req = Net::HTTP::Post.new("/rooms/1/messages")
-    req["cookie"] = @ada
+    req["cookie"] = ada
     req["content-type"] = "multipart/form-data; boundary=#{boundary}"
     req.body = body
     res = Net::HTTP.start("127.0.0.1", Server.port) { |http| http.request(req) }
@@ -20,9 +20,9 @@ module MediaHelpers
     res.body[%r{/attachments/(\d+)}, 1].to_i.tap { |id| expect(id).to(be > 0, res.body) }
   end
 
-  def fetch(path, as: @ada, range: nil, if_range: nil) = binary(Net::HTTP::Get, path, as, range, if_range)
+  def fetch(path, as: ada, range: nil, if_range: nil) = binary(Net::HTTP::Get, path, as, range, if_range)
 
-  def head(path, as: @ada, range: nil) = binary(Net::HTTP::Head, path, as, range, nil)
+  def head(path, as: ada, range: nil) = binary(Net::HTTP::Head, path, as, range, nil)
 
   def binary(method, path, as, range, if_range)
     req = method.new(path)
@@ -37,12 +37,10 @@ end
 
 include MediaHelpers
 
-describe "Media" do
-  before do
-    @ada = sign_in("ada")
-  end
+describe "Byte ranges" do
+  let(:ada) { sign_in("ada") }
 
-  it "a range of an attachment" do
+  it "serves a range of an attachment" do
     data = sound(5000)
     id = attach(data, "song.mp3", "audio/mpeg")
     full = fetch("/attachments/#{id}?inline=1")
@@ -66,7 +64,7 @@ describe "Media" do
     expect([head.code, head["content-length"], head.body]).to eq(["206", "100", nil])
   end
 
-  it "a bad range" do
+  it "answers a bad range as Rails does" do
     id = attach(sound(5000), "song.mp3", "audio/mpeg")
     beyond = fetch("/attachments/#{id}?inline=1", range: "bytes=5000-")
     expect([beyond.code, beyond["content-range"], beyond.body.to_s]).to eq(["416", "bytes */5000", ""])
@@ -76,7 +74,7 @@ describe "Media" do
     end
   end
 
-  it "a range of a thumbnail" do
+  it "serves a range of a thumbnail" do
     id = attach(Vips::Image.black(1600, 1000).add(90).cast(:uchar).write_to_buffer(".png").b, "photo.png", "image/png")
     whole = fetch("/attachments/#{id}?variant=thumb")
     part = fetch("/attachments/#{id}?variant=thumb", range: "bytes=0-11")
@@ -84,7 +82,7 @@ describe "Media" do
     expect(part["cache-control"]).to eq("private, no-cache")
   end
 
-  it "ranges need the room" do
+  it "serves a range only to members of the room" do
     id = attach(sound(500), "song.mp3", "audio/mpeg")
     name = "mallory#{SecureRandom.hex(4)}"
     person(name)

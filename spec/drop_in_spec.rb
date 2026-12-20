@@ -21,10 +21,10 @@ end
 
 include DropInHelpers
 
-describe "Drop in" do
+describe "Replacing Rails Campfire" do
   # Without these rows Rails takes a database this app made for an empty one and its first
   # migration fails on the existing tables.
-  it "a database made here records the rails migrations" do
+  it "records Rails' migrations in a database made here" do
     app = Server::Fresh.new
     app.start
     expect(app.db.execute("SELECT version FROM schema_migrations ORDER BY version").flatten).to eq(RAILS_VERSIONS)
@@ -33,7 +33,7 @@ describe "Drop in" do
     app&.stop
   end
 
-  it "a rails database keeps its own migrations" do
+  it "keeps the migrations a Rails database already has" do
     Dir.mktmpdir("campfire") do |dir|
       path = "#{dir}/production.sqlite3"
       rails = SQLite3::Database.new(path)
@@ -53,7 +53,7 @@ describe "Drop in" do
   end
 
   # Rails Campfire's setting, with its units. 0, no limit there, keeps the default here.
-  it "max attachment size limits uploads" do
+  it "limits uploads by MAX_ATTACHMENT_SIZE" do
     app = Server::Fresh.new("MAX_ATTACHMENT_SIZE" => "1.5 KB", "DISABLE_SSL" => "true")
     digest = Server.db.execute("SELECT password_digest FROM users WHERE id = 1").flatten.first
     app.db.execute("INSERT INTO users (id, name, email_address, password_digest, created_at, updated_at) VALUES (1, 'Ada', 'ada@example.test', ?, ?, ?)", [digest, Server::NOW, Server::NOW])

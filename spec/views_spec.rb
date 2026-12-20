@@ -29,17 +29,17 @@ end
 include ViewsHelpers
 
 describe "Views" do
-  it "renders every template" do
+  it "render every template" do
     templates = Dir.chdir("#{ROOT}/views") { Dir["**/*.erb"] }.map { |file| file.delete_suffix(".erb") }
     expect(templates - pages.keys.map { |name| name.split.first }).to be_empty
   end
 
-  it "both runtimes render the same html" do
+  it "render the same HTML on both runtimes" do
     skip "compares the native run with CRuby" unless NATIVE
     ViewsHelpers.cruby.each { |name, html| expect(comparable(pages[name])).to(eq(comparable(html)), name) }
   end
 
-  it "pages are well formed" do
+  it "are well formed" do
     pages.each do |name, html|
       document = name == "layouts/application" ? Nokogiri::HTML5(html, max_errors: 20) : Nokogiri::HTML5.fragment(html, max_errors: 20)
       errors = document.errors.reject { |error| error.to_s.include?("self-closing") }
@@ -47,16 +47,16 @@ describe "Views" do
     end
   end
 
-  it "names push subscriptions as rails does" do
+  it "name push subscriptions as Rails does" do
     expect(pages["users/push_subscriptions/_push_subscription"]).to include("<strong>Safari 17.5 on iPhone</strong>")
   end
 
-  it "escapes names and cleans stored messages" do
+  it "escape names and clean stored messages" do
     all = pages.values.join
     ["Ada <Lovelace>", "<Engines>", "<nice>", "cat <1>", "A <title>", "alert(1)", "javascript:x", "</style>\" "].each { |raw| expect(all).not_to include(raw) }
   end
 
-  it "renders message bodies" do
+  it "render message bodies" do
     text = pages["messages/_message 1"]
     expect(text).to include(%(<a href="https://example.com/a?b=1&amp;c=2" target="_blank">https://example.com/a?b=1&amp;c=2</a>, or <a href="http://www.example.org"))
     expect(text).to include("<pre>https://left.alone</pre>")

@@ -102,7 +102,7 @@ module UnfurlHelpers
     end
   end
 
-  def port = @app.port
+  def port = app.port
 
   def unfurl(url, form: false)
     return call(:Post, "/unfurl_link", form: {url: url}) if form
@@ -110,7 +110,7 @@ module UnfurlHelpers
     call(:Post, "/unfurl_link", body: JSON.generate(url: url), type: "application/json")
   end
 
-  def call(method, path, form: nil, body: nil, type: nil, cookie: @cookie)
+  def call(method, path, form: nil, body: nil, type: nil, cookie: ada)
     req = Net::HTTP.const_get(method).new(path)
     req["cookie"] = cookie if cookie
     req.set_form_data(form) if form
@@ -120,26 +120,24 @@ module UnfurlHelpers
     end
     res = Net::HTTP.start("127.0.0.1", port, read_timeout: 15) { |http| http.request(req) }
     res.body&.force_encoding(Encoding::UTF_8)
-    expect(res.code).not_to(eq("500"), "#{method} #{path}\n#{@app.log.lines.last(5).join}")
+    expect(res.code).not_to(eq("500"), "#{method} #{path}\n#{app.log.lines.last(5).join}")
     res
   end
 end
 
 include UnfurlHelpers
 
-describe "Unfurl" do
-  before do
-    @app = UnfurlHelpers.app
-    @cookie ||= begin
-      res = call(:Post, "/session", form: {email_address: "ada@example.test", password: Server::PASSWORD})
-      expect(res.code).to eq("302")
-      res["set-cookie"].split(";").first
-    end
+describe "Link previews" do
+  let(:app) { UnfurlHelpers.app }
+  let(:ada) do
+    res = call(:Post, "/session", form: {email_address: "ada@example.test", password: Server::PASSWORD}, cookie: nil)
+    expect(res.code).to eq("302")
+    res["set-cookie"].split(";").first
   end
 
-  it "a page with opengraph tags" do
+  it "shows a page with OpenGraph tags" do
     res = unfurl("http://page.test/page")
-    expect(res.code).to(eq("200"), @app.log)
+    expect(res.code).to(eq("200"), app.log)
     expect(JSON.parse(res.body)).to eq({"title" => "A & B bold", "url" => "http://page.test/page", "image" => "http://img.test/logo.png",
       "description" => "Line one line two"})
     expect(JSON.parse(unfurl("http://page.test/chunked").body)["title"]).to eq("A & B bold")
@@ -147,7 +145,7 @@ describe "Unfurl" do
     expect(JSON.parse(unfurl("http://page.test/page", form: true).body)["title"]).to eq("A & B bold")
   end
 
-  it "nothing to show" do
+  it "shows nothing for anything else" do
     ["http://page.test/plain", "http://page.test/bare", "http://page.test/missing", "http://page.test/photo.jpg",
      "ftp://page.test/page", "javascript:alert(1)", "http://page.test:8080/page", "http://ada@page.test/page",
      "http://page.test/loop", "not a link"].each do |url|
@@ -155,7 +153,7 @@ describe "Unfurl" do
     end
   end
 
-  it "private addresses" do
+  it "never reaches private addresses" do
     ["http://127.0.0.1:#{port}/page", "http://10.1.2.3/", "http://169.254.169.254/latest/meta-data/", "http://0.0.0.0/",
      "http://192.168.1.1/", "http://100.64.0.1/", "http://[::1]/", "http://[fe80::1]/", "http://[fc00::1]/",
      "http://[::ffff:127.0.0.1]/", "http://[::ffff:7f00:1]/", "http://[64:ff9b::a00:1]/", "http://[2001:db8::1]/",
@@ -165,11 +163,11 @@ describe "Unfurl" do
     end
   end
 
-  it "an endless body" do
+  it "gives up on an endless body" do
     expect(unfurl("http://page.test/endless").code).to eq("204")
   end
 
-  it "a slow server holds up nobody" do
+  it "holds nobody up while a server is slow" do
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     slow = Thread.new { unfurl("http://page.test/slow") }
     sleep 0.5
@@ -180,7 +178,7 @@ describe "Unfurl" do
     expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to(be < 7)
   end
 
-  it "bad requests" do
+  it "refuses bad requests" do
     expect(unfurl("  ").code).to eq("400")
     expect(call(:Post, "/unfurl_link", body: "{", type: "application/json").code).to eq("400")
     expect(call(:Post, "/unfurl_link", body: "[]", type: "application/json").code).to eq("400")

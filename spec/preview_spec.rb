@@ -40,7 +40,7 @@ module PreviewHelpers
     body = "--#{boundary}\r\nContent-Disposition: form-data; name=\"message[attachment]\"; filename=\"#{filename}\"\r\n".b +
            "Content-Type: #{content_type}\r\n\r\n".b + data.b + "\r\n--#{boundary}--\r\n".b
     req = Net::HTTP::Post.new("/rooms/#{LOBBY}/messages")
-    req["cookie"] = @ada
+    req["cookie"] = ada
     req["content-type"] = "multipart/form-data; boundary=#{boundary}"
     req.body = body
     res = Net::HTTP.start("127.0.0.1", Server.port) { |http| http.request(req) }
@@ -52,7 +52,7 @@ module PreviewHelpers
 
   def binary(path)
     req = Net::HTTP::Get.new(path)
-    req["cookie"] = @ada
+    req["cookie"] = ada
     Net::HTTP.start("127.0.0.1", Server.port) { |http| http.request(req) }
   end
 
@@ -102,49 +102,47 @@ end
 
 include PreviewHelpers
 
-describe "Preview" do
-  before do
-    @ada = sign_in("ada")
-  end
+describe "Previews" do
+  let(:ada) { sign_in("ada") }
 
-  it "a video gets its first frame" do
+  it "shows a video's first frame" do
     id, blob = attach(video(640, 360), "clip.mp4", "video/mp4")
     still = wait_for_still(blob)
     thumb = binary("/attachments/#{id}?variant=thumb")
     expect([thumb.code, thumb["content-type"]]).to eq(["200", "image/webp"])
     expect(metadata(still).values_at("width", "height")).to eq([640, 360])
     expect(metadata(blob).values_at("width", "height")).to eq([640, 360])
-    page = get("/rooms/#{LOBBY}", as: @ada).body
+    page = get("/rooms/#{LOBBY}", as: ada).body
     expect(page).to match(%r{<video src="/attachments/#{id}\?inline=1" poster="/attachments/#{id}\?variant=thumb"})
     expect(page).to include("aspect-ratio: 640 / 360;")
   end
 
-  it "a pdf gets its first page" do
+  it "shows a PDF's first page" do
     id, blob = attach(pdf(612, 792), "letter.pdf", "application/pdf")
     still = wait_for_still(blob)
     width, height = metadata(still).values_at("width", "height")
     expect(height).to eq(800)
     expect(width).to be_within(2).of(618)
-    page = get("/rooms/#{LOBBY}", as: @ada).body
+    page = get("/rooms/#{LOBBY}", as: ada).body
     expect(page).to match(%r{<a href="/attachments/#{id}\?inline=1" class="flex" target="_blank" rel="noopener"><img src="/attachments/#{id}\?variant=thumb"})
   end
 
-  it "a huge pdf page gets a small still" do
+  it "makes a small still of a huge PDF page" do
     _, blob = attach(pdf(20_000, 20_000), "poster.pdf", "application/pdf")
     width, height = metadata(wait_for_still(blob)).values_at("width", "height")
     expect([width, height].max).to(be <= 1200)
   end
 
-  it "a damaged video stays a plain video" do
+  it "leaves a damaged video without a still" do
     id, blob = attach(video(320, 240)[0, 2000], "broken.mp4", "video/mp4")
     expect(wait_for_job("preview-#{blob}")).to eq("done")
     expect(stills(blob)).to eq(0)
     expect(Server.log.scan(%(Posted "broken.mp4" without a preview)).size).to(eq(1), Server.log.lines.last(5).join)
-    page = get("/rooms/#{LOBBY}", as: @ada).body
+    page = get("/rooms/#{LOBBY}", as: ada).body
     expect(page).to match(%r{<video src="/attachments/#{id}\?inline=1" controls})
   end
 
-  it "a second job for the same file makes nothing new" do
+  it "makes nothing new when a second job runs for the same file" do
     _, blob = attach(video(320, 240), "twice.mp4", "video/mp4")
     still = wait_for_still(blob)
     now = (Time.now.to_f * 1000).to_i
@@ -154,12 +152,12 @@ describe "Preview" do
     expect([stills(blob), variant_blob(blob)]).to eq([1, still])
   end
 
-  it "audio plays in place" do
+  it "plays audio in place" do
     id, = attach("ID3".b + Random.new(1).bytes(500), "song.mp3", "audio/mpeg")
-    expect(get("/rooms/#{LOBBY}", as: @ada).body).to match(%r{<audio src="/attachments/#{id}\?inline=1" controls preload="none"></audio>})
+    expect(get("/rooms/#{LOBBY}", as: ada).body).to match(%r{<audio src="/attachments/#{id}\?inline=1" controls preload="none"></audio>})
   end
 
-  it "without ffmpeg a video has no still" do
+  it "leaves a video without a still when ffmpeg is missing" do
     app = Server::Fresh.new("PATH" => path_without("ffmpeg"))
     db = app.db
     at = Server::NOW

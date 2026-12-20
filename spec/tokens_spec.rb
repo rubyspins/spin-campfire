@@ -13,7 +13,7 @@ end
 include TokensHelpers
 
 describe "Tokens" do
-  it "a token is valid only for its purpose and time" do
+  it "are valid only for their purpose and time" do
     expect(Tokens.verify(Tokens.generate("a:b", "stream"), "stream")).to eq("a:b")
     expect(Tokens.verify(Tokens.generate("7", "stream"), "avatar")).to be_empty
     expect(Tokens.verify(Tokens.generate("7", "avatar", Time.now.to_i - 1), "avatar")).to be_empty
@@ -21,7 +21,7 @@ describe "Tokens" do
   end
 
   # Nobody signs a mention, so it can hold anything.
-  it "a mention names a user or nobody" do
+  it "name a user or nobody in a mention" do
     expect(Tokens.mentioned_user(Tokens.mention(42))).to eq(42)
     expect(mentioned(%({"_rails":{"message":"#{base64("\x04\bI\"\xFFgid://campfire/User/12?x")}"}}))).to eq(12)
     expect(mentioned(%({"_rails":{"data":"gid://campfire/Room/3","x":"gid://campfire/User/4"}}))).to eq(0)

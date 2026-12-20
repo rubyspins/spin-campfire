@@ -43,7 +43,7 @@ include SecurityHelpers
 describe "Security" do
   # A client on the internet names any address it likes in X-Forwarded-For. Only a proxy's
   # word counts, so a wrong password can't be guessed from a new address each time.
-  it "sign in limits and bans go by the peer unless a proxy forwarded it" do
+  it "counts sign-ins and bans by the peer unless a proxy forwarded the request" do
     expect(Campfire::Addresses.client("192.0.2.2", "203.0.113.7")).to eq("192.0.2.2")
     expect(Campfire::Addresses.client("2001:db8::5", "203.0.113.7")).to eq("2001:db8::5")
     %w[127.0.0.1 ::1 10.0.0.2 172.17.0.1 192.168.1.1 fd00::1].each do |proxy|
@@ -56,7 +56,7 @@ describe "Security" do
 
   # The transfer page submits itself to its own address. One that decodes to another path
   # would let a link change a signed-in person's settings with a same-origin request.
-  it "the transfer page posts only to a transfer" do
+  it "posts the transfer page only to a transfer" do
     cookie = sign_in("eve")
     page = get("/session/transfers/..%2f..%2frooms%2f2%2finvolvement%3finvolvement%3dinvisible", as: cookie)
     expect(page.code).to eq("404")
@@ -66,7 +66,7 @@ describe "Security" do
   end
 
   # Every message goes to every subscription of everyone who follows the room.
-  it "one person keeps at most twenty push subscriptions" do
+  it "keeps at most twenty push subscriptions for a person" do
     app = SecurityHelpers.push_app
     cookie = raw_post("/session", {email_address: "ada@example.test", password: Server::PASSWORD}, port: app.port)["set-cookie"].split(";").first
     key = OpenSSL::PKey::EC.generate("prime256v1").public_key.to_octet_string(:uncompressed)
