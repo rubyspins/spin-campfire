@@ -14,17 +14,16 @@ module Campfire
       LINK = %r{https?://[^\s<>]+|\bwww\.[^\s<>]+|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b}i
       VERBATIM = %w[a pre code].freeze
       TRAILING = ".,!?;:)"
-      # What Rails lets through when it links a message's addresses: its default safe list
-      # plus the editor's formatting. Mentions keep their user id, which our script reads.
       SHOWN_TAGS = %w[a abbr acronym address b big blockquote br cite code dd del dfn div dl dt em h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p
                       pre samp small span strong sub sup time tt ul var s u table thead tbody tfoot tr th td].freeze
       SHOWN_ATTRIBUTES = %w[abbr alt cite class datetime height href lang name src title width xml:lang data-language].freeze
+      BLOCK_TEXT = {"p" => ["", "\n\n"], "h1" => ["", "\n\n"], "ul" => ["", "\n\n"], "ol" => ["", "\n\n"],
+                    "blockquote" => ["“", "”\n\n"], "div" => ["", "\n"], "li" => ["• ", "\n"]}.freeze
+      NO_TEXT = %w[action-text-attachment script style].freeze
 
       @finder = nil
-
       Embed = Struct.new(:href, :image, :title, :description)
 
-      # finder answers find(user_id) with a Person, or nil.
       def people=(finder)
         @finder = finder
       end
@@ -33,18 +32,16 @@ module Campfire
         return body if Content.plain?(body) && !body.match?(LINK)
 
         fragment = Nokogiri::HTML5.fragment(body)
-        # Rails stores what the editor sent and cleans it when rendering, so its rows need this.
         Content.clean(fragment)
         if body.include?("<action-text-attachment")
           remove_solo_link(fragment, fragment.css("action-text-attachment").to_a)
           fragment.css("action-text-attachment").to_a.each { |node| node.replace(attachment(node)) }
         end
         shown(fragment)
-        fragment.children.to_a.each { |node| autolink(node, fragment.document) } if body.match?(LINK)
+        fragment.children.to_a.each { |node| autolink(node) } if body.match?(LINK)
         fragment.to_html
       end
 
-      # The body for the editor: attachments keep their data and carry their HTML along.
       def editable(body)
         fragment = Nokogiri::HTML5.fragment(body)
         Content.clean(fragment)
@@ -63,9 +60,7 @@ module Campfire
 
         id = Tokens.mentioned_user(node["sgid"].to_s)
         person = id > 0 && !@finder.nil? ? @finder.find(id) : nil
-        return %(<span class="attachment attachment--missing">Missing attachment</span>) if person.nil?
-
-        Views.users_mention(user: person)
+        person.nil? ? %(<span class="attachment attachment--missing">Missing attachment</span>) : Views.users_mention(user: person)
       end
 
       def embed_from(node)
@@ -75,22 +70,15 @@ module Campfire
         og_embed(Nokogiri::HTML5.fragment(node["content"].to_s))
       end
 
-      # A link preview's parts, from the markup the composer stored.
       def og_embed(content)
         link = content.at_css(".og-embed__title a")
-        heading = link.nil? ? content.at_css(".og-embed__title") : link
-        Embed.new(link.nil? ? "" : web_url(link["href"].to_s), image_url(content), stripped_text(heading),
-          stripped_text(content.at_css(".og-embed__description")))
-      end
-
-      def image_url(content)
         image = content.at_css(".og-embed__image img")
-        image.nil? ? "" : web_url(image["src"].to_s)
+        Embed.new(link ? web_url(link["href"].to_s) : "", image ? web_url(image["src"].to_s) : "",
+          stripped_text(link || content.at_css(".og-embed__title")), stripped_text(content.at_css(".og-embed__description")))
       end
 
       def stripped_text(node) = node.nil? ? "" : node.text.strip
 
-      # value when it is an http(s) address with a public-looking host name, else "".
       def web_url(value)
         match = value.match(%r{\Ahttps?://([^/?#]+)}i)
         return "" if match.nil?
@@ -100,24 +88,23 @@ module Campfire
 
         host = host.split(":").first.to_s.delete_suffix(".")
         label = host.split(".").last.to_s
-        return "" unless host.include?(".") && label.match?(/[a-z]/) && !label.start_with?("0x")
-
-        value
+        host.include?(".") && label.match?(/[a-z]/) && !label.start_with?("0x") ? value : ""
       end
 
-      # A message that is only a link and its preview shows just the preview. Like Rails, the
-      # message's plain text has to be exactly the link, so a space after it keeps the link.
       def remove_solo_link(fragment, nodes)
         embeds = nodes.select { |node| node["content-type"].to_s == EMBED }
         return unless embeds.length == 1 && solo_link?(fragment, embeds[0])
 
         divs = fragment.css("div").to_a
-        if divs.empty?
-          fragment.css("p").to_a.each { |node| node.remove if node.css("action-text-attachment").to_a.empty? }
-        else
-          embed = embeds[0].dup
-          divs.each { |div| only_child(div, embed.dup) }
-        end
+        return fragment.css("p").to_a.each { |node| node.remove if node.css("action-text-attachment").to_a.empty? } if divs.empty?
+
+        embed = embeds[0].dup
+        divs.each { |div| only_child(div, embed.dup) }
+      end
+
+      def only_child(element, node)
+        element.children.to_a.each(&:remove)
+        element.add_child(node)
       end
 
       def solo_link?(fragment, embed)
@@ -126,17 +113,6 @@ module Campfire
         !url.empty? && same_page(text) == same_page(url)
       end
 
-      def only_child(element, node)
-        element.children.to_a.each(&:remove)
-        element.add_child(node)
-      end
-
-      # What wraps each block's text in Action Text's to_plain_text.
-      BLOCK_TEXT = {"p" => ["", "\n\n"], "h1" => ["", "\n\n"], "ul" => ["", "\n\n"], "ol" => ["", "\n\n"],
-                    "blockquote" => ["“", "”\n\n"], "div" => ["", "\n"], "li" => ["• ", "\n"]}.freeze
-      NO_TEXT = %w[action-text-attachment script style].freeze
-
-      # The text Action Text's to_plain_text gives, as far as a lone link can tell it apart.
       def plain_text(node)
         return chomped(node.text) if node.text?
 
@@ -149,17 +125,12 @@ module Campfire
         wrap.nil? ? inner : "#{wrap[0]}#{chomped(inner)}#{wrap[1]}"
       end
 
-      # Strips what Rails strips before it shows a message, such as link previews' wrappers.
       def shown(node)
         node.children.to_a.each do |child|
           next unless child.element?
 
           shown(child)
-          if SHOWN_TAGS.include?(child.name)
-            strip_attributes(child)
-          else
-            child.replace(child.children)
-          end
+          SHOWN_TAGS.include?(child.name) ? strip_attributes(child) : child.replace(child.children)
         end
       end
 
@@ -178,12 +149,11 @@ module Campfire
         match.nil? ? url : "https://twitter.com#{match[1]}"
       end
 
-      def autolink(node, document)
+      def autolink(node)
         if node.text?
-          text = node.text
-          node.replace(linked(text)) if text.match?(LINK)
+          node.replace(linked(node.text)) if node.text.match?(LINK)
         elsif node.element? && !VERBATIM.include?(node.name)
-          node.children.to_a.each { |child| autolink(child, document) }
+          node.children.to_a.each { |child| autolink(child) }
         end
       end
 
@@ -199,9 +169,7 @@ module Campfire
         html << Road.h(rest)
       end
 
-      # A link without the punctuation that ends the sentence around it.
-      def trimmed(found)
-        value = found
+      def trimmed(value)
         value = value.chop while !value.empty? && TRAILING.include?(value[-1])
         value
       end

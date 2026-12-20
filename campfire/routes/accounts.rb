@@ -7,8 +7,6 @@ module Campfire
   module AccountHelpers
     def save_avatar(user_id) = save_picture("user[avatar]", "User", user_id, "avatar")
 
-    # Keeps the picture sent with the form and returns whether there was one. Anything but an
-    # image is ignored.
     def save_picture(field, record_type, record_id, name)
       file = upload(field)
       return false if file.nil?
@@ -18,53 +16,44 @@ module Campfire
         Store::Files.replace_attachment(record_type, record_id, name, staged, Media.analyze(staged.path, staged.content_type))
         return true
       end
-
       Store::Files.discard(staged)
       false
     end
 
     def person_name = stripped(form["user[name]"].to_s)
     def person_email = stripped(form["user[email_address]"].to_s)
-
-    # Invalid UTF-8 is left as it is, for person_valid? to refuse.
     def stripped(value) = value.valid_encoding? ? value.strip : value
 
-    # Rails' User model: a name, an email address, and a password bcrypt can take whole.
     def person_valid?(name, email, password)
       name.valid_encoding? && email.valid_encoding? && password.valid_encoding? && !name.empty? && name.length <= 100 &&
         email.match?(/\A[^\s@]+@[^\s@]+\z/) && !password.empty? && password.bytesize <= 72
     end
 
-    def join_refused(code)
-      status code
-      show_join
-      halt
+    def finish_signup(user_id)
+      save_avatar user_id
+      start_session user_id
+      redirect "/", 303
     end
 
-    def show_first_run
-      page = new_page("Set up Campfire")
+    def show_signup(title, content, nav = "")
+      page = new_page(title)
       page.body_class = "signup"
-      show page, Views.first_runs_show
+      page.nav = nav unless nav.empty?
+      show page, content
     end
 
-    def show_join
-      page = new_page("Sign up")
-      page.body_class = "signup"
-      page.nav = Views.users_new_nav
-      show page, Views.users_new(account: page.account)
-    end
+    def show_join = show_signup("Sign up", Views.users_new(account: Store::Accounts.current), Views.users_new_nav)
   end
 
   class App < Road
     extend AccountHelpers
 
-    # Room for a photo from a phone, sent before anyone has signed in.
     MAX_AVATAR_BODY = 10 * 1024 * 1024
 
     get "/first_run" do
       redirect "/" if Store::Accounts.exists?
 
-      show_first_run
+      show_signup("Set up Campfire", Views.first_runs_show)
     end
 
     post "/first_run", max_body: MAX_AVATAR_BODY do
@@ -75,15 +64,11 @@ module Campfire
       password = form["user[password]"].to_s
       unless person_valid?(name, email, password)
         status 422
-        show_first_run
+        show_signup("Set up Campfire", Views.first_runs_show)
         halt
       end
       user_id = Store::Accounts.set_up(name, email, Store::Users.digest(password))
-      redirect "/" if user_id.zero?
-
-      save_avatar user_id
-      start_session user_id
-      redirect "/", 303
+      user_id.zero? ? redirect("/") : finish_signup(user_id)
     end
 
     get "/join/:code" do |code|
@@ -96,14 +81,18 @@ module Campfire
       name = person_name
       email = person_email
       password = form["user[password]"].to_s
-      join_refused 422 unless person_valid?(name, email, password)
-
+      unless person_valid?(name, email, password)
+        status 422
+        show_join
+        halt
+      end
       user_id = Store::Users.join(name, email, Store::Users.digest(password))
-      join_refused 409 if user_id.zero?
-
-      save_avatar user_id
-      start_session user_id
-      redirect "/", 303
+      if user_id.zero?
+        status 409
+        show_join
+        halt
+      end
+      finish_signup(user_id)
     end
   end
 end

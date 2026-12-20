@@ -17,10 +17,8 @@ module Views
   ].freeze
   BROWSERS = [["safari", "17.2"], ["chrome", "120"], ["firefox", "121"], ["opera", "104"]].freeze
   INVOLVEMENT_LABELS = {
-    "mentions" => "Notifying about @ mentions",
-    "everything" => "Notifying about all messages",
-    "nothing" => "Notifications are off",
-    "invisible" => "Notifications are off and room invisible in sidebar"
+    "mentions" => "Notifying about @ mentions", "everything" => "Notifying about all messages",
+    "nothing" => "Notifications are off", "invisible" => "Notifications are off and room invisible in sidebar"
   }.freeze
   AVATAR_COLORS = %w[
     #AF2E1B #CC6324 #3B4B59 #BFA07A #ED8008 #ED3F1C #BF1B1B #736B1E #D07B53
@@ -31,8 +29,15 @@ module Views
   DROP_ACTIONS = "dragenter->drop-target#dragenter dragover->drop-target#dragover drop->drop-target#drop"
 
   def asset(name) = Campfire::UI::Assets::PATHS.fetch(name)
+  def symbol(name, alt, size) = %(<img src="#{asset(name)}" alt="#{Road.h(alt)}" width="#{size}" height="#{size}">)
+  def account_logo(account, css = "") = %(<figure class="account-logo avatar #{css}"><img src="#{account.logo_url}" alt="Account logo" width="300" height="300"></figure>)
+  def link_back(path) = %(<a href="#{Road.h(path)}" class="btn">#{icon("arrow-left.svg", 20)}<span class="for-screen-reader">Go Back</span></a>)
+  def style_text(css) = css.gsub(%r{</style}i, "<\\/style")
+  def emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
+  def truncate(text, length) = text.length > length ? "#{text[0, length - 1]}…" : text
+  def query(text) = Road.query_component(text)
+  def attachment_content(file) = messages_attachment(file: file)
 
-  # A decorative image. attributes is trusted HTML.
   def icon(name, size = 0, css = "", attributes = "")
     html = %(<img src="#{asset(name)}" aria-hidden="true")
     html << %( width="#{size}" height="#{size}") if size > 0
@@ -40,9 +45,6 @@ module Views
     html << " " << attributes unless attributes.empty?
     html << ">"
   end
-
-  # An image that stands for a word.
-  def symbol(name, alt, size) = %(<img src="#{asset(name)}" alt="#{Road.h(alt)}" width="#{size}" height="#{size}">)
 
   def avatar(user, lazy = false)
     loading = lazy ? %( loading="lazy") : ""
@@ -70,15 +72,6 @@ module Views
       %(#{Road.h(initials)}</text></svg>)
   end
 
-  def account_logo(account, css = "")
-    %(<figure class="account-logo avatar #{css}"><img src="#{account.logo_url}" alt="Account logo" width="300" height="300"></figure>)
-  end
-
-  def link_back(path)
-    %(<a href="#{Road.h(path)}" class="btn">#{icon("arrow-left.svg", 20)}<span class="for-screen-reader">Go Back</span></a>)
-  end
-
-  # Attributes for a button that copies text.
   def copies(text)
     %(data-controller="copy-to-clipboard" data-action="copy-to-clipboard#copy" data-copy-to-clipboard-success-class="btn--success" ) +
       %(data-copy-to-clipboard-content-value="#{Road.h(text)}")
@@ -89,7 +82,6 @@ module Views
       %(data-web-share-text-value="#{Road.h(text)}" data-web-share-title-value="#{Road.h(title)}")
   end
 
-  # Attributes for a link that opens the QR code of url.
   def shows_qr_code(url)
     path = "/qr_code/#{[url].pack("m0").tr("+/", "-_")}"
     %(href="#{path}" data-lightbox-target="image" data-action="lightbox#open" data-lightbox-url-value="#{path}")
@@ -97,8 +89,8 @@ module Views
 
   def translation_button(key)
     list = +""
-    Campfire::UI::Translations::TEXTS.fetch(key).each do |pair|
-      list << "<dt>#{pair[0]}</dt><dd class=\"margin-none\">#{Road.h(pair[1])}</dd>"
+    Campfire::UI::Translations::FLAGS.zip(Campfire::UI::Translations::TEXTS.fetch(key)) do |flag, text|
+      list << "<dt>#{flag}</dt><dd class=\"margin-none\">#{Road.h(text)}</dd>"
     end
     %(<details class="position-relative" data-controller="popup" data-action="keydown.esc->popup#close toggle->popup#toggle click@document->popup#closeOnClickOutside" data-popup-orientation-top-class="popup-orientation-top">) +
       %(<summary class="btn" tabindex="-1">#{icon("globe.svg", 20, "color-icon")}<span class="for-screen-reader">Translate</span></summary>) +
@@ -109,7 +101,6 @@ module Views
     %(<turbo-cable-stream-source channel="#{channel}" signed-stream-name="#{Campfire::Tokens.generate(stream, "stream")}"></turbo-cable-stream-source>)
   end
 
-  # attributes is trusted HTML: "maintain_scroll" keeps the reader where they are.
   def turbo_stream(action, target, content, attributes = "")
     %(<turbo-stream action="#{action}" target="#{Road.h(target)}" #{attributes}><template>#{content}</template></turbo-stream>)
   end
@@ -118,20 +109,9 @@ module Views
     Campfire::UI::MessageFragments.render(messages, viewer_url) { |message| messages_message(message: message, base_url: viewer_url) }
   end
 
-  # Custom styles come from an administrator, but must not close the element.
-  def style_text(css) = css.gsub(%r{</style}i, "<\\/style")
-
-  def emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
-
-  def truncate(text, length) = text.length > length ? "#{text[0, length - 1]}…" : text
-
-  def query(text) = Road.query_component(text)
-
   def message_content(message)
     return attachment_content(message.attachment) unless message.attachment.nil?
-
-    sound = message.sound
-    return sound_content(sound) unless sound.nil?
+    return sound_content(message.sound) unless message.sound.nil?
 
     %(<div class="lexxy-content">#{Campfire::UI::RichText.render(message.body)}</div>)
   end
@@ -141,6 +121,4 @@ module Views
     %(<div class="sound" data-controller="sound" data-action="messages:play->sound#play" data-sound-url-value="#{asset("#{sound.name}.mp3")}">) +
       %(<button class="btn btn--plain" data-action="sound#play">🔊</button>#{shown}</div>)
   end
-
-  def attachment_content(file) = messages_attachment(file: file)
 end

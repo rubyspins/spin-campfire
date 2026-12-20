@@ -64,6 +64,13 @@ module Campfire
       page
     end
 
+    def back_page(title, back)
+      page = new_page(title)
+      page.back = back
+      page.nav = Views.link_back(back)
+      page
+    end
+
     def show(page, content)
       alert = session.delete("alert").to_s
       page.alert = alert if page.alert.empty?

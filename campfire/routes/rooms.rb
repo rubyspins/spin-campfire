@@ -8,12 +8,7 @@ module Campfire
     LAST_ROOM = "last_room"
     NAME_LENGTH = 100
 
-    # The room as the signed-in user sees it. 404 for everyone outside it.
-    def member_room(id)
-      room = Store::Rooms.find_for(current_user_id, id)
-      not_found! if room.nil?
-      room
-    end
+    def member_room(id) = Store::Rooms.find_for(current_user_id, id) || not_found!
 
     def shared_room(id)
       room = member_room(id)
@@ -21,7 +16,6 @@ module Campfire
       room
     end
 
-    # The room to go back to, or 0.
     def landing_id = Store::Rooms.landing_id(current_user_id, cookie(LAST_ROOM).to_s.to_i)
 
     def show_room(id, message_id)
@@ -53,25 +47,19 @@ module Campfire
       show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
     end
 
-    def room_form_page(title, back)
-      page = new_page(title)
-      page.back = back
-      page.nav = Views.link_back(back)
-      page
-    end
-
-    def allow_new_room!(page)
-      halt 403, "" if page.account.admins_create_rooms && !page.user.administrator?
-    end
+    def allow_new_room!(page) = (halt 403, "" if page.account.admins_create_rooms && !page.user.administrator?)
 
     def show_new_room(type)
-      page = room_form_page("New chat room", "/")
+      page = back_page("New chat room", "/")
       allow_new_room!(page)
       room = UI::Room.new(name: "New room", type: type, creator_id: page.user.id)
       users = Store::Users.active
-      show page,
-        type == Store::Rooms::OPEN ? Views.rooms_opens_new(page: page, room: room,
-          users: users) : Views.rooms_closeds_new(page: page, room: room, users: users)
+      view = if type == Store::Rooms::OPEN
+               Views.rooms_opens_new(page: page, room: room, users: users)
+             else
+               Views.rooms_closeds_new(page: page, room: room, users: users)
+             end
+      show page, view
     end
 
     def create_room(type)
@@ -91,6 +79,14 @@ module Campfire
       redirect change.lost.include?(user.id) ? "/" : "/rooms/#{id}", 303
     end
 
+    def delete_room(room)
+      halt 403, "" unless room.direct? || new_page("").user.can_administer?(room.creator_id)
+
+      Store::Rooms.delete(room.id, current_user_id)
+      Cable::Live.room_changed(room.id)
+      redirect "/", 303
+    end
+
     def room_name
       name = form["room[name]"].to_s
       halt 422, {error: "encoding"} unless name.valid_encoding?
@@ -101,7 +97,6 @@ module Campfire
       name
     end
 
-    # Every user_ids[] in the body and the query. form and query keep only the last one.
     def user_ids
       "#{body}&#{req.query_string}".split("&").filter_map do |pair|
         key, value = pair.split("=", 2)
@@ -113,7 +108,6 @@ module Campfire
   class App < Road
     extend RoomHelpers
 
-    # Room for a few thousand user_ids[].
     MAX_ROOM_BODY = 256 * 1024
 
     get "/" do
@@ -129,30 +123,14 @@ module Campfire
     get("/rooms") { redirect "/" }
     get("/rooms/:id(int)") { |id| show_room(id, 0) }
 
-    # /rooms/1/@23 opens the room at a message. Road's parameters are whole segments.
     get "/rooms/:id(int)/:at" do |id, at|
       not_found! unless at.match?(/\A@\d{1,18}\z/)
       show_room(id, at.delete_prefix("@").to_i)
     end
 
-    get "/rooms/:id(int)/settings" do |id|
-      room = member_room(id)
-      redirect "/rooms/#{room.kind}/#{id}/edit"
-    end
-
-    delete "/rooms/:id(int)" do |id|
-      room = member_room(id)
-      halt 403, "" unless room.direct? || new_page("").user.can_administer?(room.creator_id)
-
-      Store::Rooms.delete(id, current_user_id)
-      Cable::Live.room_changed(id)
-      redirect "/", 303
-    end
-
-    get "/rooms/:id(int)/involvement" do |id|
-      room = member_room(id)
-      show_frame Views.rooms_involvements_show(room: room)
-    end
+    get("/rooms/:id(int)/settings") { |id| redirect "/rooms/#{member_room(id).kind}/#{id}/edit" }
+    delete("/rooms/:id(int)") { |id| delete_room(member_room(id)) }
+    get("/rooms/:id(int)/involvement") { |id| show_frame Views.rooms_involvements_show(room: member_room(id)) }
 
     put "/rooms/:id(int)/involvement" do |id|
       member_room(id)
@@ -180,16 +158,15 @@ module Campfire
     get("/rooms/closeds/:id(int)") { |id| redirect "/rooms/#{id}" }
     get("/rooms/directs/:id(int)") { |id| redirect "/rooms/#{id}" }
 
-    # Either form opens for either kind of shared room: that is how one becomes the other.
     get "/rooms/opens/:id(int)/edit" do |id|
       room = shared_room(id).as(Store::Rooms::OPEN)
-      page = room_form_page("Edit settings for #{room.name}", "/rooms/#{id}")
+      page = back_page("Edit settings for #{room.name}", "/rooms/#{id}")
       show page, Views.rooms_opens_edit(page: page, room: room, users: Store::Users.active)
     end
 
     get "/rooms/closeds/:id(int)/edit" do |id|
       room = shared_room(id).as(Store::Rooms::CLOSED)
-      page = room_form_page("Edit settings for #{room.name}", "/rooms/#{id}")
+      page = back_page("Edit settings for #{room.name}", "/rooms/#{id}")
       members = Store::Rooms.member_ids(id)
       selected, unselected = Store::Users.active.partition { |person| members.include?(person.id) }
       show page, Views.rooms_closeds_edit(page: page, room: room, selected: selected, unselected: unselected)
@@ -198,7 +175,7 @@ module Campfire
     get "/rooms/directs/:id(int)/edit" do |id|
       room = member_room(id)
       not_found! unless room.direct?
-      page = room_form_page("", "/rooms/#{id}")
+      page = back_page("", "/rooms/#{id}")
       page.title = "Edit settings for #{room.display_name(page.user)}"
       show page, Views.rooms_directs_edit(page: page, room: room)
     end
@@ -207,14 +184,10 @@ module Campfire
     put("/rooms/opens/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::OPEN) }
     patch("/rooms/closeds/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::CLOSED) }
     put("/rooms/closeds/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::CLOSED) }
-
-    # Anyone in a direct room may delete it.
     delete "/rooms/directs/:id(int)" do |id|
       room = member_room(id)
       not_found! unless room.direct?
-      Store::Rooms.delete(id, current_user_id)
-      Cable::Live.room_changed(id)
-      redirect "/", 303
+      delete_room(room)
     end
 
     get "/users/me/sidebar" do
@@ -222,7 +195,6 @@ module Campfire
         page = new_page("Campfire")
         id = page.user.id
         sidebar = Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
-        # Alone for the frame that loads it; a whole page when opened directly, as in Rails.
         header("turbo-frame").to_s.empty? ? show(page, sidebar) : html(sidebar)
       end
     end

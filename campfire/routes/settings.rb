@@ -9,7 +9,6 @@ require_relative "users"
 
 module Campfire
   module SettingsHelpers
-    # The logo, the name and the room setting each come from a form of their own.
     def update_account
       administrator!
       values = form
@@ -21,15 +20,10 @@ module Campfire
       end
       setting = values["account[settings][restrict_room_creation_to_administrators]"].to_s
       Store::Settings.restrict_room_creation(setting == "true" || setting == "1") unless setting.empty?
-      save_logo
+      Store::Settings.touch_account if save_picture("account[logo]", "Account", Store::Settings.account_id, "logo")
       redirect "/account/edit", 303
     end
 
-    def save_logo
-      Store::Settings.touch_account if save_picture("account[logo]", "Account", Store::Settings.account_id, "logo")
-    end
-
-    # The form sends "member", then "administrator" when the box is ticked.
     def change_role(id)
       administrator!
       person = Store::Users.find(id)
@@ -60,23 +54,19 @@ module Campfire
 
     get("/account") { redirect "/account/edit" }
 
-    # Everyone sees the account and its people. Only administrators change them.
     get "/account/edit" do
       page = new_page("Account settings")
       page.nav = Views.accounts_edit_nav(page: page)
       page.footer = Views.accounts_edit_footer
       include_banned = page.user.administrator?
-      administrators = Store::Settings.administrators(include_banned)
       members = Store::Settings.members(include_banned, 1)
-      next_page = members.length > Store::Settings::PAGE ? 2 : 0
-      show page, Views.accounts_edit(page: page, administrators: administrators, members: members.first(Store::Settings::PAGE), next_page: next_page)
+      show page, Views.accounts_edit(page: page, administrators: Store::Settings.administrators(include_banned),
+        members: members.first(Store::Settings::PAGE), next_page: members.length > Store::Settings::PAGE ? 2 : 0)
     end
 
-    # The next page of members, for the frame at the end of the list.
     get "/account/users" do
       refuse_page_visit
-      number = query["page"].to_s.to_i
-      number = 1 if number < 1
+      number = [query["page"].to_s.to_i, 1].max
       viewer = Store::Users.find(current_user_id)
       members = Store::Settings.members(viewer.administrator?, number)
       rows = +""
@@ -116,9 +106,7 @@ module Campfire
 
     get "/account/custom_styles/edit" do
       administrator!
-      page = new_page("Custom styles")
-      page.back = "/account/edit"
-      page.nav = Views.link_back(page.back)
+      page = back_page("Custom styles", "/account/edit")
       show page, Views.accounts_custom_styles_edit(account: page.account)
     end
 

@@ -5,19 +5,14 @@ module Campfire
       SYSTEMS = {"Android" => "Android", "iPad" => "iPad", "iPhone" => "iPhone", "Macintosh" => "macOS", "Windows" => "Windows"}.freeze
       # The first that matches wins.
       BROWSERS = {
-        %r{Edge/[\d.]+\s*\z} => "Edge",
-        %r{OPR/|\AOpera} => "Opera",
-        %r{Vivaldi/} => "Vivaldi",
-        %r{(?:\A|\s)(?:Chrome|CriOS)/} => "Chrome",
-        /AppleWebKit/ => "Safari",
-        %r{\AMozilla.*Firefox/} => "Firefox"
+        %r{Edge/[\d.]+\s*\z} => "Edge", %r{OPR/|\AOpera} => "Opera", %r{Vivaldi/} => "Vivaldi",
+        %r{(?:\A|\s)(?:Chrome|CriOS)/} => "Chrome", /AppleWebKit/ => "Safari", %r{\AMozilla.*Firefox/} => "Firefox"
       }.freeze
 
       def initialize(agent) = @agent = agent.to_s
 
       def ios? = @agent.include?("iPhone") || @agent.include?("iPad")
       def android? = @agent.include?("Android")
-      def mac? = @agent.include?("Macintosh")
       def windows? = @agent.include?("Windows")
       def desktop? = !ios? && !android?
       # Like Rails, these go by the browser Rails's useragent gem names, so a new Edge counts as Chrome.
@@ -25,7 +20,6 @@ module Campfire
       def firefox? = browser.match?(/Firefox|FxiOS/)
       def chrome? = browser.include?("Chrome")
       def safari? = browser.include?("Safari")
-
       def browser = agent_browser
 
       # How Rails's useragent gem names a push subscription's browser: "Chrome 113.0.0.0 on Macintosh".
@@ -65,14 +59,12 @@ module Campfire
         first = comments.first.to_s
         return "Windows" if first.include?("Windows")
         return "" if name == "Firefox" && (first == "compatible" || first == "Mobile")
-
         return "ChromeOS" if %w[Chrome Vivaldi].include?(name) && mentions?("CrOS")
 
         %w[Chrome Vivaldi Safari Android].include?(name) && mentions?("Android") ? "Android" : first
       end
 
       def mentions?(word) = comments.any? { |part| part.include?(word) }
-
       def comments = @agent[/\(([^)]*)\)/, 1].to_s.split(";").map(&:strip)
     end
   end

@@ -11,12 +11,10 @@ module Campfire
       extend self
 
       ADMINISTRATOR = 1
+      CODE_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
       def exists? = Store[:accounts].any?
 
-      # Makes the account, its administrator and the first room, and returns the administrator's
-      # id. 0 when an account already exists. The write lock taken at the start makes a second
-      # setup wait, then see the first one's account.
       def set_up(name, email, digest)
         Store.write do
           next 0 if exists?
@@ -29,15 +27,11 @@ module Campfire
         end
       end
 
-      # Whether code is the account's join code.
       def join_code?(code)
         expected = Store[:accounts].get(:join_code).to_s
         !expected.empty? && Tokens.same?(expected, code)
       end
 
-      CODE_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-
-      # Like Rails' Account::Joinable: three groups of four letters and digits.
       def new_join_code
         code = +""
         SecureRandom.random_bytes(12).each_byte do |byte|
@@ -47,15 +41,13 @@ module Campfire
         code
       end
 
-      # The single account, or a nameless default before setup.
       def current
         row = Store[:accounts].first
         return UI::Account.new if row.nil?
 
-        account = UI::Account.new(name: row["name"].to_s, join_code: row["join_code"].to_s, custom_styles: row["custom_styles"].to_s,
-          updated_at: row["updated_at"].to_s)
+        account = UI::Account.new(name: row["name"].to_s, join_code: row["join_code"].to_s,
+          custom_styles: row["custom_styles"].to_s, updated_at: row["updated_at"].to_s)
         account.logo_attached = Store[:active_storage_attachments].where(record_type: "Account", record_id: row["id"].to_i, name: "logo").any?
-        # Forms store this as a word; Rails stores a JSON boolean.
         account.admins_create_rooms = row["settings"].to_s.match?(/"restrict_room_creation_to_administrators"\s*:\s*"?(true|1)\b/)
         add_owner(account)
       end

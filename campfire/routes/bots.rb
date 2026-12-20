@@ -12,18 +12,7 @@ module Campfire
   module BotHelpers
     MAX_WEBHOOK_URL = 2000
 
-    def bot_page(title, back)
-      page = new_page(title)
-      page.back = back
-      page.nav = Views.link_back(back)
-      page
-    end
-
-    def find_bot(id)
-      bot = Store::Bots.find(id)
-      not_found! if bot.nil?
-      bot
-    end
+    def find_bot(id) = Store::Bots.find(id) || not_found!
 
     def update_bot(id)
       administrator!
@@ -47,19 +36,12 @@ module Campfire
       name
     end
 
-    # Where jobs/webhooks.rb posts the messages this bot should hear.
     def webhook_url
-      url = person_value("user[webhook_url]")
+      url = stripped(form["user[webhook_url]"].to_s)
+      halt 422, {error: "encoding"} unless url.valid_encoding?
       halt 422, {error: "webhook_url"} unless url.empty? || (url.bytesize <= MAX_WEBHOOK_URL && url.match?(%r{\Ahttps?://[^\s]+\z}i))
 
       url
-    end
-
-    def person_value(name)
-      value = stripped(form[name].to_s)
-      halt 422, {error: "encoding"} unless value.valid_encoding?
-
-      value
     end
   end
 
@@ -67,11 +49,9 @@ module Campfire
   module BotApiHelpers
     ROLES = %w[member administrator bot].freeze
 
-    # The bot whose key this is, if it is in the room. A bearer token is tried first, as Rails does.
     def bot_in_room(room_id, key)
-      bot_id = 0
       token = header("authorization").to_s
-      bot_id = Store::Bots.authenticate(token[7, token.length].to_s.strip) if token.start_with?("Bearer ")
+      bot_id = token.start_with?("Bearer ") ? Store::Bots.authenticate(token[7, token.length].to_s.strip) : 0
       bot_id = Store::Bots.authenticate(key) if bot_id.zero?
       halt 401, {error: "unauthorized"} if bot_id.zero?
 
@@ -85,12 +65,17 @@ module Campfire
       message
     end
 
-    # The body, cleaned like a person's message.
+    def own_bot_message(room_id, key, id)
+      bot_id = bot_in_room(room_id, key)
+      message = bot_message(room_id, id)
+      halt 403, {error: "forbidden"} unless message.creator.id == bot_id
+
+      message
+    end
+
     def bot_content
       sent = body.dup.force_encoding(Encoding::UTF_8)
       halt 422, {error: "too_large"} if sent.bytesize > Content::MAX_BYTES
-
-      # 400, as Rails answers a body that isn't UTF-8.
       halt 400, {error: "encoding"} unless sent.valid_encoding?
 
       content = Content.new(sent) { |sgid| Store::Users.mentioned_name(sgid) }
@@ -99,40 +84,27 @@ module Campfire
       content
     end
 
-    # A page of 40, oldest first. Link names the next page in the same direction.
     def bot_messages(room_id, key)
       bot_in_room(room_id, key)
-      before = query["before"].to_s
-      after = query["after"].to_s
-      messages = bot_messages_page(room_id, before, after)
+      messages = messages_page(room_id) { |msg_id| bot_message(room_id, msg_id) }
       set_header "x-total-count", Store::Bots.message_count(room_id).to_s
-      unless messages.empty?
-        after.empty? ? older_link(messages.first) : newer_link(messages.last)
-      end
+      set_bot_link(messages, query["after"].to_s)
       url = base_url
       json messages.map { |message| message_json(message, url) }
     end
 
-    def bot_messages_page(room_id, before, after)
-      return Store::Messages.before(bot_message(room_id, before.to_i)) unless before.empty?
-      return Store::Messages.after(bot_message(room_id, after.to_i)) unless after.empty?
+    def set_bot_link(messages, after)
+      return if messages.empty?
 
-      Store::Messages.last_page(room_id)
-    end
-
-    def older_link(first)
-      set_header "link", %(<#{base_url}#{path}?before=#{first.id}>; rel="next") if Store::Bots.earlier?(first)
-    end
-
-    def newer_link(last)
-      set_header "link", %(<#{base_url}#{path}?after=#{last.id}>; rel="next") if Store::Bots.later?(last)
+      if after.empty?
+        set_header "link", %(<#{base_url}#{path}?before=#{messages.first.id}>; rel="next") if Store::Bots.earlier?(messages.first)
+      elsif Store::Bots.later?(messages.last)
+        set_header "link", %(<#{base_url}#{path}?after=#{messages.last.id}>; rel="next")
+      end
     end
 
     def bot_update(room_id, key, id)
-      bot_id = bot_in_room(room_id, key)
-      message = bot_message(room_id, id)
-      halt 403, {error: "forbidden"} unless message.creator.id == bot_id
-
+      own_bot_message(room_id, key, id)
       content = bot_content
       Store::Messages.update(id, content.html, content.text)
       announce(room_id, "update", id)
@@ -140,10 +112,7 @@ module Campfire
     end
 
     def bot_delete(room_id, key, id)
-      bot_id = bot_in_room(room_id, key)
-      message = bot_message(room_id, id)
-      halt 403, {error: "forbidden"} unless message.creator.id == bot_id
-
+      own_bot_message(room_id, key, id)
       Store::Messages.delete(id, room_id)
       announce(room_id, "delete", id)
       halt 204
@@ -174,24 +143,20 @@ module Campfire
       halt 204
     end
 
-    # The JSON Rails' jbuilder views write.
     def person_json(person, url)
       {"id" => person.id, "name" => person.name, "role" => ROLES[person.role].to_s, "avatar_url" => "#{url}#{person.avatar_url}"}
     end
 
     def message_json(message, url)
-      {"id" => message.id, "created_at" => json_time(message.created_at),
-       "body" => {"plain_text" => message.plain_text, "html" => message.body},
+      {"id" => message.id, "created_at" => json_time(message.created_at), "body" => {"plain_text" => message.plain_text, "html" => message.body},
        "creator" => person_json(message.creator, url), "room" => {"id" => message.room.id}, "url" => "#{url}#{message.path}"}
     end
 
     def boost_json(row, message, url)
       {"id" => row["id"].to_i, "content" => row["content"].to_s, "created_at" => json_time(row["created_at"].to_s),
-       "booster" => person_json(Store::Users.find(row["booster_id"].to_i), url),
-       "message" => {"id" => message.id, "url" => "#{url}#{message.path}"}}
+       "booster" => person_json(Store::Users.find(row["booster_id"].to_i), url), "message" => {"id" => message.id, "url" => "#{url}#{message.path}"}}
     end
 
-    # "2026-01-02 03:04:05.678901" as Rails writes times in JSON: "2026-01-02T03:04:05.678Z".
     def json_time(text) = text.length < 19 ? "" : "#{text[0, 10]}T#{text[11, 8]}.#{text[20, 3].to_s.ljust(3, "0")}Z"
   end
 
@@ -201,25 +166,24 @@ module Campfire
 
     get "/account/bots" do
       administrator!
-      page = bot_page("Chat bots", "/account/edit")
+      page = back_page("Chat bots", "/account/edit")
       show page, Views.accounts_bots_index(bots: Store::Bots.all, base_url: page.base_url)
     end
 
     get "/account/bots/new" do
       administrator!
-      show bot_page("New chat bot", "/account/bots"), Views.accounts_bots_new(bot: UI::Person.new(role: UI::Person::BOT))
+      show back_page("New chat bot", "/account/bots"), Views.accounts_bots_new(bot: UI::Person.new(role: UI::Person::BOT))
     end
 
     post "/account/bots", max_body: MAX_AVATAR_BODY do
       administrator!
-      id = Store::Bots.create(bot_name, webhook_url)
-      save_avatar id
+      save_avatar Store::Bots.create(bot_name, webhook_url)
       redirect "/account/bots", 303
     end
 
     get "/account/bots/:id(int)/edit" do |id|
       administrator!
-      show bot_page("Edit bot", "/account/bots"), Views.accounts_bots_edit(bot: find_bot(id))
+      show back_page("Edit bot", "/account/bots"), Views.accounts_bots_edit(bot: find_bot(id))
     end
 
     patch("/account/bots/:id(int)", max_body: MAX_AVATAR_BODY) { |id| update_bot(id) }
@@ -234,12 +198,8 @@ module Campfire
       redirect "/account/bots", 303
     end
 
-    # The bot API, like Rails' Messages::ByBotsController and Messages::Boosts::ByBotsController.
-    # The key comes in the path or, ahead of it, as a bearer token (then the path says "bot").
-    # A bot changes only its own messages and boosts, in rooms it is in. It gets no session.
     get("/rooms/:id(int)/:bot_key/messages") { |id, key| bot_messages(id, key) }
 
-    # What a bot sends: the body is the message, as text or HTML.
     post "/rooms/:id(int)/:bot_key/messages", max_body: MAX_MESSAGE_BODY do |id, key|
       bot_id = bot_in_room(id, key)
       halt 415, {error: "text_only"} if header("content-type").to_s.downcase.start_with?("multipart/")

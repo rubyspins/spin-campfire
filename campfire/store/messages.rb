@@ -18,12 +18,6 @@ module Campfire
           action_text_rich_texts: :body, message_search_index: {body: :plain_text})
       BY_ID = FULL.where(messages: {id: ARG}).query
       READABLE = FULL.where(messages: {id: ARG, room_id: Spinoff.from(:memberships).where(user_id: ARG).select(:room_id)}).query
-
-      def find(id) = MessageRows.present(BY_ID.all(Store.db, id)).first
-
-      # A message in a room the user is in, or nil.
-      def find_for(user_id, id) = MessageRows.present(READABLE.all(Store.db, id, user_id)).first
-
       ROOM = FULL.where(messages: {room_id: ARG})
       FORWARD = ROOM.order(messages: %i[created_at id]).limit(PAGE)
       BACK = ROOM.reverse_order(messages: %i[created_at id]).limit(PAGE)
@@ -32,15 +26,20 @@ module Campfire
       AFTER = FORWARD.where("(messages.created_at, messages.id) > (?, ?)", ARG, ARG).query
       CREATED = FORWARD.where("messages.created_at > ?", ARG).query
       UPDATED = BACK.where("messages.updated_at > ? AND messages.created_at <= ?", ARG, ARG).query
+      RETRY = Spinoff.from(:messages).where(room_id: ARG, creator_id: ARG, client_message_id: ARG).select(:id).query
 
+      Posted = Struct.new(:id, :created, :created_at, :blob)
+
+      def find(id) = MessageRows.present(BY_ID.all(Store.db, id)).first
+      def find_for(user_id, id) = MessageRows.present(READABLE.all(Store.db, id, user_id)).first
       def last_page(room_id) = MessageRows.present(LAST.all(Store.db, room_id).reverse)
-
-      # The pages beside a message. The time and the id together are the position, so
-      # messages with equal times are neither skipped nor repeated.
       def before(message) = MessageRows.present(rows_before(message))
       def after(message) = MessageRows.present(rows_after(message))
+      def rows_before(message) = BEFORE.all(Store.db, message.room.id, message.created_at, message.id).reverse
+      def rows_after(message) = AFTER.all(Store.db, message.room.id, message.created_at, message.id)
+      def created_since(room_id, time) = MessageRows.present(CREATED.all(Store.db, room_id, time))
+      def updated_since(room_id, time) = MessageRows.present(UPDATED.all(Store.db, room_id, time, time).reverse)
 
-      # A message with a page on each side, or the last page when it isn't in the room.
       def around(room_id, id)
         message = id > 0 ? find(id) : nil
         return last_page(room_id) if message.nil? || message.room.id != room_id
@@ -48,20 +47,6 @@ module Campfire
         MessageRows.present(rows_before(message) + BY_ID.all(Store.db, id) + rows_after(message))
       end
 
-      def rows_before(message) = BEFORE.all(Store.db, message.room.id, message.created_at, message.id).reverse
-      def rows_after(message) = AFTER.all(Store.db, message.room.id, message.created_at, message.id)
-
-      # What a page that was away since then missed, at most 40 of each kind.
-      def created_since(room_id, time) = MessageRows.present(CREATED.all(Store.db, room_id, time))
-      def updated_since(room_id, time) = MessageRows.present(UPDATED.all(Store.db, room_id, time, time).reverse)
-
-      # A post this person already made here with this client_message_id: a retry.
-      RETRY = Spinoff.from(:messages).where(room_id: ARG, creator_id: ARG, client_message_id: ARG).select(:id).query
-
-      # blob: the attached file's, or nil.
-      Posted = Struct.new(:id, :created, :created_at, :blob)
-
-      # Triggers mark other members unread and touch the room in the same transaction.
       def create(room_id, creator_id, client_message_id, html, text, direct = nil)
         once(room_id, creator_id, client_message_id) do |now|
           id = insert(room_id, creator_id, client_message_id, html, text, now)
@@ -70,8 +55,6 @@ module Campfire
         end
       end
 
-      # Creates a message with a staged file in one transaction. Discards the file on a retry
-      # or an error, so nothing is orphaned.
       def create_attachment(room_id, creator_id, client_message_id, staged)
         metadata = Media.analyze(staged.path, staged.content_type)
         posted = once(room_id, creator_id, client_message_id) do |now|
@@ -97,8 +80,6 @@ module Campfire
         end
       end
 
-      # Triggers remove the boosts, the text, the search entry and the attachment row.
-      # Blobs, variants and files on disk are purged after the commit.
       def delete(id, room_id)
         blob_ids = Store.write do
           ids = Files.blob_ids_for_messages([id])
@@ -109,7 +90,6 @@ module Campfire
         Files.purge_blobs(blob_ids)
       end
 
-      # A trigger touches the message when a boost is added.
       def boost(message_id, booster_id, content)
         now = Store.now
         Store[:boosts].insert(message_id: message_id, booster_id: booster_id, content: content, created_at: now, updated_at: now)
@@ -124,7 +104,6 @@ module Campfire
 
       private
 
-      # What the block makes, in a transaction, or the message a retry already made.
       def once(room_id, creator_id, client_message_id)
         Store.write do
           existing_id = RETRY.get(Store.db, room_id, creator_id, client_message_id)

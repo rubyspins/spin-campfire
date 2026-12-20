@@ -4,20 +4,16 @@ require_relative "../app"
 
 module Campfire
   module FrontendHelpers
-    # Where the files in public/ are. Relative to the working directory by default.
     PUBLIC_DIR = ENV.fetch("PUBLIC_DIR", "public")
 
     def public_file(name, type, cache)
-      not_found! unless Road.safe_path?(name)
       path = "#{PUBLIC_DIR}/#{name}"
-      not_found! unless File.file?(path)
+      not_found! unless Road.safe_path?(name) && File.file?(path)
       set_header "cache-control", cache
       res.send_path(type, path)
       nil
     end
 
-    # Rails' error pages, for a person who opens a missing page or hits a fault. Fetches,
-    # frames and API clients keep the short answer.
     def error_page(code)
       path = "#{PUBLIC_DIR}/#{code}.html"
       visit = request_method == "GET" && header("turbo-frame").to_s.empty? && header("accept").to_s.include?("text/html")
