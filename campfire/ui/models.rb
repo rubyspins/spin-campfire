@@ -249,17 +249,9 @@ module Campfire
         @base_url = base_url
         @platform = Platform.new(user_agent)
         @title = "Campfire"
-        @body_class = ""
-        @head = ""
-        @nav = ""
-        @sidebar = ""
-        @footer = ""
-        @alert = ""
-        @notice = ""
+        @body_class = @head = @nav = @sidebar = @footer = @alert = @notice = ""
         @back = "/"
-        @color_scheme = ""
-        @session_marker = ""
-        @push_key = ""
+        @color_scheme = @session_marker = @push_key = ""
       end
 
       # Which theme-color applies: the device's choice, unless the person picked a scheme.
