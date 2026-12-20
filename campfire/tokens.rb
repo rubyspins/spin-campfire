@@ -18,18 +18,23 @@ module Campfire
     # The signed value, or "" when the token is damaged, expired or made for something else.
     def verify(token, purpose)
       return "" if token.bytesize > 4096
+
       cut = token.index("--")
       return "" if cut.nil?
+
       payload = token[0, cut].to_s
       mac = token[cut + 2, token.length].to_s
       expected = signature(payload, purpose)
       return "" unless mac.bytesize == expected.bytesize && OpenSSL.fixed_length_secure_compare(mac, expected)
+
       padded = payload.tr("-_", "+/") + "=" * ((4 - payload.length % 4) % 4)
       data = padded.unpack1("m0").to_s.force_encoding(Encoding::UTF_8)
       colon = data.index(":")
       return "" if colon.nil?
+
       expires_at = data[0, colon].to_i
       return "" if expires_at > 0 && expires_at <= Time.now.to_i
+
       data[colon + 1, data.length].to_s
     rescue ArgumentError
       ""
@@ -60,6 +65,7 @@ module Campfire
       slot = user_id % AVATAR_SLOTS
       entry = AVATAR_LOCK.synchronize { AVATAR_TOKENS[slot] }
       return entry.token if entry.id == user_id
+
       signed = generate(user_id.to_s, "avatar").freeze
       AVATAR_LOCK.synchronize { AVATAR_TOKENS[slot] = AvatarSlot.new(user_id, signed) }
       signed
@@ -99,17 +105,21 @@ module Campfire
     # "message"). A mention only shows a person's name and avatar.
     def mentioned_user(sgid)
       return 0 if sgid.bytesize > 4096
+
       cut = sgid.index("--")
       json = decode64(cut.nil? ? sgid : sgid[0, cut].to_s)
       return 0 unless json.start_with?(%({"_rails":{))
+
       if json.include?(%("data":))
         at = json.index(%("data":"gid://campfire/))
         return at.nil? ? 0 : user_in_gid(json, at + 8)
       end
       at = json.index(%("message":"))
       return 0 if at.nil?
+
       stop = json.index("\"", at + 11)
       return 0 if stop.nil?
+
       marshaled = decode64(json[at + 11, stop - at - 11].to_s)
       at = marshaled.index("gid://campfire/")
       at.nil? ? 0 : user_in_gid(marshaled, at)
@@ -124,16 +134,20 @@ module Campfire
     # The signed JSON when the signature, the purpose and any expiry hold, or "".
     def message(token, digest, key, purpose)
       return "" if token.bytesize > 4096
+
       cut = token.index("--")
       return "" if cut.nil?
+
       data = token[0, cut].to_s
       mac = token[cut + 2, token.length].to_s
       expected = OpenSSL::HMAC.hexdigest(digest, key, data)
       return "" unless mac.bytesize == expected.bytesize && OpenSSL.fixed_length_secure_compare(mac, expected)
+
       json = decode64(data)
       return "" unless json.start_with?(%({"_rails":{)) && json.include?(%("pur":"#{purpose}"))
       # These ids never carry an expiry; one that does is refused rather than read.
       return "" if json.include?(%("exp":)) && !json.include?(%("exp":null))
+
       json
     rescue ArgumentError
       ""

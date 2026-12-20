@@ -14,39 +14,54 @@ module Campfire
       not_found! unless Push.enabled?
     end
 
+    Subscription = Struct.new(:endpoint, :p256dh, :auth)
+
     # The browser posts {"push_subscription": {"endpoint", "p256dh_key", "auth_key"}}. A
     # subscription it already has is touched, so it stays one row.
     def subscribe
       push!
-      params = json_body
-      fields = params.is_a?(Hash) ? params["push_subscription"] : nil
-      halt 422, {error: "push_subscription"} unless fields.is_a?(Hash)
-      endpoint = fields["endpoint"].to_s
-      p256dh = fields["p256dh_key"].to_s
-      auth = fields["auth_key"].to_s
-      halt 422, {error: "endpoint"} unless Push.permitted_endpoint?(endpoint)
-      halt 422, {error: "keys"} unless Push.valid_keys?(p256dh, auth)
+      posted = posted_subscription
       user_id = current_user_id
       token = session["token"].to_s
-      now = Store.now
+      agent = header("user-agent").to_s
       signed_in = false
       # A new password ends every session and subscription. A request that signed in just before
       # mustn't put one back, so the session is checked under the write lock of the save.
       Store.write do
         if Store::Users.session?(token)
           signed_in = true
-          mine = Store[:push_subscriptions].where(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth)
-          if mine.any?
-            mine.update(updated_at: now)
-          else
-            Store[:push_subscriptions].insert(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth,
-              user_agent: header("user-agent").to_s, created_at: now, updated_at: now)
-          end
-          all = Store[:push_subscriptions].where(user_id: user_id)
-          all.exclude(id: all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS).select(:id)).delete
+          keep_subscription(user_id, posted, agent)
         end
       end
       halt signed_in ? 200 : 401
+    end
+
+    # The posted subscription, or 422.
+    def posted_subscription
+      params = json_body
+      fields = params.is_a?(Hash) ? params["push_subscription"] : nil
+      halt 422, {error: "push_subscription"} unless fields.is_a?(Hash)
+
+      posted = Subscription.new(fields["endpoint"].to_s, fields["p256dh_key"].to_s, fields["auth_key"].to_s)
+      halt 422, {error: "endpoint"} unless Push.permitted_endpoint?(posted.endpoint)
+      halt 422, {error: "keys"} unless Push.valid_keys?(posted.p256dh, posted.auth)
+
+      posted
+    end
+
+    # Saves or touches the subscription, keeping a person's newest MAX_SUBSCRIPTIONS.
+    def keep_subscription(user_id, posted, agent)
+      now = Store.now
+      rows = Store[:push_subscriptions]
+      mine = rows.where(user_id: user_id, endpoint: posted.endpoint, p256dh_key: posted.p256dh, auth_key: posted.auth)
+      if mine.any?
+        mine.update(updated_at: now)
+      else
+        rows.insert(user_id: user_id, endpoint: posted.endpoint, p256dh_key: posted.p256dh, auth_key: posted.auth,
+          user_agent: agent, created_at: now, updated_at: now)
+      end
+      all = rows.where(user_id: user_id)
+      all.exclude(id: all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS).select(:id)).delete
     end
 
     def own_subscription(id) = Store[:push_subscriptions].where(id: id, user_id: current_user_id)

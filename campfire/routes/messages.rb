@@ -57,8 +57,10 @@ module Campfire
       body = form["message[body]"].to_s
       halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
       halt 422, {error: "encoding"} unless body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+
       content = Content.new(body) { |sgid| Store::Users.mentioned_name(sgid) }
       halt 422, {error: "empty"} if content.empty?
+
       content
     end
 
@@ -88,6 +90,7 @@ module Campfire
       client_id = form["message[client_message_id]"].to_s
       client_id = SecureRandom.uuid if client_id.empty?
       halt 422, {error: "client_message_id"} if client_id.bytesize > 128 || !client_id.valid_encoding?
+
       file = upload("message[attachment]") || upload("attachment")
       if file
         staged = nil
@@ -128,10 +131,11 @@ module Campfire
         before = query["before"].to_s
         after = query["after"].to_s
         messages = if !before.empty? then Store::Messages.before(room_message(id, before.to_i))
-        elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
-        else Store::Messages.last_page(id)
-        end
+                   elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
+                   else Store::Messages.last_page(id)
+                   end
         halt 204 if messages.empty?
+
         revalidated
         html(Views.messages_list(messages, base_url))
       end
@@ -159,8 +163,10 @@ module Campfire
       message = reachable_message(id)
       content = form["boost[content]"].to_s
       halt 422, {error: "encoding"} unless content.valid_encoding?
+
       content = content.strip
       halt 422, {error: "content"} if content.empty? || content.length > MAX_BOOST
+
       boost_id = Store::Messages.boost(id, current_user_id, content)
       announce(message.room.id, "boost", id, boost_id)
       redirect "/messages/#{id}/boosts", 303
@@ -171,6 +177,7 @@ module Campfire
       boost = message.boosts.find { |item| item.id == boost_id }
       not_found! if boost.nil?
       halt 403, "" unless boost.booster.id == current_user_id
+
       Store::Messages.unboost(id, boost_id)
       announce(message.room.id, "unboost", id, boost_id)
       turbo_streams Views.turbo_stream("remove", "boost_#{boost_id}", "")

@@ -26,29 +26,31 @@ module Campfire
 
     def show_room(id, message_id)
       user_id = current_user_id
-      unless Store::Rooms.member?(user_id, id)
-        session["alert"] = "Room not found or inaccessible"
-        redirect "/"
-      end
+      room_not_found unless Store::Rooms.member?(user_id, id)
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
       cached_page(etag: true, vary: PAGE_VARY) do
         room = Store::Rooms.find_for(user_id, id)
-        if room.nil?
-          session["alert"] = "Room not found or inaccessible"
-          redirect "/"
-        end
-        messages = Store::Messages.around(id, message_id)
-        page = new_page(room.name)
-        page.title = room.display_name(page.user)
-        page.body_class = "sidebar"
-        page.head = Views.rooms_show_head(room: room)
-        page.nav = Views.rooms_show_nav(page: page, room: room)
-        page.sidebar = Views.users_sidebars_placeholder
-        page.footer = Views.rooms_show_composer(room: room)
-        welcome = id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
-        revalidated
-        show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
+        room_not_found if room.nil?
+        room_page(room, Store::Messages.around(id, message_id))
       end
+    end
+
+    def room_not_found
+      session["alert"] = "Room not found or inaccessible"
+      redirect "/"
+    end
+
+    def room_page(room, messages)
+      page = new_page(room.name)
+      page.title = room.display_name(page.user)
+      page.body_class = "sidebar"
+      page.head = Views.rooms_show_head(room: room)
+      page.nav = Views.rooms_show_nav(page: page, room: room)
+      page.sidebar = Views.users_sidebars_placeholder
+      page.footer = Views.rooms_show_composer(room: room)
+      welcome = room.id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
+      revalidated
+      show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
     end
 
     def room_form_page(title, back)
@@ -67,7 +69,9 @@ module Campfire
       allow_new_room!(page)
       room = UI::Room.new(name: "New room", type: type, creator_id: page.user.id)
       users = Store::Users.active
-      show page, type == Store::Rooms::OPEN ? Views.rooms_opens_new(page: page, room: room, users: users) : Views.rooms_closeds_new(page: page, room: room, users: users)
+      show page,
+        type == Store::Rooms::OPEN ? Views.rooms_opens_new(page: page, room: room,
+          users: users) : Views.rooms_closeds_new(page: page, room: room, users: users)
     end
 
     def create_room(type)
@@ -81,6 +85,7 @@ module Campfire
       user = new_page("").user
       room = shared_room(id)
       halt 403, "" unless user.can_administer?(room.creator_id)
+
       change = Store::Rooms.update(id, type, room_name, user.id, user_ids)
       Cable::Live.room_changed(id)
       redirect change.lost.include?(user.id) ? "/" : "/rooms/#{id}", 303
@@ -89,17 +94,19 @@ module Campfire
     def room_name
       name = form["room[name]"].to_s
       halt 422, {error: "encoding"} unless name.valid_encoding?
+
       name = name.strip
       halt 422, {error: "name"} if name.empty? || name.length > NAME_LENGTH
+
       name
     end
 
     # Every user_ids[] in the body and the query. form and query keep only the last one.
     def user_ids
-      "#{body}&#{req.query_string}".split("&").filter_map { |pair|
+      "#{body}&#{req.query_string}".split("&").filter_map do |pair|
         key, value = pair.split("=", 2)
         value.to_i if Road.unescape(key.to_s) == "user_ids[]" && value.to_s.match?(/\A\d{1,18}\z/)
-      }.uniq
+      end.uniq
     end
   end
 
@@ -112,6 +119,7 @@ module Campfire
     get "/" do
       room_id = landing_id
       redirect "/rooms/#{room_id}" if room_id > 0
+
       page = new_page("No rooms yet")
       page.body_class = "sidebar"
       page.sidebar = Views.users_sidebars_placeholder
@@ -135,6 +143,7 @@ module Campfire
     delete "/rooms/:id(int)" do |id|
       room = member_room(id)
       halt 403, "" unless room.direct? || new_page("").user.can_administer?(room.creator_id)
+
       Store::Rooms.delete(id, current_user_id)
       Cable::Live.room_changed(id)
       redirect "/", 303
@@ -149,6 +158,7 @@ module Campfire
       member_room(id)
       value = (query["involvement"] || form["involvement"]).to_s
       halt 422, {error: "involvement"} unless UI::Room::INVOLVEMENTS.include?(value)
+
       Store::Rooms.set_involvement(current_user_id, id, value)
       Cable::Live.sidebar_changed(current_user_id, id)
       redirect "/rooms/#{id}/involvement", 303

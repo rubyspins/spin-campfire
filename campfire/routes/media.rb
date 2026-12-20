@@ -26,9 +26,11 @@ module Campfire
 
     def write(token, before, after, entry)
       return if entry.body.bytesize > MAX_BYTES
+
       @lock.synchronize do
         settle(after)
         return if before != after || @entries.key?(token)
+
         @entries.delete(@entries.keys.first) if @entries.length >= MAX_ENTRIES
         @entries[token] = entry
       end
@@ -37,11 +39,11 @@ module Campfire
     private
 
     def settle(version)
-      if @pid != Process.pid || version != @seen
-        @entries = {}
-        @pid = Process.pid
-        @seen = version
-      end
+      return unless @pid != Process.pid || version != @seen
+
+      @entries = {}
+      @pid = Process.pid
+      @seen = version
     end
   end
 

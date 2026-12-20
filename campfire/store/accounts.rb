@@ -34,6 +34,7 @@ module Campfire
       def join_code?(code)
         expected = Store[:accounts].get(:join_code).to_s
         return false if expected.empty?
+
         expected.bytesize == code.bytesize && OpenSSL.fixed_length_secure_compare(expected, code)
       end
 
@@ -55,6 +56,7 @@ module Campfire
                         "EXISTS (SELECT 1 FROM active_storage_attachments WHERE record_type = 'Account' AND name = 'logo' AND record_id = accounts.id) AS logo " \
                         "FROM accounts LIMIT 1", [])
         return UI::Account.new if row.nil?
+
         account = UI::Account.new(name: row["name"].to_s, join_code: row["join_code"].to_s, custom_styles: row["custom_styles"].to_s, updated_at: row["updated_at"].to_s)
         account.logo_attached = row["logo"].to_i == 1
         settings = row["settings"].to_s

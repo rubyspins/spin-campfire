@@ -308,6 +308,7 @@ class UploadsTest < CampfireTest
           rescue SystemCallError
             false
           end
+
           sleep 0.05
         end
 
@@ -498,6 +499,7 @@ class UploadsTest < CampfireTest
 
   def storage_files
     return [] unless Dir.exist?(Server.storage_dir)
+
     Dir.glob("#{Server.storage_dir}/**/*").select { |p| File.file?(p) }.sort
   end
 

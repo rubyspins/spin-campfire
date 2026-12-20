@@ -34,7 +34,7 @@ module Views
 
   # A decorative image. attributes is trusted HTML.
   def icon(name, size = 0, css = "", attributes = "")
-    html = +%(<img src="#{asset(name)}" aria-hidden="true")
+    html = %(<img src="#{asset(name)}" aria-hidden="true")
     html << %( width="#{size}" height="#{size}") if size > 0
     html << %( class="#{css}") unless css.empty?
     html << " " << attributes unless attributes.empty?
@@ -119,6 +119,7 @@ module Views
   def messages_list(messages, viewer_url)
     html = +""
     return html if messages.empty?
+
     batch = MESSAGE_FRAGMENTS.begin_batch
     messages.each do |message|
       cached = MESSAGE_FRAGMENTS.lookup(batch, message, viewer_url)
@@ -135,7 +136,7 @@ module Views
   end
 
   # Custom styles come from an administrator, but must not close the element.
-  def style_text(css) = css.gsub(/<\/style/i, "<\\/style")
+  def style_text(css) = css.gsub(%r{</style}i, "<\\/style")
 
   def emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
 
@@ -145,8 +146,10 @@ module Views
 
   def message_content(message)
     return attachment_content(message.attachment) unless message.attachment.nil?
+
     sound = message.sound
     return sound_content(sound) unless sound.nil?
+
     %(<div class="lexxy-content">#{Campfire::UI::RichText.render(message.body)}</div>)
   end
 

@@ -57,7 +57,7 @@ class BotsTest < CampfireTest
     bot = create_bot("Poster")
     res = post_as_bot(LOBBY, key(bot), "Build <b>passed</b> &amp; shipped")
     assert_equal "201", res.code
-    id = res["location"][%r{/rooms/#{LOBBY}/messages/(\d+)\z}, 1].to_i
+    id = res["location"][%r{/rooms/#{LOBBY}/messages/(\d+)\z}o, 1].to_i
     creator, = Server.db.execute("SELECT creator_id FROM messages WHERE id = ?", [id]).first
     assert_equal bot, creator
     body = Server.db.execute("SELECT body FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = ?", [id]).flatten.first
@@ -78,7 +78,7 @@ class BotsTest < CampfireTest
     k = key(bot)
     ["/rooms/#{LOBBY}/#{k}", "/rooms/#{LOBBY}/#{k}/messages/1", "/rooms/#{LOBBY}/#{k}/messages/x", "/#{k}/rooms/#{LOBBY}/messages"].each do |path|
       res = post(path, {"body" => "hi"})
-      assert_includes ["302", "401", "404", "405"], res.code, path
+      assert_includes %w[302 401 404 405], res.code, path
       refute_equal "201", res.code
     end
     assert_equal [0], Server.db.execute("SELECT COUNT(*) FROM messages WHERE creator_id = ?", [bot]).flatten

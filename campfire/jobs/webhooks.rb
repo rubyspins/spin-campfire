@@ -43,6 +43,7 @@ module Campfire
 
       def worker
         return @worker if @worker && @worker_pid == Process.pid
+
         registry = SpinJobs::Registry.new.register(WebhookQueue::HANDLER, Delivery.new)
         registry.register(PushQueue::HANDLER, PushDelivery.new)
         registry.register(PreviewQueue::HANDLER, Previews::Still.new)
@@ -92,11 +93,13 @@ module Campfire
                               "LEFT JOIN message_search_index i ON i.rowid = m.id WHERE m.id = ?", [message_id])
           bot = Store.row("SELECT u.id, u.name, u.bot_token, w.url FROM users u JOIN webhooks w ON w.user_id = u.id " \
                           "WHERE u.id = ? AND u.role = ? AND u.status = ? ORDER BY w.id LIMIT 1",
-                          [bot_id, WebhookQueue::BOT, WebhookQueue::ACTIVE])
+            [bot_id, WebhookQueue::BOT, WebhookQueue::ACTIVE])
           return if message.nil? || bot.nil?
+
           room = Store[:rooms].where(id: message["room_id"].to_i).select(:id, :name).first
           creator = Store[:users].where(id: message["creator_id"].to_i).select(:id, :name).first
           return if room.nil? || creator.nil?
+
           room_id = room["id"].to_i
           reply = nil
           begin
@@ -116,6 +119,7 @@ module Campfire
           # A bot that replies later, through its messages URL, still answers the webhook, often
           # with an empty body labeled text/html. Nothing to post then.
           return unless reply.code == "200" && !reply.body.b.strip.empty?
+
           if reply.content_type == "text/plain" || reply.content_type == "text/html"
             answer(room_id, bot_id, message_id, reply.body)
           elsif !reply.content_type.empty?
@@ -140,6 +144,7 @@ module Campfire
           http.start do |connection|
             connection.request(request) do |response|
               raise TooLarge if response["content-length"].to_i > MAX_REPLY_BYTES
+
               body = +""
               response.read_body do |chunk|
                 body << chunk
@@ -156,6 +161,7 @@ module Campfire
         def answer(room_id, bot_id, message_id, text)
           content = Content.new(text.dup.force_encoding(Encoding::UTF_8)) { |sgid| Store::Users.mentioned_name(sgid) }
           return if content.empty?
+
           posted = Store::Messages.create(room_id, bot_id, "webhook-#{message_id}", content.html, content.text)
           Cable::Live.message_created(room_id, posted.id, posted.created_at) if posted.created
         rescue Campfire::Error
@@ -179,6 +185,7 @@ module Campfire
             raise
           end
           return unless posted.created
+
           Media.prepare_thumbnail(posted.blob) unless posted.blob.nil?
           Cable::Live.message_created(room_id, posted.id, posted.created_at)
         end

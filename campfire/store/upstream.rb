@@ -8,16 +8,16 @@ module Campfire
 
       LAST_TRACKED = "20251212154340"
       VERSIONS = %w[20261004225000 20261005022000 20261007190000 20261201150000 20261203200000 20261204130000
-        20261205120000].freeze
+                    20261205120000].freeze
       BLANK_EMAILS = "20261201150000"
       BLANK_WEBHOOKS = "20261205120000"
 
       # Rails' Room::MessagesCount: SQLite keeps rooms.messages_count for every writer, this app's
       # included. Same names and SQL as Rails, so each app sees the other's triggers as installed.
       COUNT_TRIGGERS = %w[messages_ai_rooms_messages_count messages_ad_rooms_messages_count
-        messages_au_rooms_messages_count].freeze
+                          messages_au_rooms_messages_count].freeze
       COUNT_BACKFILL = "UPDATE rooms SET messages_count = (SELECT COUNT(*) FROM messages WHERE messages.room_id = rooms.id)"
-      COUNT_CREATE = <<~'SQL'
+      COUNT_CREATE = <<~SQL
         CREATE TRIGGER messages_ai_rooms_messages_count AFTER INSERT ON messages
         BEGIN
           UPDATE rooms SET messages_count = messages_count + 1 WHERE id = NEW.room_id;
@@ -56,6 +56,7 @@ module Campfire
       def count_triggers(db)
         names = db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'trigger'", []).map { |row| row["name"].to_s }
         return if COUNT_TRIGGERS.all? { |name| names.include?(name) }
+
         COUNT_TRIGGERS.each { |name| db.run("DROP TRIGGER IF EXISTS #{name}") }
         db.run(COUNT_BACKFILL)
         db.run(COUNT_CREATE)

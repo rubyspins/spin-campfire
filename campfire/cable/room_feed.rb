@@ -15,8 +15,10 @@ module Campfire
         kind, id, boost_id = message.split(":")
         return Views.turbo_stream("remove", "message_#{id}", "") if kind == "delete"
         return Views.turbo_stream("remove", "boost_#{boost_id}", "") if kind == "unboost"
+
         record = Store::Messages.find(id.to_i)
         return "" if record.nil?
+
         case kind
         when "create" then Views.turbo_stream("append", "messages_room_#{record.room.id}", Views.messages_message(message: record, base_url: @base_url))
         when "update" then Views.turbo_stream("replace", "presentation_message_#{id}", Views.messages_presentation(message: record), "maintain_scroll")

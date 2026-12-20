@@ -27,6 +27,7 @@ module Campfire
       # Call it inside the transaction that makes the message, so the jobs commit with it.
       def enqueue(message_id, room_id, creator_id, html)
         return unless Campfire::Push.enabled?
+
         db = Store.db
         ids = []
         mentioned = nil
@@ -39,6 +40,7 @@ module Campfire
           end
         end
         return if ids.empty?
+
         now = Process.clock_gettime(Process::CLOCK_REALTIME, :millisecond)
         ids.each do |sub_id|
           db.write(INSERT_JOB, ["push-#{message_id}-#{sub_id}", HANDLER, "message:#{message_id}:#{sub_id}", now, ATTEMPTS, now, now])

@@ -60,8 +60,10 @@ class CableClient
       return nil if closed || refused
       return nil if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
       next unless @io.wait_readable(0.1)
+
       data = @io.read_nonblock(65_536, exception: false)
       return nil if data.nil?
+
       @driver.parse(data) if data.is_a?(String)
     end
     hit

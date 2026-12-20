@@ -121,7 +121,7 @@ class BotApiTest < CampfireTest
       assert_equal "403", bot_request(:Patch, "/messages/#{id}", "Hijacked").code
       assert_equal "403", bot_request(:Delete, "/messages/#{id}").code
     end
-    assert_equal ["mine", "theirs"], [plain(ada), plain(theirs)]
+    assert_equal %w[mine theirs], [plain(ada), plain(theirs)]
 
     elsewhere = say(PRIVATE, "<p>private</p>", as: @ada)
     assert_equal "404", raw(:Patch, "/rooms/#{PRIVATE}/#{@key}/messages/#{elsewhere}", "x").code

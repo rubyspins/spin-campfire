@@ -8,7 +8,7 @@ require_relative "../campfire/store/messages"
 # grew with every message posted or page shown, by gigabytes under load.
 class StoreTest < CampfireTest
   def test_a_new_page_of_messages_reuses_the_statements
-    old_path = ENV["DATABASE_PATH"]
+    old_path = ENV.fetch("DATABASE_PATH", nil)
     ENV["DATABASE_PATH"] = Server.db.filename
     ada = sign_in("ada")
     post("/rooms/1/messages", {"message[body]" => "<p>first</p>"}, as: ada)
@@ -30,7 +30,7 @@ class StoreTest < CampfireTest
   end
 
   def test_threads_take_turns_writing_and_a_nested_write_joins
-    old_path = ENV["DATABASE_PATH"]
+    old_path = ENV.fetch("DATABASE_PATH", nil)
     ENV["DATABASE_PATH"] = Server.db.filename
     Server.db.execute("CREATE TABLE store_test_writes (n integer)")
     threads = Array.new(4) do |t|

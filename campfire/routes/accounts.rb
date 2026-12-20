@@ -9,8 +9,10 @@ module Campfire
     def save_avatar(user_id)
       file = upload("user[avatar]")
       return if file.nil?
+
       staged = Store::Files.stage(file)
       return Store::Files.discard(staged) unless Media.image_type?(staged.content_type)
+
       metadata = JSON.generate(Media.analyze(staged.path, staged.content_type))
       Store::Files.replace_attachment("User", user_id, "avatar", staged, metadata)
     end
@@ -55,11 +57,13 @@ module Campfire
 
     get "/first_run" do
       redirect "/" if Store::Accounts.exists?
+
       show_first_run
     end
 
     post "/first_run", max_body: MAX_AVATAR_BODY do
       redirect "/" if Store::Accounts.exists?
+
       name = person_name
       email = person_email
       password = form["user[password]"].to_s
@@ -70,6 +74,7 @@ module Campfire
       end
       user_id = Store::Accounts.set_up(name, email, Store::Users.digest(password))
       redirect "/" if user_id.zero?
+
       save_avatar user_id
       start_session user_id
       redirect "/", 303
@@ -86,8 +91,10 @@ module Campfire
       email = person_email
       password = form["user[password]"].to_s
       join_refused 422 unless person_valid?(name, email, password)
+
       user_id = Store::Users.join(name, email, Store::Users.digest(password))
       join_refused 409 if user_id.zero?
+
       save_avatar user_id
       start_session user_id
       redirect "/", 303

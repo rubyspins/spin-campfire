@@ -27,8 +27,10 @@ module Campfire
         return "iPhone" if platform.include?("iPhone")
         return "macOS" if platform.include?("Macintosh")
         return "Windows" if platform.include?("Windows")
+
         cros = comments.find { |part| part.start_with?("CrOS") }
         return "ChromeOS #{cros.split(" ").last}" unless cros.nil?
+
         @agent.include?("Linux") ? "Linux" : "operating system"
       end
 
@@ -41,6 +43,7 @@ module Campfire
         return "Chrome" if @agent.match?(%r{(?:\A|\s)(?:Chrome|CriOS)/})
         return (comments.any? { |part| part.include?("Android") } ? "Android" : "Safari") if @agent.include?("AppleWebKit")
         return "Firefox" if @agent.start_with?("Mozilla") && @agent.include?("Firefox/")
+
         @agent.empty? ? "" : @agent.split(%r{[/ ]}).first.to_s
       end
 
@@ -58,6 +61,7 @@ module Campfire
         first = comments.first.to_s
         return "Windows" if first.include?("Windows")
         return "" if name == "Firefox" && (first == "compatible" || first == "Mobile")
+
         if %w[Chrome Vivaldi Safari Android].include?(name)
           return "ChromeOS" if name != "Safari" && name != "Android" && comments.any? { |part| part.include?("CrOS") }
           return "Android" if comments.any? { |part| part.include?("Android") }

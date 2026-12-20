@@ -37,6 +37,7 @@ module Campfire
       def find(id)
         row = Store[:users].where(id: id, role: BOT, status: ACTIVE).first
         return nil if row.nil?
+
         bot = UI::Person.from(row)
         bot.webhook_url = webhook_url(id)
         bot
@@ -87,13 +88,17 @@ module Campfire
       def authenticate(key)
         dash = key.index("-")
         return 0 if dash.nil? || key.bytesize > 200
+
         id = key[0, dash].to_s
         token = key[dash + 1, key.length].to_s
         return 0 unless id.match?(/\A\d{1,18}\z/) && !token.empty?
+
         row = Store[:users].where(id: id.to_i, role: BOT, status: ACTIVE).select(:id, :bot_token).first
         return 0 if row.nil?
+
         expected = row["bot_token"].to_s
         return 0 unless !expected.empty? && expected.bytesize == token.bytesize && OpenSSL.fixed_length_secure_compare(expected, token)
+
         row["id"].to_i
       end
 

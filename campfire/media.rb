@@ -50,6 +50,7 @@ module Campfire
     # Damaged images stay downloadable without a thumbnail.
     def analyze(path, content_type)
       return {"identified" => true} unless image_type?(content_type)
+
       image = Vips::Image.new_from_file(path)
       width = image.width
       height = image.height
@@ -69,34 +70,11 @@ module Campfire
     def variant(blob, name)
       spec = VARIANTS.fetch(name)
       existing = Store::Files.find_variant_blob(blob.id, spec.digest)
-      return existing if existing && !existing.path.empty? && File.file?(existing.path)
-      return nil unless image_type?(blob.content_type)
-      return nil if blob.path.empty? || !File.file?(blob.path)
+      return existing if Store::Files.on_disk?(existing)
+      return nil if name == :thumb && blob.metadata["preview"] == false
+      return nil unless resizable?(blob)
 
-      meta = blob.metadata
-      return nil if meta["preview"] == false && name == :thumb
-      meta_w = meta["width"].to_i
-      meta_h = meta["height"].to_i
-      return nil if meta_w > 0 && meta_h > 0 && !dimensions_allowed?(meta_w, meta_h)
-
-      tmp_path = nil
-      begin
-        image = Vips::Image.new_from_file("#{blob.path}[fail-on=error]")
-        return nil unless dimensions_allowed?(image.width, image.height)
-
-        resized = image.thumbnail_image(spec.width, height: spec.height, size: :down)
-        Store.make_directory(Store::Files.root)
-        tmp_path = File.join(Store::Files.root, "tmp_#{SecureRandom.hex(8)}.#{spec.ext}")
-        resized.write_to_file(tmp_path)
-        out_meta = JSON.generate({"identified" => true, "analyzed" => true, "width" => resized.width, "height" => resized.height})
-        staged = Store::Files.stage_path(tmp_path, filename: variant_filename(blob.filename, spec.ext), content_type: spec.content_type)
-        tmp_path = nil
-        Store::Files.store_variant(blob.id, spec.digest, staged, out_meta)
-      rescue Vips::Error
-        nil
-      ensure
-        Store::Files.delete_file(tmp_path) unless tmp_path.nil?
-      end
+      resize(blob, spec)
     end
 
     # Generates the message thumbnail on upload; marks preview false if pixel decoding fails.
@@ -104,21 +82,16 @@ module Campfire
     # thumbnail turned the other way swaps the stored width and height. A video or a PDF
     # gets its still from a job instead.
     def prepare_thumbnail(blob)
-      if previewable?(blob.content_type)
+      type = blob.content_type
+      if previewable?(type)
         Jobs::PreviewQueue.enqueue(blob.id)
         return nil
       end
-      return nil unless image_type?(blob.content_type)
-      return nil if blob.metadata["preview"] == false
-      result = variant(blob, :thumb)
-      if result.nil?
-        updated = blob.metadata.merge("preview" => false)
-        Store::Files.update_metadata(blob.id, JSON.generate(updated))
-      elsif turned?(blob.metadata, result.metadata)
-        updated = blob.metadata.merge("width" => blob.metadata["height"], "height" => blob.metadata["width"])
-        Store::Files.update_metadata(blob.id, JSON.generate(updated))
-      end
-      result
+      return nil unless image_type?(type) && blob.metadata["preview"] != false
+
+      thumb = variant(blob, :thumb)
+      note_thumbnail(blob, thumb)
+      thumb
     end
 
     def turned?(original, thumb)
@@ -129,6 +102,54 @@ module Campfire
       stem = filename.sub(/\.[^.]+\z/, "")
       stem = "image" if stem.empty?
       "#{stem}.#{ext}"
+    end
+
+    # An image the header says is within limits, or doesn't say.
+    private
+
+    def resizable?(blob)
+      return false unless image_type?(blob.content_type) && Store::Files.on_disk?(blob)
+
+      meta = blob.metadata
+      width = meta["width"].to_i
+      height = meta["height"].to_i
+      width <= 0 || height <= 0 || dimensions_allowed?(width, height)
+    end
+
+    def resize(blob, spec)
+      image = Vips::Image.new_from_file("#{blob.path}[fail-on=error]")
+      return nil unless dimensions_allowed?(image.width, image.height)
+
+      resized = image.thumbnail_image(spec.width, height: spec.height, size: :down)
+      Store.make_directory(Store::Files.root)
+      path = File.join(Store::Files.root, "tmp_#{SecureRandom.hex(8)}.#{spec.ext}")
+      begin
+        resized.write_to_file(path)
+        store_resized(blob, spec, path, resized)
+      ensure
+        Store::Files.delete_file(path) # gone once stored
+      end
+    rescue Vips::Error
+      nil
+    end
+
+    def store_resized(blob, spec, path, image)
+      meta = JSON.generate({"identified" => true, "analyzed" => true, "width" => image.width, "height" => image.height})
+      staged = Store::Files.stage_path(path, filename: variant_filename(blob.filename, spec.ext), content_type: spec.content_type)
+      Store::Files.store_variant(blob.id, spec.digest, staged, meta)
+    end
+
+    # No thumbnail: no preview. A turned one: the stored size turns too.
+    def note_thumbnail(blob, thumb)
+      meta = blob.metadata
+      if thumb.nil?
+        updated = meta.merge("preview" => false)
+      elsif turned?(meta, thumb.metadata)
+        updated = meta.merge("width" => meta["height"], "height" => meta["width"])
+      else
+        return
+      end
+      Store::Files.update_metadata(blob.id, JSON.generate(updated))
     end
   end
 end

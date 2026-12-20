@@ -19,8 +19,10 @@ module Campfire
       return found if found
       return nil unless File.file?(path)
       return nil if File.size(path) > MAX_BYTES
+
       raw = File.binread(path).freeze
       return nil if raw.bytesize > MAX_BYTES
+
       compressible = COMPRESSIBLE.any? { |prefix| type.start_with?(prefix) }
       gz = compressible && !raw.empty? ? Road::Gzip.compress(raw).freeze : ""
       entry = Entry.new(type, raw, gz)
@@ -44,8 +46,11 @@ module Campfire
       type = type_of(file)
       entry = header("range").nil? ? ASSETS.fetch("#{PUBLIC_DIR}/#{name}", type) : nil
       return public_file(name, type, FOREVER) if entry.nil?
+
       set_header "cache-control", FOREVER
-      if !entry.gzipped.empty?
+      if entry.gzipped.empty?
+        res.file(entry.type, entry.raw)
+      else
         set_header "vary", "accept-encoding"
         if Road::Gzip.accepted?(header("accept-encoding"))
           set_header "content-encoding", "gzip"
@@ -53,8 +58,6 @@ module Campfire
         else
           res.file(entry.type, entry.raw)
         end
-      else
-        res.file(entry.type, entry.raw)
       end
       nil
     end
@@ -73,6 +76,7 @@ module Campfire
     def error_page(code)
       path = "#{PUBLIC_DIR}/#{code}.html"
       return false unless request_method == "GET" && header("turbo-frame").to_s.empty? && header("accept").to_s.include?("text/html") && File.file?(path)
+
       res.send_path("text/html; charset=utf-8", path)
       true
     end
@@ -103,13 +107,13 @@ module Campfire
         "description" => "A chat app from the makers of Basecamp and HEY.", "categories" => %w[social business productivity],
         "theme_color" => "#ffffff", "background_color" => "#ffffff",
         "icons" => [{"src" => "#{logo}&size=small", "type" => "image/png", "sizes" => "192x192"},
-          {"src" => logo, "type" => "image/png", "sizes" => "512x512"},
-          {"src" => logo, "type" => "image/png", "sizes" => "512x512", "purpose" => "maskable"}],
+                    {"src" => logo, "type" => "image/png", "sizes" => "512x512"},
+                    {"src" => logo, "type" => "image/png", "sizes" => "512x512", "purpose" => "maskable"}],
         "shortcuts" => [{"name" => "New chat room", "description" => "Open Campfire and start a new chat room", "url" => "/rooms/opens/new"},
-          {"name" => "My profile", "description" => "Open Campfire and view your profile", "url" => "/users/me/profile"}],
-        "screenshots" => %w[android-chat android-sidebar android-dark-mode].map { |name|
+                        {"name" => "My profile", "description" => "Open Campfire and view your profile", "url" => "/users/me/profile"}],
+        "screenshots" => %w[android-chat android-sidebar android-dark-mode].map do |name|
           {"src" => Views.asset("screenshots/#{name}.png"), "sizes" => "1080x2400", "form_factor" => "narrow"}
-        }
+        end
       })
       nil
     end

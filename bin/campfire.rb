@@ -2,8 +2,8 @@
 # campfire migrate  prepare the database and exit
 
 # String literals are frozen, as they always are in Spinel. bin/campfire-cruby passes the flag.
-if RUBY_ENGINE == "ruby"
-  abort "campfire: run CRuby with --enable-frozen-string-literal" unless "".frozen?
+if (RUBY_ENGINE == "ruby") && !"".frozen?
+  abort "campfire: run CRuby with --enable-frozen-string-literal"
 end
 
 require_relative "../campfire/routes/sessions"

@@ -49,13 +49,16 @@ module Campfire
       # Also ends a socket that missed the news of its session's end.
       def tick(socket)
         return unless signed_in?(socket)
+
         socket.send_text(JSON.generate({"type" => "ping", "message" => Time.now.to_i}))
       end
 
       def received(socket, data)
         return socket.close(1009) if data.bytesize > MAX_COMMAND
+
         packet = JSON.parse(data)
         return socket.close(1003) unless packet.is_a?(Hash)
+
         identifier = packet["identifier"].to_s
         case packet["command"].to_s
         when "subscribe" then subscribe(socket, identifier)
@@ -81,6 +84,7 @@ module Campfire
 
       def signed_in?(socket)
         return true if Store::Users.session?(@token)
+
         socket.send_text(JSON.generate({"type" => "disconnect", "reason" => "unauthorized", "reconnect" => false}))
         socket.close(1000)
         false
@@ -89,11 +93,19 @@ module Campfire
       # message: "user:ID", "reset:ID" or "room:ID", from Live.
       def access_changed(socket, message)
         kind, id = message.split(":")
-        return signed_in?(socket) if kind == "user" && id.to_i == @user_id
-        return reconnect(socket) if kind == "reset" && id.to_i == @user_id
-        return unless kind == "room"
-        lost = @subscriptions.select { |_identifier, subscription| subscription.room_id == id.to_i }.keys
-        return if lost.empty? || Store::Rooms.member?(@user_id, id.to_i)
+        number = id.to_i
+        case kind
+        when "user" then signed_in?(socket) if number == @user_id
+        when "reset" then reconnect(socket) if number == @user_id
+        when "room" then room_access_changed(socket, number)
+        end
+      end
+
+      # Someone left or was taken out of a room: its subscriptions go unless this person is still in it.
+      def room_access_changed(socket, room_id)
+        lost = @subscriptions.select { |_identifier, subscription| subscription.room_id == room_id }.keys
+        return if lost.empty? || Store::Rooms.member?(@user_id, room_id)
+
         lost.each do |identifier|
           unsubscribe(socket, identifier)
           answer(socket, identifier, "reject_subscription")
@@ -102,8 +114,10 @@ module Campfire
 
       def subscribe(socket, identifier)
         return answer(socket, identifier, "confirm_subscription") if @subscriptions.key?(identifier)
+
         subscription = @subscriptions.length < MAX_SUBSCRIPTIONS ? requested(socket, identifier) : nil
         return answer(socket, identifier, "reject_subscription") if subscription.nil?
+
         @subscriptions[identifier] = subscription
         arrive(subscription) if subscription.channel == "PresenceChannel"
         answer(socket, identifier, "confirm_subscription")
@@ -113,59 +127,82 @@ module Campfire
       def requested(socket, identifier)
         params = JSON.parse(identifier)
         return nil unless params.is_a?(Hash)
+
         channel = params["channel"].to_s
         stream = Tokens.verify(params["signed_stream_name"].to_s, "stream")
-        room_id = 0
-        if ROOM_CHANNELS.include?(channel)
-          asked = params["room_id"].to_s
-          room_id = asked.to_i if asked.match?(/\A\d{1,18}\z/)
-        elsif channel == "RoomMessagesChannel"
-          match = stream.match(/\Aroom:(\d+):messages\z/)
-          room_id = match[1].to_i unless match.nil?
-        elsif channel == "Turbo::StreamsChannel"
-          return nil unless [Live::ROOMS, Live.user_rooms(@user_id)].include?(stream)
-        elsif !OTHER_CHANNELS.include?(channel)
-          return nil
-        end
+        room_id = requested_room(channel, params["room_id"].to_s, stream)
+        return nil if room_id.nil?
+
         in_room = ROOM_CHANNELS.include?(channel) || channel == "RoomMessagesChannel"
         return nil if in_room && !Store::Rooms.member?(@user_id, room_id)
+
         subscription = Subscription.new(channel, room_id)
         listen(socket, identifier, subscription, stream)
         subscription
       end
 
+      # The room a channel is about (0 for none), or nil when the channel is refused.
+      def requested_room(channel, asked, stream)
+        if ROOM_CHANNELS.include?(channel)
+          asked.match?(/\A\d{1,18}\z/) ? asked.to_i : 0
+        elsif channel == "RoomMessagesChannel"
+          match = stream.match(/\Aroom:(\d+):messages\z/)
+          match.nil? ? 0 : match[1].to_i
+        elsif channel == "Turbo::StreamsChannel"
+          [Live::ROOMS, Live.user_rooms(@user_id)].include?(stream) ? 0 : nil
+        else
+          OTHER_CHANNELS.include?(channel) ? 0 : nil
+        end
+      end
+
       def listen(socket, identifier, subscription, stream)
         room_id = subscription.room_id
         case subscription.channel
-        when "RoomMessagesChannel"
-          feed = RoomFeed.new(@base_url)
-          subscription.handle = socket.subscribe(Live.messages(room_id)) do |message|
-            html = Store::Rooms.reaches?(@token, room_id) ? feed.stream_for(message) : ""
-            deliver(socket, identifier, html) unless html.empty?
-          end
-        when "TypingNotificationsChannel"
-          subscription.handle = socket.subscribe(Live.typing(room_id)) do |message|
-            deliver_json(socket, identifier, message) if Store::Rooms.reaches?(@token, room_id)
-          end
-        when "ReadRoomsChannel"
-          subscription.handle = socket.subscribe(Live.reads(@user_id)) do |message|
-            deliver_json(socket, identifier, message) if Store::Users.session?(@token)
-          end
-        when "UnreadRoomsChannel"
-          subscription.handle = socket.subscribe(Live::UNREADS) do |message|
-            room, at = message.split(":")
-            deliver_json(socket, identifier, %({"roomId":#{room.to_i},"at":#{at.to_i}})) if Store::Rooms.listed?(@token, room.to_i)
-          end
-        when "Turbo::StreamsChannel"
-          subscription.handle = socket.subscribe(stream) do |message|
-            deliver(socket, identifier, sidebar_stream(message.to_i)) if Store::Users.session?(@token)
-          end
+        when "RoomMessagesChannel" then subscription.handle = listen_messages(socket, identifier, room_id)
+        when "TypingNotificationsChannel" then subscription.handle = listen_typing(socket, identifier, room_id)
+        when "ReadRoomsChannel" then subscription.handle = listen_reads(socket, identifier)
+        when "UnreadRoomsChannel" then subscription.handle = listen_unreads(socket, identifier)
+        when "Turbo::StreamsChannel" then subscription.handle = listen_sidebar(socket, identifier, stream)
+        end
+      end
+
+      def listen_messages(socket, identifier, room_id)
+        feed = RoomFeed.new(@base_url)
+        socket.subscribe(Live.messages(room_id)) do |message|
+          html = Store::Rooms.reaches?(@token, room_id) ? feed.stream_for(message) : ""
+          deliver(socket, identifier, html) unless html.empty?
+        end
+      end
+
+      def listen_typing(socket, identifier, room_id)
+        socket.subscribe(Live.typing(room_id)) do |message|
+          deliver_json(socket, identifier, message) if Store::Rooms.reaches?(@token, room_id)
+        end
+      end
+
+      def listen_reads(socket, identifier)
+        socket.subscribe(Live.reads(@user_id)) do |message|
+          deliver_json(socket, identifier, message) if Store::Users.session?(@token)
+        end
+      end
+
+      def listen_unreads(socket, identifier)
+        socket.subscribe(Live::UNREADS) do |message|
+          room, at = message.split(":")
+          deliver_json(socket, identifier, %({"roomId":#{room.to_i},"at":#{at.to_i}})) if Store::Rooms.listed?(@token, room.to_i)
+        end
+      end
+
+      def listen_sidebar(socket, identifier, stream)
+        socket.subscribe(stream) do |message|
+          deliver(socket, identifier, sidebar_stream(message.to_i)) if Store::Users.session?(@token)
         end
       end
 
       def unsubscribe(socket, identifier)
         subscription = @subscriptions.delete(identifier)
         return if subscription.nil?
+
         socket.unsubscribe(subscription.handle) unless subscription.handle.nil?
         leave(subscription)
       end
@@ -174,18 +211,30 @@ module Campfire
       def perform(identifier, data)
         subscription = @subscriptions[identifier]
         return if subscription.nil?
+
         params = JSON.parse(data)
         action = params.is_a?(Hash) ? params["action"].to_s : ""
-        if subscription.channel == "PresenceChannel"
-          case action
-          when "present" then arrive(subscription)
-          when "absent" then leave(subscription)
-          when "refresh" then Store::Presence.stay(@user_id, subscription.room_id) if subscription.present
-          end
-        elsif subscription.channel == "TypingNotificationsChannel" && %w[start stop].include?(action)
-          person = Store::Users.find(@user_id)
-          Live.typed(subscription.room_id, action, person) if !person.nil? && Store::Rooms.reaches?(@token, subscription.room_id)
+        case subscription.channel
+        when "PresenceChannel" then presence(subscription, action)
+        when "TypingNotificationsChannel" then typing(subscription, action)
         end
+      end
+
+      # :reek:ControlParameter: the page names the step
+      def presence(subscription, action)
+        case action
+        when "present" then arrive(subscription)
+        when "absent" then leave(subscription)
+        when "refresh" then Store::Presence.stay(@user_id, subscription.room_id) if subscription.present
+        end
+      end
+
+      def typing(subscription, action)
+        return unless action == "start" || action == "stop"
+
+        room_id = subscription.room_id
+        person = Store::Users.find(@user_id)
+        Live.typed(room_id, action, person) if !person.nil? && Store::Rooms.reaches?(@token, room_id)
       end
 
       def arrive(subscription)
@@ -196,6 +245,7 @@ module Campfire
 
       def leave(subscription)
         return unless subscription.present
+
         subscription.present = false
         Store::Presence.leave(@user_id, subscription.room_id)
       end
@@ -207,6 +257,7 @@ module Campfire
         person = Store::Users.find(@user_id)
         return Views.turbo_stream("remove", "list_room_#{room_id}", "") if room.nil? || person.nil? || room.involvement == "invisible"
         return Views.turbo_stream("prepend", "direct_rooms", Views.users_sidebars_rooms_direct(room: room, user: person)) if room.direct?
+
         Views.turbo_stream("prepend", "shared_rooms", Views.users_sidebars_rooms_shared(room: room))
       end
 

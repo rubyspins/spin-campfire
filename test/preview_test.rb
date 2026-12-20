@@ -123,7 +123,7 @@ class PreviewTest < CampfireTest
   def attach(data, filename, content_type)
     boundary = "----PreviewTest#{SecureRandom.hex(8)}"
     body = "--#{boundary}\r\nContent-Disposition: form-data; name=\"message[attachment]\"; filename=\"#{filename}\"\r\n".b +
-      "Content-Type: #{content_type}\r\n\r\n".b + data.b + "\r\n--#{boundary}--\r\n".b
+           "Content-Type: #{content_type}\r\n\r\n".b + data.b + "\r\n--#{boundary}--\r\n".b
     req = Net::HTTP::Post.new("/rooms/#{LOBBY}/messages")
     req["cookie"] = @ada
     req["content-type"] = "multipart/form-data; boundary=#{boundary}"
@@ -174,8 +174,10 @@ class PreviewTest < CampfireTest
     dirs = ENV.fetch("PATH").split(":").uniq.select { |dir| File.directory?(dir) }
     dirs.map do |dir|
       next dir unless File.exist?(File.join(dir, program))
+
       Dir.children(dir).each do |name|
         next if name == program || File.exist?(File.join(links, name))
+
         File.symlink(File.join(dir, name), File.join(links, name))
       end
       nil

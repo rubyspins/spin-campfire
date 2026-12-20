@@ -116,7 +116,7 @@ class SessionsTest < CampfireTest
 
   def test_the_session_cookie_has_the_rails_name
     res = post("/session", credentials("ada"))
-    assert_equal ["302", "session_token"], [res.code, res["set-cookie"][/\A[^=]+/]]
+    assert_equal %w[302 session_token], [res.code, res["set-cookie"][/\A[^=]+/]]
   end
 
   private

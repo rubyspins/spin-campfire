@@ -94,7 +94,7 @@ class RoomsTest < CampfireTest
 
   def test_the_sidebar_is_a_page_unless_a_frame_asks
     page = get("/users/me/sidebar", as: @eve).body
-    assert_match(/\A<!DOCTYPE html>.*<turbo-frame id="user_sidebar".*<\/html>\s*\z/m, page)
+    assert_match(%r{\A<!DOCTYPE html>.*<turbo-frame id="user_sidebar".*</html>\s*\z}m, page)
     frame = get("/users/me/sidebar", as: @eve, turbo_frame: "user_sidebar").body
     assert_match(/\A<turbo-frame id="user_sidebar"/, frame)
     refute_includes frame, "</html>"

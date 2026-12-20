@@ -123,18 +123,18 @@ class UnfurlTest < CampfireTest
 
   def test_nothing_to_show
     ["http://page.test/plain", "http://page.test/bare", "http://page.test/missing", "http://page.test/photo.jpg",
-      "ftp://page.test/page", "javascript:alert(1)", "http://page.test:8080/page", "http://ada@page.test/page",
-      "http://page.test/loop", "not a link"].each do |url|
+     "ftp://page.test/page", "javascript:alert(1)", "http://page.test:8080/page", "http://ada@page.test/page",
+     "http://page.test/loop", "not a link"].each do |url|
       assert_equal "204", unfurl(url).code, url
     end
   end
 
   def test_private_addresses
     ["http://127.0.0.1:#{port}/page", "http://10.1.2.3/", "http://169.254.169.254/latest/meta-data/", "http://0.0.0.0/",
-      "http://192.168.1.1/", "http://100.64.0.1/", "http://[::1]/", "http://[fe80::1]/", "http://[fc00::1]/",
-      "http://[::ffff:127.0.0.1]/", "http://[::ffff:7f00:1]/", "http://[64:ff9b::a00:1]/", "http://[2001:db8::1]/",
-      "http://2130706433/", "http://127.1/", "http://localhost/page", "http://page.test/to-private",
-      "http://page.test/to-localhost", "http://page.test/to-mapped"].each do |url|
+     "http://192.168.1.1/", "http://100.64.0.1/", "http://[::1]/", "http://[fe80::1]/", "http://[fc00::1]/",
+     "http://[::ffff:127.0.0.1]/", "http://[::ffff:7f00:1]/", "http://[64:ff9b::a00:1]/", "http://[2001:db8::1]/",
+     "http://2130706433/", "http://127.1/", "http://localhost/page", "http://page.test/to-private",
+     "http://page.test/to-localhost", "http://page.test/to-mapped"].each do |url|
       assert_equal "204", unfurl(url).code, url
     end
   end
@@ -167,6 +167,7 @@ class UnfurlTest < CampfireTest
 
   def unfurl(url, form: false)
     return call(:Post, "/unfurl_link", form: {url: url}) if form
+
     call(:Post, "/unfurl_link", body: JSON.generate(url: url), type: "application/json")
   end
 

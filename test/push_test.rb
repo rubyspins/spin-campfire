@@ -22,7 +22,12 @@ class PushTest < CampfireTest
     end
 
     def url(path) = "http://127.0.0.1:#{@port}/#{path}"
-    def close = (@thread.kill; @server.close)
+
+    def close
+      @thread.kill
+      @server.close
+    end
+
     def request(seconds = 5) = @requests.pop(timeout: seconds)
 
     private
@@ -44,7 +49,8 @@ class PushTest < CampfireTest
                when "busy" then times == 1 ? 429 : 201
                when "broken" then times == 1 ? 503 : 201
                when "refused" then 400
-               when "slow" then (sleep 3; 201)
+               when "slow" then (sleep 3
+                                 201)
                else 201
                end
       client.write("HTTP/1.1 #{status} X\r\ncontent-length: 0\r\nretry-after: 0\r\nconnection: close\r\n\r\n")
@@ -70,6 +76,7 @@ class PushTest < CampfireTest
       salt = body.byteslice(0, 16)
       assert_header = body.byteslice(16, 5)
       raise "record size" unless assert_header == "\x00\x00\x10\x00\x41".b
+
       server = body.byteslice(21, 65)
       sealed = body.byteslice(86, body.bytesize - 86)
       group = @key.group
@@ -83,6 +90,7 @@ class PushTest < CampfireTest
       cipher.auth_data = ""
       plain = cipher.update(sealed.byteslice(0, sealed.bytesize - 16)) + cipher.final
       raise "padding" unless plain.end_with?("\x02")
+
       JSON.parse(plain.chomp("\x02").force_encoding(Encoding::UTF_8))
     end
 
@@ -127,7 +135,10 @@ class PushTest < CampfireTest
     headers.each { |name, value| req[name.to_s.tr("_", "-")] = value }
     req["cookie"] = as if as
     req.set_form_data(form) if form
-    (req["content-type"] = "application/json"; req.body = JSON.generate(json)) if json
+    if json
+      (req["content-type"] = "application/json"
+       req.body = JSON.generate(json))
+    end
     res = Net::HTTP.start("127.0.0.1", port) { |http| http.request(req) }
     res.body&.force_encoding(Encoding::UTF_8)
     refute_equal "500", res.code, "#{method} #{path}\n#{@app.log.lines.last(5).join}"
@@ -323,7 +334,7 @@ class PushTest < CampfireTest
 
   # The Authorization header is RFC 8292's, signed with the app's key for this service.
   def assert_vapid(headers)
-    assert_equal ["aes128gcm", "high", "2419200"], [headers["content-encoding"], headers["urgency"], headers["ttl"]]
+    assert_equal %w[aes128gcm high 2419200], [headers["content-encoding"], headers["urgency"], headers["ttl"]]
     token, key = headers["authorization"].match(/\Avapid t=([^,]+), k=(\S+)\z/).captures
     assert_equal VAPID_PUBLIC, key
     head, claims, signature = token.split(".")
