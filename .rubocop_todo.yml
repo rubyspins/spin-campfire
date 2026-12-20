@@ -23,7 +23,6 @@ Layout/LineLength:
     - 'campfire/store/rooms.rb'
     - 'campfire/ui/helpers.rb'
     - 'campfire/ui/models.rb'
-    - 'campfire/ui/rich_text.rb'
     - 'campfire/ui/translations.rb'
     - 'test/accounts_test.rb'
     - 'test/bot_api_test.rb'
@@ -105,7 +104,6 @@ Metrics/AbcSize:
     - 'campfire/store/messages.rb'
     - 'campfire/tokens.rb'
     - 'campfire/ui/message_fragments.rb'
-    - 'campfire/ui/rich_text.rb'
     - 'test/accounts_test.rb'
     - 'test/bot_api_test.rb'
     - 'test/bots_test.rb'
@@ -145,7 +143,6 @@ Metrics/CyclomaticComplexity:
     - 'campfire/store/messages.rb'
     - 'campfire/tokens.rb'
     - 'campfire/ui/platform.rb'
-    - 'campfire/ui/rich_text.rb'
     - 'test/cable_test.rb'
     - 'test/push_test.rb'
     - 'test/support/cable_client.rb'
@@ -193,7 +190,6 @@ Metrics/PerceivedComplexity:
     - 'campfire/store/messages.rb'
     - 'campfire/tokens.rb'
     - 'campfire/ui/platform.rb'
-    - 'campfire/ui/rich_text.rb'
     - 'test/cable_test.rb'
     - 'test/uploads_test.rb'
 
@@ -242,11 +238,6 @@ Style/MapToHash:
   Exclude:
     - 'test/webhooks_test.rb'
 
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Style/NegativeArrayIndex:
-  Exclude:
-    - 'campfire/ui/rich_text.rb'
-
 # Configuration parameters: AllowedClasses.
 Style/OneClassPerFile:
   Exclude:
@@ -292,10 +283,3 @@ Style/SafeNavigation:
 Style/StringConcatenation:
   Exclude:
     - 'campfire/ui/helpers.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: AllowMethodsWithArguments, AllowedMethods, AllowedPatterns, AllowComments.
-# AllowedMethods: define_method
-Style/SymbolProc:
-  Exclude:
-    - 'campfire/ui/rich_text.rb'
