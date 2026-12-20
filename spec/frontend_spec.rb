@@ -1,3 +1,4 @@
+require "nokogiri"
 require "spec_helper"
 require "digest"
 require "json"
@@ -28,8 +29,8 @@ describe "Frontend" do
   it "the policy allows exactly the inline scripts" do
     res = get("/session/new")
     policy = res["content-security-policy"]
-    res.body.scan(%r{<script[^>]*>(.*?)</script\s*>}mi).flatten.each do |script|
-      expect(policy).to include("'sha256-#{Digest::SHA256.base64digest(script)}'")
+    Nokogiri::HTML5(res.body).css("script").each do |script|
+      expect(policy).to include("'sha256-#{Digest::SHA256.base64digest(script.text)}'")
     end
     expect(policy).not_to match(/script-src[^;]*unsafe/)
   end

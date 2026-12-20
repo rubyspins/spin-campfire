@@ -21,5 +21,9 @@ for runtime in $runtimes; do
   echo "== $runtime"
   [ "$runtime" = cruby ] || templates
   export CAMPFIRE_RUNTIME=$runtime
-  printf '%s\0' "${files[@]}" | xargs -0 -n1 -P"${JOBS:-4}" bin/spec
+  # The cable specs pause workers and time how fast sockets close, so they run alone.
+  alone=() rest=()
+  for file in "${files[@]}"; do [[ $file == *cable_spec.rb ]] && alone+=("$file") || rest+=("$file"); done
+  for file in ${alone[@]+"${alone[@]}"}; do bin/spec "$file"; done
+  [ ${#rest[@]} -eq 0 ] || printf '%s\0' "${rest[@]}" | xargs -0 -n1 -P"${JOBS:-4}" bin/spec
 done
