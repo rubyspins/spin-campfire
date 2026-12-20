@@ -6,6 +6,7 @@ require_relative "../media"
 require_relative "../store/files"
 require_relative "../store/rooms"
 require_relative "../store/messages"
+require_relative "../store/searches"
 
 module Campfire
   module MessageHelpers
@@ -52,6 +53,54 @@ module Campfire
       turbo_streams Views.turbo_stream("remove", "message_#{message.id}", "")
     end
 
+    # Answers with the message to append, also when the post is a retry.
+    def post_message(room_id)
+      user_id = current_user_id
+      room = Store::Rooms.find_for(user_id, room_id)
+      return no_such_room if room.nil?
+
+      file = upload("message[attachment]") || upload("attachment")
+      message = file ? post_file(room, user_id, posted_id, file) : post_text(room, user_id, posted_id)
+      turbo_streams Views.turbo_stream("append", "messages_room_#{room_id}", Views.messages_message(message: message, base_url: base_url))
+    end
+
+    def no_such_room
+      status 404
+      html Views.messages_room_not_found
+    end
+
+    # The id the composer gave the message, so a retry is found.
+    def posted_id
+      id = form["message[client_message_id]"].to_s
+      halt 422, {error: "client_message_id"} if id.bytesize > 128 || !id.valid_encoding?
+
+      id.empty? ? SecureRandom.uuid : id
+    end
+
+    def post_file(room, user_id, client_id, file)
+      posted = Store::Messages.create_attachment(room.id, user_id, client_id, Store::Files.stage(file))
+      Media.prepare_thumbnail(posted.blob) if posted.created
+      announce_new(room, posted)
+      Store::Messages.find(posted.id)
+    rescue Store::Files::TooLargeError
+      halt 413, {error: "too_large"}
+    end
+
+    # A new one is shown from what was saved, without reading it back.
+    def post_text(room, user_id, client_id)
+      content = submitted_content
+      posted = Store::Messages.create(room.id, user_id, client_id, content.html, content.text, room.direct?)
+      return Store::Messages.find(posted.id) unless posted.created
+
+      announce_new(room, posted)
+      UI::Message.new(id: posted.id, client_message_id: client_id, body: content.html, plain_text: content.text,
+        created_at: posted.created_at, updated_at: posted.created_at, creator: Store::Users.find(user_id), room: room)
+    end
+
+    def announce_new(room, posted)
+      Cable::Live.message_created(room.id, posted.id, posted.created_at) if posted.created
+    end
+
     # The cleaned message[body], with mentions by name in its plain text.
     def submitted_content
       body = form["message[body]"].to_s
@@ -79,50 +128,7 @@ module Campfire
     MAX_MESSAGE_BODY = 320 * 1024
     MAX_BOOST = 16
 
-    post "/rooms/:id(int)/messages", max_body: Store::Files::MAX_BODY_BYTES do |id|
-      user_id = current_user_id
-      room = Store::Rooms.find_for(user_id, id)
-      if room.nil?
-        status 404
-        html Views.messages_room_not_found
-        next
-      end
-      client_id = form["message[client_message_id]"].to_s
-      client_id = SecureRandom.uuid if client_id.empty?
-      halt 422, {error: "client_message_id"} if client_id.bytesize > 128 || !client_id.valid_encoding?
-
-      file = upload("message[attachment]") || upload("attachment")
-      if file
-        staged = nil
-        posted = nil
-        begin
-          staged = Store::Files.stage(file)
-          meta = Media.analyze(staged.path, staged.content_type)
-          posted = Store::Messages.create_attachment(id, user_id, client_id, staged, meta)
-          staged = nil
-        rescue Store::Files::TooLargeError
-          halt 413, {error: "too_large"}
-        ensure
-          Store::Files.discard(staged) unless staged.nil?
-        end
-        if posted.created
-          Media.prepare_thumbnail(posted.blob) unless posted.blob.nil?
-          Cable::Live.message_created(id, posted.id, posted.created_at)
-        end
-        message = Store::Messages.find(posted.id)
-        next turbo_streams Views.turbo_stream("append", "messages_room_#{id}", Views.messages_message(message: message, base_url: base_url))
-      end
-      content = submitted_content
-      posted = Store::Messages.create(id, user_id, client_id, content.html, content.text, room.direct?)
-      if posted.created
-        Cable::Live.message_created(id, posted.id, posted.created_at)
-        message = UI::Message.new(id: posted.id, client_message_id: client_id, body: content.html, plain_text: content.text,
-          created_at: posted.created_at, updated_at: posted.created_at, creator: Store::Users.find(user_id), room: room)
-      else
-        message = Store::Messages.find(posted.id)
-      end
-      turbo_streams Views.turbo_stream("append", "messages_room_#{id}", Views.messages_message(message: message, base_url: base_url))
-    end
+    post("/rooms/:id(int)/messages", max_body: Store::Files::MAX_BODY_BYTES) { |id| post_message(id) }
 
     # The page of messages beside one, for scrolling. 204 when there are no more.
     get "/rooms/:id(int)/messages" do |id|
@@ -207,7 +213,9 @@ module Campfire
       not_found! if room_id > 0 && !Store::Rooms.member?(current_user_id, room_id)
       people = Store::Users.matching(text, room_id)
       if header("accept").to_s.include?("application/json")
-        json people.map { |person| {"name" => Road.h(person.name), "value" => person.id, "avatar_url" => person.avatar_url, "sgid" => person.mention_sgid} }
+        json people.map { |person|
+          {"name" => Road.h(person.name), "value" => person.id, "avatar_url" => person.avatar_url, "sgid" => person.mention_sgid}
+        }
       else
         html Views.autocompletable_users_index(users: people)
       end
@@ -217,8 +225,8 @@ module Campfire
       cached_page(vary: PAGE_VARY) do
         q = search_text(query["q"].to_s)
         user_id = current_user_id
-        messages = Store::Messages.search(user_id, q)
-        recent = Store::Messages.recent_searches(user_id)
+        messages = Store::Searches.search(user_id, q)
+        recent = Store::Searches.recent(user_id)
         room_id = landing_id
         page = new_page("Search")
         page.body_class = "sidebar searches"
@@ -230,13 +238,13 @@ module Campfire
     end
 
     post "/searches" do
-      words = Store::Messages.words(search_text(form["q"].to_s)).join(" ")
-      Store::Messages.record_search(current_user_id, words) unless words.empty?
+      words = Store::Searches.words(search_text(form["q"].to_s)).join(" ")
+      Store::Searches.record(current_user_id, words) unless words.empty?
       redirect "/searches?q=#{Road.query_component(words)}", 303
     end
 
     delete "/searches/clear" do
-      Store::Messages.clear_searches(current_user_id)
+      Store::Searches.clear(current_user_id)
       redirect "/searches", 303
     end
   end

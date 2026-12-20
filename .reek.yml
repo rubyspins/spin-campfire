@@ -33,8 +33,6 @@ detectors:
       - "Campfire::UI::Person#initialize"
   NestedIterators:
     max_allowed_nesting: 2
-    exclude: # todo: fix and remove
-      - "Campfire::Jobs::Webhooks::Delivery#post"
   TooManyInstanceVariables:
     max_instance_variables: 8
     exclude: # todo: fix and remove
