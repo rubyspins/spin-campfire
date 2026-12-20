@@ -68,11 +68,13 @@ describe "Frontend" do
 
     it "check the session even when the avatar is warm" do
       ada = sign_in("ada")
+      eve = sign_in("eve")
       link = get("/rooms/1", as: ada).body[%r{/users/[^"/]+--\h+/avatar}]
       3.times { expect(get(link, as: ada).code).to eq("200") }
       expect(get(link, as: "#{ada}x")["location"]).to eq("/session/new")
       expect(get(link)["location"]).to eq("/session/new")
       delete("/session", as: ada)
+      expect(get(link, as: eve).code).to eq("200")
       expect(get(link, as: ada)["location"]).to eq("/session/new")
     end
 

@@ -31,11 +31,8 @@ module Campfire
 
     def reader_key(signed) = "#{Time.now.to_i}:#{signed}"
 
-    def verified_reader?(request)
-      signed = request.cookies[SESSION_COOKIE].to_s
-      return false if signed.empty? || READERS.size.zero?
-
-      !READERS.fetch(reader_key(signed)) { next nil }.nil?
+    def verified_reader?(signed, version)
+      !signed.empty? && !READERS.read(reader_key(signed), version).nil?
     end
 
     def current_user_id

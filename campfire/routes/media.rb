@@ -10,7 +10,7 @@ module Campfire
     ATTACHMENT_CACHING = "private, no-cache"
     LOGO_CACHING = "public, max-age=300, stale-while-revalidate=604800"
 
-    Avatar = Struct.new(:type, :etag, :body) do
+    Avatar = Struct.new(:type, :etag, :quoted_etag, :body) do
       def bytesize = body.bytesize
 
       def write_avatar(response)
@@ -19,26 +19,29 @@ module Campfire
       end
     end
 
+    def new_avatar(type, etag, body) = Avatar.new(type, etag, %("#{etag}"), body)
+
     # Rendered avatars by link, kept until the database changes.
     AVATARS = SpinMemo::Cache.new(entries: 64, bytes: 4 * 1024 * 1024) { App::DATA_VERSION.version }
 
     # The event loop skips filters. Only reuse a session the normal GET filter
-    # verified and an avatar the signed-link route already rendered. Neither
-    # lookup populates its cache here. Both check the database version.
+    # verified and an avatar the signed-link route already rendered, both checked
+    # against one database-version read. Neither lookup populates its cache here.
     def cached_avatar(request, response)
-      path = request.path
-      return false unless path.end_with?("/avatar")
+      token = avatar_token_in(request.path)
+      return false if token.empty?
 
-      token = path.delete_prefix("/users/").delete_suffix("/avatar")
-      return false if token.empty? || token.include?("/") || token.include?("%")
+      signed = request.cookie(Helpers::SESSION_COOKIE).to_s
+      return false if signed.empty?
 
-      return false unless verified_reader?(request)
+      version = App::DATA_VERSION.version
+      return false unless verified_reader?(signed, version)
 
-      avatar = AVATARS.fetch(token) { next nil }
+      avatar = AVATARS.read(token, version)
       return false unless avatar
 
       avatar.write_avatar(response)
-      response["etag"] = %("#{avatar.etag}")
+      response["etag"] = avatar.quoted_etag
       true
     end
 
@@ -56,10 +59,10 @@ module Campfire
       return nil if person.nil?
 
       picture = variant_of("User", person.id, :avatar)
-      return Avatar.new(picture.content_type, blob_etag(picture, "avatar"), File.binread(picture.path)) if picture
+      return new_avatar(picture.content_type, blob_etag(picture, "avatar"), File.binread(picture.path)) if picture
 
       svg = person.bot? ? File.binread("#{FrontendHelpers::PUBLIC_DIR}#{Views.asset("default-bot-avatar.svg")}") : Views.initials_svg(person)
-      Avatar.new("image/svg+xml", Tokens.signature(svg, "etag"), svg)
+      new_avatar("image/svg+xml", Tokens.signature(svg, "etag"), svg)
     end
 
     def show_logo(size)
@@ -90,6 +93,13 @@ module Campfire
     end
 
     private
+
+    def avatar_token_in(path)
+      return "" unless path.bytesize > 14 && path.end_with?("/avatar")
+
+      token = path.byteslice(7, path.bytesize - 14)
+      token.include?("/") || token.include?("%") ? "" : token
+    end
 
     # The file of an attachment in one of the reader's rooms.
     def attached_blob(id)
