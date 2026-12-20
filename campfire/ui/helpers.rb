@@ -114,25 +114,8 @@ module Views
     %(<turbo-stream action="#{action}" target="#{Road.h(target)}" #{attributes}><template>#{content}</template></turbo-stream>)
   end
 
-  MESSAGE_FRAGMENTS = Campfire::UI::MessageFragments.new
-
   def messages_list(messages, viewer_url)
-    html = +""
-    return html if messages.empty?
-
-    batch = MESSAGE_FRAGMENTS.begin_batch
-    messages.each do |message|
-      cached = MESSAGE_FRAGMENTS.lookup(batch, message, viewer_url)
-      if cached.empty?
-        rendered = messages_message(message: message, base_url: viewer_url)
-        MESSAGE_FRAGMENTS.stage(batch, message, viewer_url, rendered)
-        html << rendered
-      else
-        html << cached
-      end
-    end
-    MESSAGE_FRAGMENTS.finish_batch(batch)
-    html
+    Campfire::UI::MessageFragments.render(messages, viewer_url) { |message| messages_message(message: message, base_url: viewer_url) }
   end
 
   # Custom styles come from an administrator, but must not close the element.

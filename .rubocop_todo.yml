@@ -60,16 +60,6 @@ Lint/RedundantDirGlobSort:
   Exclude:
     - 'bin/frontend'
 
-Lint/StructNewOverride:
-  Exclude:
-    - 'campfire/ui/message_fragments.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: AllowedReceivers.
-Lint/UselessDefaultValueArgument:
-  Exclude:
-    - 'test/templates.rb'
-
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
 Metrics/AbcSize:
   Exclude:
@@ -80,7 +70,6 @@ Metrics/AbcSize:
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
     - 'campfire/tokens.rb'
-    - 'campfire/ui/message_fragments.rb'
     - 'test/accounts_test.rb'
     - 'test/bot_api_test.rb'
     - 'test/bots_test.rb'
@@ -101,11 +90,6 @@ Metrics/AbcSize:
     - 'test/upstream_schema_test.rb'
     - 'test/views_test.rb'
     - 'test/webhooks_test.rb'
-
-# Configuration parameters: CountBlocks, CountModifierForms, Max.
-Metrics/BlockNesting:
-  Exclude:
-    - 'campfire/routes/media.rb'
 
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/CyclomaticComplexity:

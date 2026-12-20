@@ -53,3 +53,9 @@ version = "0"
 git = "https://github.com/rubyspins/spin-webpush.git"
 ref = "f764761cb47092bc527aa8b242e54ce2013f4f18"
 requested = ""
+
+[lock.spin-memo]
+version = "0"
+git = "https://github.com/rubyspins/spin-memo.git"
+ref = "df9df6f3e626f2e06516ceb3ff966000b9973bd7"
+requested = ""

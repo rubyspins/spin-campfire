@@ -1,5 +1,6 @@
 require "bcrypt"
 require "securerandom"
+require "spin_memo"
 require_relative "database"
 require_relative "rooms"
 require_relative "../ui/models"
@@ -144,6 +145,8 @@ module Campfire
       SESSION_USER = "SELECT u.id, s.last_active_at FROM sessions s JOIN users u ON u.id = s.user_id " \
                      "WHERE s.token = ? AND u.status = #{ACTIVE}"
 
+      HOUR_AGO = SpinMemo::PerSecond.new { |now| Time.at(now - 3600).utc.strftime("%Y-%m-%d %H:%M:%S.%6N") }
+
       # The signed-in user's id, or 0. Marks the session active at most once an hour.
       def id_for_session(token)
         return 0 if token.empty?
@@ -156,23 +159,11 @@ module Campfire
         end
         return 0 if user_id.zero?
 
-        if last_active < hour_ago
+        if last_active < HOUR_AGO.value
           now = Store.now
           Store.execute("UPDATE sessions SET last_active_at = ?, updated_at = ? WHERE token = ?", [now, now, token])
         end
         user_id
-      end
-
-      HourAgo = Struct.new(:second, :formatted)
-
-      def hour_ago
-        sec = Time.now.to_i
-        cached = Thread.current[:campfire_hour_ago]
-        return cached.formatted if cached && cached.second == sec
-
-        formatted = Time.at(sec - 3600).utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
-        Thread.current[:campfire_hour_ago] = HourAgo.new(sec, formatted)
-        formatted
       end
     end
   end
