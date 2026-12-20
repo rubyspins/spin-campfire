@@ -3,7 +3,7 @@
 [lock.spin-road]
 version = "0.10.0"
 git = "https://github.com/rubyspins/spin-road.git"
-ref = "131e7e71f5c6cee649741d2ac6e9b3c9e26c3019"
+ref = "968ed13ec63ac7457376d9b05fb87c5d47e8aed0"
 requested = ""
 
 [lock.spin-off]

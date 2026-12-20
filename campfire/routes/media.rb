@@ -12,17 +12,41 @@ module Campfire
 
     Avatar = Struct.new(:type, :etag, :body) do
       def bytesize = body.bytesize
+
+      def write_avatar(response)
+        response["cache-control"] = AVATAR_CACHING
+        response.file(type, body)
+      end
     end
 
     # Rendered avatars by link, kept until the database changes.
     AVATARS = SpinMemo::Cache.new(entries: 64, bytes: 4 * 1024 * 1024) { App::DATA_VERSION.version }
 
+    # The event loop skips filters. Only reuse a session the normal GET filter
+    # verified and an avatar the signed-link route already rendered. Neither
+    # lookup populates its cache here. Both check the database version.
+    def cached_avatar(request, response)
+      path = request.path
+      return false unless path.end_with?("/avatar")
+
+      token = path.delete_prefix("/users/").delete_suffix("/avatar")
+      return false if token.empty? || token.include?("/") || token.include?("%")
+
+      return false unless verified_reader?(request)
+
+      avatar = AVATARS.fetch(token) { next nil }
+      return false unless avatar
+
+      avatar.write_avatar(response)
+      response["etag"] = %("#{avatar.etag}")
+      true
+    end
+
     def show_avatar(token)
       avatar = AVATARS.fetch(token) { avatar_for(Store::Users.find(Tokens.avatar_user(token))) }
       not_found! if avatar.nil?
 
-      set_header "cache-control", AVATAR_CACHING
-      res.file(avatar.type, avatar.body)
+      avatar.write_avatar(res)
       etag avatar.etag
       nil
     end
