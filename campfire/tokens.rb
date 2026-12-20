@@ -69,6 +69,10 @@ module Campfire
 
     # The user an avatar link names, from this app's form or Rails' signed id, or 0.
     def avatar_user(token)
+      if token.start_with?("eyJfcmFpbHMi")
+        id = RailsIds.avatar_user(token)
+        return id if id > 0
+      end
       id = verify(token, "avatar").to_i
       id > 0 ? id : RailsIds.avatar_user(token)
     end
