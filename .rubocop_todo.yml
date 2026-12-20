@@ -12,8 +12,6 @@
 Layout/LineLength:
   Exclude:
     - 'campfire/app.rb'
-    - 'campfire/routes/messages.rb'
-    - 'campfire/store/messages.rb'
     - 'campfire/store/rooms.rb'
     - 'campfire/ui/helpers.rb'
     - 'campfire/ui/models.rb'
@@ -31,7 +29,6 @@ Lint/IneffectiveAccessModifier:
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Lint/NonAtomicFileOperation:
   Exclude:
-    - 'campfire/jobs/webhooks.rb'
     - 'campfire/store/files.rb'
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -39,33 +36,21 @@ Lint/RedundantDirGlobSort:
   Exclude:
     - 'bin/frontend'
 
-# Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
-Metrics/AbcSize:
-  Exclude:
-    - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/messages.rb'
-
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/CyclomaticComplexity:
   Exclude:
     - 'campfire/jobs/webhook_queue.rb'
-    - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/messages.rb'
     - 'campfire/ui/platform.rb'
 
 # Configuration parameters: CountComments, Max, CountAsOne, AllowedMethods, AllowedPatterns.
 Metrics/MethodLength:
   Exclude:
     - 'campfire/jobs/push_queue.rb'
-    - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/messages.rb'
 
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/PerceivedComplexity:
   Exclude:
     - 'campfire/jobs/webhook_queue.rb'
-    - 'campfire/jobs/webhooks.rb'
-    - 'campfire/store/messages.rb'
 
 # Configuration parameters: MinNameLength, AllowNamesEndingInNumbers, AllowedNames, ForbiddenNames.
 # AllowedNames: as, at, by, cc, db, id, if, in, io, ip, of, on, os, pp, to

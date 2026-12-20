@@ -1,7 +1,9 @@
 require "spec_helper"
 ENV["SECRET_KEY_BASE"] ||= "s" * 64
+require_relative "../campfire/jobs/webhooks"
 require_relative "../campfire/store/bots"
 require_relative "../campfire/store/messages"
+require_relative "../campfire/store/searches"
 
 # Spinoff caches prepared statements by SQL text. A query with ids
 # written into its SQL was a new statement for each page of messages, so a worker's memory
@@ -38,8 +40,8 @@ describe "Store" do
 
   # What runs for a request or a message goes by an index. A list of ids is a scan of json_each.
   it "goes by an index in every kept query" do
-    modules = [Campfire::Store::Rooms, Campfire::Store::Messages, Campfire::Store::Users, Campfire::Store::Files, Campfire::Store::Bots,
-               Campfire::Jobs::WebhookQueue, Campfire::Jobs::PushQueue]
+    modules = [Campfire::Store::Rooms, Campfire::Store::Messages, Campfire::Store::MessageRows, Campfire::Store::Searches, Campfire::Store::Users, Campfire::Store::Files, Campfire::Store::Bots,
+               Campfire::Jobs::WebhookQueue, Campfire::Jobs::PushQueue, Campfire::Jobs::WebhookDelivery, Campfire::Jobs::PushDelivery]
     queries = modules.flat_map { |mod| mod.constants.map { |name| ["#{mod}::#{name}", mod.const_get(name)] } }
     queries.select! { |_name, query| query.is_a?(Spinoff::Query) }
     expect(queries.size).to(be > 20)

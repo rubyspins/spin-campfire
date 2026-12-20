@@ -169,63 +169,91 @@ describe "Settings" do
       Server.db[:accounts].update(custom_styles: original)
     end
 
-    # On a server of its own: the account's name, join code and settings, and its only administrator.
-    it "saves settings and keeps the last administrator" do
-      app = Server::Fresh.new("DISABLE_SSL" => "true")
-      app.start
-      on(app) do
-        owner = post("/first_run", {"user[name]" => "Owner", "user[email_address]" => "owner@example.test", "user[password]" => Server::PASSWORD})["set-cookie"].split(";").first
-        code = app.db[:accounts].get(:join_code)
-        joined = post("/join/#{code}", {"user[name]" => "Joe", "user[email_address]" => "joe@example.test", "user[password]" => Server::PASSWORD})
-        joe = joined["set-cookie"].split(";").first
-        joe_id = app.db[:users].where(name: "Joe").get(:id)
+    # On a server of its own: what is for the whole account, and its only administrator.
+    context "on a new account" do
+      let!(:app) { Server::Fresh.new("DISABLE_SSL" => "true").tap(&:start) }
+      let!(:owner) { on(app) { cookie_of(post("/first_run", form_for("Owner"))) } }
+      let!(:joe) { on(app) { cookie_of(post("/join/#{join_code}", form_for("Joe"))) } }
+      let(:joe_id) { app.db[:users].where(name: "Joe").get(:id) }
+      after { app.stop }
 
-        expect(patch("/account", {"account[name]" => " Dojo "}, as: owner).code).to eq("303")
-        expect(patch("/account", {"account[name]" => ""}, as: owner).code).to eq("422")
-        expect(app.db[:accounts].select_map(:name)).to eq(["Dojo"])
-        expect(put("/account", {"account[settings][restrict_room_creation_to_administrators]" => "true"}, as: owner).code).to eq("303")
-        expect(app.db[:accounts].select_map(:settings).map { |s| JSON.parse(s) }).to eq([{"restrict_room_creation_to_administrators" => true}])
-        expect(get("/rooms/opens/new", as: joe).code).to eq("403")
-        expect(put("/account", {"account[settings][restrict_room_creation_to_administrators]" => "false"}, as: owner).code).to eq("303")
-        expect(get("/rooms/opens/new", as: joe).code).to eq("200")
+      def form_for(name) = {"user[name]" => name, "user[email_address]" => "#{name.downcase}@example.test", "user[password]" => Server::PASSWORD}
+      def cookie_of(res) = res["set-cookie"].split(";").first
+      def join_code = app.db[:accounts].get(:join_code)
+      def logos = app.db[:active_storage_attachments].where(record_type: "Account", name: "logo").count
 
-        expect(post("/account/join_code", as: owner).code).to eq("303")
-        fresh_code = app.db[:accounts].get(:join_code)
-        expect(fresh_code).not_to eq(code)
-        expect(get("/join/#{code}").code).to eq("404")
-        expect(get("/join/#{fresh_code}").code).to eq("200")
+      it "renames the account" do
+        on(app) do
+          expect(patch("/account", {"account[name]" => " Dojo "}, as: owner).code).to eq("303")
+          expect(patch("/account", {"account[name]" => ""}, as: owner).code).to eq("422")
+        end
+        expect(app.db[:accounts].get(:name)).to eq("Dojo")
+      end
 
+      it "leaves creating rooms to administrators when asked" do
+        setting = "account[settings][restrict_room_creation_to_administrators]"
+        on(app) do
+          expect(put("/account", {setting => "true"}, as: owner).code).to eq("303")
+          expect(JSON.parse(app.db[:accounts].get(:settings))).to eq({"restrict_room_creation_to_administrators" => true})
+          expect(get("/rooms/opens/new", as: joe).code).to eq("403")
+          expect(put("/account", {setting => "false"}, as: owner).code).to eq("303")
+          expect(get("/rooms/opens/new", as: joe).code).to eq("200")
+        end
+      end
+
+      it "replaces the join code" do
+        old = join_code
+        on(app) do
+          expect(post("/account/join_code", as: owner).code).to eq("303")
+          expect(join_code).not_to eq(old)
+          expect(get("/join/#{old}").code).to eq("404")
+          expect(get("/join/#{join_code}").code).to eq("200")
+        end
+      end
+
+      it "keeps and removes a logo" do
         logo = Vips::Image.black(120, 80).add(40).cast(:uchar).write_to_buffer(".png").b
-        expect(multipart("/account", {"_method" => "patch"}, "account[logo]", "logo.png", logo, as: owner).code).to eq("303")
-        expect(app.db[:active_storage_attachments].where(record_type: "Account", name: "logo").count).to eq(1)
-        expect(get("/account/edit", as: owner).body).to include("Delete logo")
-        expect(delete("/account/logo?v=1", as: owner).code).to eq("303")
-        expect(app.db[:active_storage_attachments].where(record_type: "Account").count).to eq(0)
+        on(app) do
+          expect(multipart("/account", {"_method" => "patch"}, "account[logo]", "logo.png", logo, as: owner).code).to eq("303")
+          expect(logos).to eq(1)
+          expect(get("/account/edit", as: owner).body).to include("Delete logo")
+          expect(delete("/account/logo?v=1", as: owner).code).to eq("303")
+          expect(logos).to eq(0)
+        end
+      end
 
-        # The only administrator can be neither demoted, removed nor banned, even by a second one later.
-        expect(patch("/account/users/1", {"user[role]" => "member"}, as: owner).code).to eq("422")
-        expect(delete("/account/users/1", as: owner).code).to eq("422")
-        expect(patch("/account/users/#{joe_id}", {"user[role]" => "administrator"}, as: owner).code).to eq("303")
-        expect(patch("/account/users/1", {"user[role]" => "member"}, as: joe).code).to eq("303")
-        expect(patch("/account/users/#{joe_id}", {"user[role]" => "member"}, as: joe).code).to eq("422")
-        expect(delete("/account/users/#{joe_id}", as: joe).code).to eq("422")
-        expect(delete("/account/users/#{joe_id}", as: owner).code).to eq("403")
-        expect(post("/users/#{joe_id}/ban", as: owner).code).to eq("403")
+      it "never loses its only administrator" do
+        on(app) do
+          expect(patch("/account/users/1", {"user[role]" => "member"}, as: owner).code).to eq("422")
+          expect(delete("/account/users/1", as: owner).code).to eq("422")
+        end
+        expect(app.db[:users].order(:id).select_rows(:id, :role)).to eq([[1, 1], [2, 0]])
+      end
+
+      it "hands over to another administrator, who then can't leave either" do
+        on(app) do
+          expect(patch("/account/users/#{joe_id}", {"user[role]" => "administrator"}, as: owner).code).to eq("303")
+          expect(patch("/account/users/1", {"user[role]" => "member"}, as: joe).code).to eq("303")
+          expect(patch("/account/users/#{joe_id}", {"user[role]" => "member"}, as: joe).code).to eq("422")
+          expect(delete("/account/users/#{joe_id}", as: joe).code).to eq("422")
+          expect(delete("/account/users/#{joe_id}", as: owner).code).to eq("403")
+          expect(post("/users/#{joe_id}/ban", as: owner).code).to eq("403")
+        end
         expect(app.db[:users].order(:id).select_rows(:id, :role)).to eq([[1, 0], [2, 1]])
       end
-    ensure
-      app&.stop
     end
   end
 
   context "people" do
-    it "change roles and are deactivated" do
+    it "change roles" do
       expect(patch("/account/users/#{member_id}", {"user[role]" => "administrator"}, as: admin).code).to eq("303")
       expect(role(member_id)).to eq([1])
       expect(put("/account/users/#{member_id}", {"user[role]" => "member"}, as: admin).code).to eq("303")
       expect(role(member_id)).to eq([0])
       expect(patch("/account/users/#{member_id}", {"user[role]" => "owner"}, as: admin).code).to eq("422")
+    end
 
+    it "keep their direct rooms, and nothing else, when deactivated" do
       Server.insert(:memberships, room_id: LOBBY, user_id: member_id)
       direct = Server.insert(:rooms, name: nil, type: "Rooms::Direct", creator_id: member_id)
       Server.insert(:memberships, room_id: direct, user_id: member_id)
@@ -238,41 +266,61 @@ describe "Settings" do
       expect(get("/account/edit", as: admin).body).not_to include("/account/users/#{member_id}")
     end
 
-    it "are banned and unbanned" do
-      # Its own range: sessions_test uses 203.0.113.x for addresses it pushes over the sign-in limit.
-      address = "192.0.2.#{rand(1..250)}"
-      rogue_id = person("rogue#{SecureRandom.hex(4)}")
-      Server.insert(:memberships, room_id: LOBBY, user_id: rogue_id)
-      rogue = sign_in_id(rogue_id, x_forwarded_for: address)
-      sign_in_id(rogue_id, x_forwarded_for: "10.1.2.3")
-      message = say(LOBBY, "<p>spam</p>", as: rogue)
-      Server.insert(:memberships, room_id: LOBBY, user_id: admin_id)
-      kept = say(LOBBY, "<p>fine</p>", as: admin)
+    context "banned" do
+      # A range of its own: sessions_spec pushes addresses in 203.0.113.x over the sign-in limit.
+      let(:address) { "192.0.2.#{rand(1..250)}" }
+      let!(:rogue_id) { person("rogue#{SecureRandom.hex(4)}").tap { |id| Server.insert(:memberships, room_id: LOBBY, user_id: id) } }
+      let!(:rogue) { sign_in_id(rogue_id, x_forwarded_for: address) }
+      let(:rogue_user) { Server.db[:users].where(id: rogue_id) }
 
-      expect(post("/users/#{rogue_id}/ban", as: member).code).to eq("403")
-      expect(post("/users/#{admin_id}/ban", as: admin).code).to eq("422")
-      res = post("/users/#{rogue_id}/ban", as: admin)
-      expect([res.code, res["location"]]).to eq(["303", "/users/#{rogue_id}"])
+      def ban(as: admin) = post("/users/#{rogue_id}/ban", as: as)
 
-      expect(Server.db[:users].where(id: rogue_id).select_map(:status)).to eq([2])
-      expect(Server.db[:bans].where(user_id: rogue_id).select_map(:ip_address)).to eq([address])
-      expect(Server.db[:sessions].where(user_id: rogue_id).count).to eq(0)
-      expect(Server.db[:messages].where(creator_id: rogue_id).count).to eq(0)
-      expect(Server.db[:messages].where(id: message).count).to eq(0)
-      expect(Server.db[:messages].where(id: kept).count).to eq(1)
-      expect(get("/", as: rogue)["location"]).to eq("/session/new")
-      email = Server.db[:users].where(id: rogue_id).get(:email_address)
-      expect(post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: address).code).to eq("429")
-      expect(post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: "198.18.0.1").code).to eq("401")
-      expect(get("/account/edit", as: admin).body).to include("banned")
-      expect(get("/account/edit", as: member).body).not_to include(Server.db[:users].where(id: rogue_id).get(:name))
-      expect(get("/users/#{rogue_id}", as: admin).body).to include("Remove ban")
+      def sign_in_from(ip)
+        post("/session", {email_address: rogue_user.get(:email_address), password: Server::PASSWORD}, x_forwarded_for: ip).code
+      end
 
-      expect(delete("/users/#{rogue_id}/ban", as: member).code).to eq("403")
-      expect(delete("/users/#{rogue_id}/ban", as: admin).code).to eq("303")
-      expect(Server.db[:users].where(id: rogue_id).select_map(:status)).to eq([0])
-      expect(Server.db[:bans].where(user_id: rogue_id).count).to eq(0)
-      expect(post("/session", {email_address: email, password: Server::PASSWORD}, x_forwarded_for: address).code).to eq("302")
+      it "is for administrators, and never on an administrator" do
+        expect(ban(as: member).code).to eq("403")
+        expect(post("/users/#{admin_id}/ban", as: admin).code).to eq("422")
+        res = ban
+        expect([res.code, res["location"]]).to eq(["303", "/users/#{rogue_id}"])
+        expect(rogue_user.get(:status)).to eq(2)
+      end
+
+      it "ends sessions and blocks the public addresses they came from" do
+        sign_in_id(rogue_id, x_forwarded_for: "10.1.2.3")
+        ban
+        expect(Server.db[:bans].where(user_id: rogue_id).select_map(:ip_address)).to eq([address])
+        expect(Server.db[:sessions].where(user_id: rogue_id).count).to eq(0)
+        expect(get("/", as: rogue)["location"]).to eq("/session/new")
+        expect(sign_in_from(address)).to eq("429")
+        expect(sign_in_from("198.18.0.1")).to eq("401")
+      end
+
+      it "removes their messages and nobody else's" do
+        say(LOBBY, "<p>spam</p>", as: rogue)
+        Server.insert(:memberships, room_id: LOBBY, user_id: admin_id)
+        kept = say(LOBBY, "<p>fine</p>", as: admin)
+        ban
+        expect(Server.db[:messages].where(creator_id: rogue_id).count).to eq(0)
+        expect(Server.db[:messages].where(id: kept).count).to eq(1)
+      end
+
+      it "shows only to administrators" do
+        ban
+        expect(get("/account/edit", as: admin).body).to include("banned")
+        expect(get("/account/edit", as: member).body).not_to include(rogue_user.get(:name))
+        expect(get("/users/#{rogue_id}", as: admin).body).to include("Remove ban")
+      end
+
+      it "is lifted by an administrator" do
+        ban
+        expect(delete("/users/#{rogue_id}/ban", as: member).code).to eq("403")
+        expect(delete("/users/#{rogue_id}/ban", as: admin).code).to eq("303")
+        expect(rogue_user.get(:status)).to eq(0)
+        expect(Server.db[:bans].where(user_id: rogue_id).count).to eq(0)
+        expect(sign_in_from(address)).to eq("302")
+      end
     end
   end
 

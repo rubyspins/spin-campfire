@@ -7,6 +7,7 @@ require "tmpdir"
 require "vips"
 require "zlib"
 require "spec_helper"
+require_relative "support/big_file_app"
 
 module UploadsHelpers
   def get_binary(path, as: nil, **headers)
@@ -87,8 +88,6 @@ module UploadsHelpers
   end
 
   def blob_count = Server.db[:active_storage_blobs].count
-
-  def rss_kb(pid) = `ps -o rss= -p #{pid}`.strip.to_i
 end
 
 include UploadsHelpers
@@ -121,90 +120,69 @@ describe "Uploads" do
       expect([[thumb.width, thumb.height], metadata.values_at("width", "height")]).to eq([[533, 800], [600, 900]])
     end
 
-    it "fall back when there is no avatar or logo" do
-      # User avatar: uploaded PNG served as resized WebP, falls back to initials SVG when unattached.
+    # Serves the block with a picture attached, then takes it away again.
+    def with_picture(type, id, name)
+      attachment = seed_attachment(type, id, name, make_image(800, 600, ".png"), filename: "#{name}.png", content_type: "image/png")
+      yield
+    ensure
+      Server.db[:active_storage_attachments].where(id: attachment).delete
+    end
+
+    def size_of(res)
+      image = Vips::Image.new_from_buffer(res.body.b, "")
+      [res.code, res["content-type"], image.width, image.height]
+    end
+
+    it "show an avatar as a small WebP, or the person's initials" do
       link = get("/rooms/1", as: ada).body[%r{/users/[^"/]+--\h+/avatar}]
-      avatar_att = seed_attachment("User", 1, "avatar", make_image(800, 600, ".png"), filename: "ada.png", content_type: "image/png")
-      begin
-        res = get_binary(link, as: ada)
-        expect(res.code).to eq("200")
-        expect(res["content-type"]).to eq("image/webp")
-        img = Vips::Image.new_from_buffer(res.body.b, "")
-        expect([img.width, img.height]).to eq([512, 384])
-      ensure
-        Server.db[:active_storage_attachments].where(id: avatar_att).delete
+      with_picture("User", 1, "avatar") { expect(size_of(get_binary(link, as: ada))).to eq(["200", "image/webp", 512, 384]) }
+
+      initials = get(link, as: ada)
+      expect([initials.code, initials["content-type"]]).to eq(["200", "image/svg+xml"])
+      expect(initials.body).to include(">A</text>")
+    end
+
+    it "show the account's logo in two sizes, or Campfire's" do
+      with_picture("Account", Server.db[:accounts].get(:id), "logo") do
+        expect(size_of(get_binary("/account/logo"))).to eq(["200", "image/png", 512, 384])
+        expect(size_of(get_binary("/account/logo?size=small"))).to eq(["200", "image/png", 192, 144])
       end
-
-      fallback = get(link, as: ada)
-      expect(fallback.code).to eq("200")
-      expect(fallback["content-type"]).to eq("image/svg+xml")
-      expect(fallback.body).to include(">A</text>")
-
-      # Account logo: uploaded PNG served as 512 and 192 PNG variants, falls back to default logo.
-      existing_account = Server.db[:accounts].get(:id)
-      account_id = existing_account || Server.insert(:accounts, name: "Campfire", join_code: "join123")
-      logo_att = seed_attachment("Account", account_id, "logo", make_image(800, 600, ".png"), filename: "logo.png", content_type: "image/png")
-      begin
-        full = get_binary("/account/logo")
-        expect(full.code).to eq("200")
-        expect(full["content-type"]).to eq("image/png")
-        full_img = Vips::Image.new_from_buffer(full.body.b, "")
-        expect([full_img.width, full_img.height]).to eq([512, 384])
-
-        small = get_binary("/account/logo?size=small")
-        expect(small.code).to eq("200")
-        expect(small["content-type"]).to eq("image/png")
-        small_img = Vips::Image.new_from_buffer(small.body.b, "")
-        expect([small_img.width, small_img.height]).to eq([192, 144])
-      ensure
-        Server.db[:active_storage_attachments].where(id: logo_att).delete
-        Server.db[:accounts].where(id: account_id).delete if existing_account.nil?
-      end
-
-      default_logo = get_binary("/account/logo")
-      expect(default_logo.code).to eq("200")
-      expect(default_logo["content-type"]).to eq("image/png")
+      default = get_binary("/account/logo")
+      expect([default.code, default["content-type"]]).to eq(["200", "image/png"])
     end
   end
 
   context "attachments" do
-    it "are stored as Active Storage does, with a thumbnail" do
-      png = make_image(1600, 1000, ".png")
-      res = upload_file("/rooms/1/messages", png, filename: "photo.png", content_type: "image/png", as: ada)
-      expect(res.code).to(eq("200"), res.body)
-      expect(res["content-type"]).to match(%r{\Atext/vnd\.turbo-stream\.html})
+    context "that are images" do
+      let(:png) { make_image(1600, 1000, ".png") }
+      let!(:posted) { upload_file("/rooms/1/messages", png, filename: "photo.png", content_type: "image/png", as: ada) }
+      let(:id) { posted.body[%r{/attachments/(\d+)\?variant=thumb}, 1].to_i }
 
-      att_id = res.body[%r{/attachments/(\d+)\?variant=thumb}, 1].to_i
-      expect(att_id).to(be > 0, res.body)
-      expect(res.body).to include(%(href="/attachments/#{att_id}?inline=1"))
+      it "are stored as Active Storage stores them" do
+        expect(posted.code).to(eq("200"), posted.body)
+        expect(posted["content-type"]).to match(%r{\Atext/vnd\.turbo-stream\.html})
+        expect(posted.body).to include(%(href="/attachments/#{id}?inline=1"))
+        key, type, size = blob_of(id).values_at("key", "content_type", "byte_size")
+        expect([type, size]).to eq(["image/png", png.bytesize])
+        expect(File.file?(File.join(Server.storage_dir, key[0, 2], key[2, 2], key))).to be_truthy
+      end
 
-      key, ct, size = blob_of(att_id).values_at("key", "content_type", "byte_size")
-      expect([ct, size]).to eq(["image/png", png.bytesize])
-      disk_path = File.join(Server.storage_dir, key[0, 2], key[2, 2], key)
-      expect(File.file?(disk_path)).to(be_truthy, "expected Active Storage file at #{disk_path}")
+      it "open in the page or download" do
+        {"?inline=1" => /\Ainline;/, "" => /\Aattachment;.*photo\.png/}.each do |query, disposition|
+          res = get_binary("/attachments/#{id}#{query}", as: ada)
+          expect([res.code, res["content-type"], res["x-content-type-options"]]).to eq(["200", "image/png", "nosniff"])
+          expect(res["content-disposition"]).to match(disposition)
+          expect(res.body.b).to eq(png)
+        end
+      end
 
-      inline = get_binary("/attachments/#{att_id}?inline=1", as: ada)
-      expect(inline.code).to eq("200")
-      expect(inline["content-type"]).to eq("image/png")
-      expect(inline["x-content-type-options"]).to eq("nosniff")
-      expect(inline["content-disposition"]).to match(/\Ainline;/)
-      expect(inline.body.b).to eq(png)
-
-      download = get_binary("/attachments/#{att_id}", as: ada)
-      expect(download.code).to eq("200")
-      expect(download["x-content-type-options"]).to eq("nosniff")
-      expect(download["content-disposition"]).to match(/\Aattachment;.*photo\.png/)
-      expect(download.body.b).to eq(png)
-
-      thumb = get_binary("/attachments/#{att_id}?variant=thumb", as: ada)
-      expect(thumb.code).to eq("200")
-      expect(thumb["content-type"]).to eq("image/webp")
-      expect(thumb["x-content-type-options"]).to eq("nosniff")
-      thumb_img = Vips::Image.new_from_buffer(thumb.body.b, "")
-      expect([thumb_img.width, thumb_img.height]).to eq([1200, 750])
-
-      cached = get_binary("/attachments/#{att_id}?variant=thumb", as: ada, if_none_match: thumb["etag"])
-      expect(cached.code).to eq("304")
+      it "get a thumbnail that is sent once" do
+        thumb = get_binary("/attachments/#{id}?variant=thumb", as: ada)
+        expect([thumb.code, thumb["content-type"], thumb["x-content-type-options"]]).to eq(["200", "image/webp", "nosniff"])
+        image = Vips::Image.new_from_buffer(thumb.body.b, "")
+        expect([image.width, image.height]).to eq([1200, 750])
+        expect(get_binary("/attachments/#{id}?variant=thumb", as: ada, if_none_match: thumb["etag"]).code).to eq("304")
+      end
     end
 
     it "get their type from their bytes, and unsafe types download" do
@@ -300,36 +278,30 @@ describe "Uploads" do
       end
     end
 
-    it "need membership, and leave nothing behind when they fail" do
-      png = make_image(64, 64, ".png")
-      res = upload_file("/rooms/1/messages", png, filename: "secret.png", content_type: "image/png", as: ada)
-      expect(res.code).to eq("200")
-      att_id = res.body[%r{/attachments/(\d+)\?variant=thumb}, 1].to_i
+    it "are only for members of the room" do
+      res = upload_file("/rooms/1/messages", make_image(64, 64, ".png"), filename: "secret.png", content_type: "image/png", as: ada)
+      id = res.body[%r{/attachments/(\d+)\?variant=thumb}, 1].to_i
+      ["", "?inline=1", "?variant=thumb"].each { |query| expect(get_binary("/attachments/#{id}#{query}", as: eve).code).to(eq("404"), query) }
+      expect(get_binary("/attachments/#{id}").code).to eq("302")
+    end
 
-      expect(get_binary("/attachments/#{att_id}", as: eve).code).to eq("404")
-      expect(get_binary("/attachments/#{att_id}?inline=1", as: eve).code).to eq("404")
-      expect(get_binary("/attachments/#{att_id}?variant=thumb", as: eve).code).to eq("404")
-      expect(get_binary("/attachments/#{att_id}").code).to eq("302")
-
-      # Failed uploads (non-member room, invalid client_message_id) and retries leave no extra files.
+    it "leave nothing behind when they are refused" do
       before = storage_files
+      png = make_image(64, 64, ".png")
       expect(upload_file("/rooms/1/messages", png, filename: "denied.png", content_type: "image/png", as: eve).code).to eq("404")
-      expect(storage_files).to eq(before)
-
       expect(upload_file("/rooms/2/messages", png, filename: "bad-id.png", content_type: "image/png",
         fields: {"message[client_message_id]" => "x" * 200}, as: ada).code).to eq("422")
       expect(storage_files).to eq(before)
+    end
 
-      cid = "upload-retry-#{SecureRandom.hex(6)}"
-      first = upload_file("/rooms/2/messages", png, filename: "once.png", content_type: "image/png",
-        fields: {"message[client_message_id]" => cid}, as: ada)
-      expect(first.code).to eq("200")
-      after_first = storage_files
-      second = upload_file("/rooms/2/messages", png, filename: "once.png", content_type: "image/png",
-        fields: {"message[client_message_id]" => cid}, as: ada)
-      expect(second.code).to eq("200")
-      expect(second.body[/id="message_(\d+)"/, 1]).to eq(first.body[/id="message_(\d+)"/, 1])
-      expect(storage_files).to eq(after_first)
+    it "are stored once when a post is retried" do
+      fields = {"message[client_message_id]" => "upload-retry-#{SecureRandom.hex(6)}"}
+      first, second = Array.new(2) do
+        res = upload_file("/rooms/2/messages", make_image(64, 64, ".png"), filename: "once.png", content_type: "image/png", fields: fields, as: ada)
+        expect(res.code).to eq("200")
+        [res.body[/id="message_(\d+)"/, 1], storage_files]
+      end
+      expect(second).to eq(first)
     end
 
     it "go with their message and room" do
@@ -354,147 +326,22 @@ describe "Uploads" do
       expect(storage_files).to eq(before_room_files)
     end
 
+    # Growth, not the total: a worker starts at 43 MB on Linux. Natively it grows 25 to 36 MB
+    # (more on macOS), far below the file. CRuby's malloc keeps freed chunk buffers after the upload.
     it "stream 100 MB each way with flat memory" do
-      size = 100 * 1024 * 1024
-      Dir.mktmpdir("campfire-stream") do |dir|
-        port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
-        db_path = File.join(dir, "campfire.sqlite3")
-        files_dir = File.join(dir, "files")
-        env = {
-          "DATABASE_PATH" => db_path,
-          "STORAGE_PATH" => files_dir,
-          "SECRET_KEY_BASE" => "s" * 64,
-          "MAX_UPLOAD_BYTES" => (110 * 1024 * 1024).to_s,
-          "PORT" => port.to_s,
-          "BIND" => "127.0.0.1",
-          "WORKERS" => "1"
-        }
-        log_path = File.join(dir, "log")
-        log = {out: [log_path, "a"], err: %i[child out], chdir: Server::ROOT}
-        expect(system(env, "#{Server::ROOT}/#{Server::COMMAND}", "migrate", **log)).to(be_truthy, "migrate failed")
+      app = BigFileApp.new(ada_digest: Server.db[:users].where(id: 1).get(:password_digest))
+      app.warm_up { |cookie| upload_file("/rooms/1/messages", "x" * 1024 * 1024, filename: "warm.bin", content_type: "application/octet-stream", as: cookie, port: app.port) }
 
-        db = Spinoff.sqlite(db_path)
-        digest = Server.db[:users].where(id: 1).get(:password_digest)
-        db[:users].insert(id: 1, name: "Ada", email_address: "ada@example.test", password_digest: digest, created_at: Server::NOW, updated_at: Server::NOW)
-        db[:rooms].insert(id: 1, name: "Big", type: "Rooms::Open", creator_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
-        db[:memberships].insert(room_id: 1, user_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
-        db.close
-
-        pid = spawn(env, "#{Server::ROOT}/#{Server::COMMAND}", **log)
-        begin
-          200.times do
-            break if begin
-              Net::HTTP.get_response("127.0.0.1", "/up", port).code == "200"
-            rescue SystemCallError
-              false
-            end
-
-            sleep 0.05
-          end
-
-          # Sign in on the dedicated server and warm up the single worker.
-          login = Net::HTTP.post_form(URI("http://127.0.0.1:#{port}/session"), {"email_address" => "ada@example.test", "password" => Server::PASSWORD})
-          expect(login.code).to eq("302")
-          cookie = login["set-cookie"].split(";").first
-
-          # Road forks the worker before the jobs process, so it has the lower pid.
-          worker_pids = `pgrep -P #{pid}`.split.map(&:to_i)
-          worker_pid = worker_pids.empty? ? pid : worker_pids.min
-          # A forked worker counts only the pages it has touched. Upload and fetch a small file
-          # first, so the baseline is a worker that has run this path, not one fresh from fork.
-          warm = upload_file("/rooms/1/messages", "x" * 1024 * 1024, filename: "warm.bin", content_type: "application/octet-stream", as: cookie, port: port)
-          expect(warm.code).to eq("200")
-          warm_id = warm.body[%r{href="/attachments/(\d+)"}, 1]
-          warm_get = Net::HTTP::Get.new("/attachments/#{warm_id}")
-          warm_get["cookie"] = cookie
-          expect(Net::HTTP.start("127.0.0.1", port) { |http| http.request(warm_get) }.code).to eq("200")
-          rss_before_kb = rss_kb(worker_pid)
-          peak_kb = rss_before_kb
-          sampling = true
-          sampler = Thread.new do
-            while sampling
-              cur = rss_kb(worker_pid)
-              peak_kb = cur if cur > peak_kb
-              sleep 0.02
-            end
-          end
-
-          # Write a 100 MiB file on disk in 1 MiB chunks and hash it.
-          payload_path = File.join(dir, "payload.bin")
-          expected_sha = Digest::SHA256.new
-          chunk = ("0123456789abcdef" * 65_536).b # 1 MiB
-          File.open(payload_path, "wb") do |io|
-            100.times do
-              io.write(chunk)
-              expected_sha.update(chunk)
-            end
-          end
-          expected_hex = expected_sha.hexdigest
-
-          # Stream multipart upload directly over a TCP socket without loading 100 MiB into RAM.
-          boundary = "----CampfireStream#{SecureRandom.hex(8)}"
-          head_part = "--#{boundary}\r\nContent-Disposition: form-data; name=\"message[attachment]\"; filename=\"big100.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n".b
-          tail_part = "\r\n--#{boundary}--\r\n".b
-          total_length = head_part.bytesize + size + tail_part.bytesize
-
-          response_body = nil
-          TCPSocket.open("127.0.0.1", port) do |sock|
-            sock.write("POST /rooms/1/messages HTTP/1.1\r\nHost: 127.0.0.1:#{port}\r\nCookie: #{cookie}\r\n" \
-                       "Content-Type: multipart/form-data; boundary=#{boundary}\r\nContent-Length: #{total_length}\r\nConnection: close\r\n\r\n")
-            sock.write(head_part)
-            File.open(payload_path, "rb") do |io|
-              while (buf = io.read(65_536))
-                sock.write(buf)
-              end
-            end
-            sock.write(tail_part)
-            raw = sock.read
-            status_line, response_body = raw.split("\r\n\r\n", 2)
-            expect(status_line).to(match(%r{\AHTTP/1\.1 200\b}), "upload failed:\n#{status_line}\n#{File.read(log_path)}")
-          end
-
-          att_id = response_body[%r{href="/attachments/(\d+)"}, 1].to_i
-          expect(att_id).to(be > 0, response_body)
-          rss_after_upload_kb = rss_kb(worker_pid)
-
-          # Stream download back in chunks and verify exact byte count and SHA-256.
-          downloaded_bytes = 0
-          downloaded_sha = Digest::SHA256.new
-          Net::HTTP.start("127.0.0.1", port) do |http|
-            req = Net::HTTP::Get.new("/attachments/#{att_id}")
-            req["cookie"] = cookie
-            http.request(req) do |res|
-              expect(res.code).to eq("200")
-              expect(res["content-length"]).to eq(size.to_s)
-              res.read_body do |part|
-                downloaded_bytes += part.bytesize
-                downloaded_sha.update(part)
-              end
-            end
-          end
-
-          expect(downloaded_bytes).to eq(size)
-          expect(downloaded_sha.hexdigest).to eq(expected_hex)
-
-          rss_after_download_kb = rss_kb(worker_pid)
-          sampling = false
-          sampler.join
-
-          growth_mb = (peak_kb - rss_before_kb) / 1024.0
-          download_growth_mb = (rss_after_download_kb - rss_after_upload_kb) / 1024.0
-          # Growth, not the total: a worker starts at 43 MB on Linux. Natively it grows 25 to
-          # 36 MB (more on macOS), far below the 100 MiB file. CRuby's malloc keeps freed chunk
-          # buffers after the upload.
-          ceiling_mb = ENV.fetch("CAMPFIRE_RUNTIME", "cruby") == "native" ? 50.0 : 160.0
-          expect(growth_mb).to(be < ceiling_mb, "expected flat worker RSS on 100 MiB transfer; before=#{rss_before_kb}KB upload=#{rss_after_upload_kb}KB download=#{rss_after_download_kb}KB peak=#{peak_kb}KB")
-          expect(download_growth_mb).to(be < 15.0, "expected streaming download to stay flat; upload=#{rss_after_upload_kb}KB download=#{rss_after_download_kb}KB")
-        ensure
-          sampling = false
-          sampler&.join
-          Process.kill("TERM", pid) rescue nil
-          Process.wait(pid) rescue nil
-        end
+      start = app.rss_mb
+      peak = app.peak_mb_during do
+        id = app.upload
+        uploaded = app.rss_mb
+        expect(app.download(id)).to eq([BigFileApp::SIZE, app.sha])
+        expect(app.rss_mb - uploaded).to be < 15.0
       end
+      expect(peak - start).to be < (ENV.fetch("CAMPFIRE_RUNTIME", "cruby") == "native" ? 50.0 : 160.0)
+    ensure
+      app&.stop
     end
   end
 end

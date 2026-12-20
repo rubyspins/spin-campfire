@@ -194,7 +194,7 @@ describe "Bot API" do
       hook&.close
     end
 
-    it "allows only the bot's own messages in its rooms" do
+    it "leaves other people's messages alone" do
       mine = say(room, "<p>mine</p>", as: ada)
       other = create_bot("Other#{SecureRandom.hex(3)}")
       Server.insert(:memberships, room_id: room, user_id: other)
@@ -204,14 +204,18 @@ describe "Bot API" do
         expect(bot_request(:Delete, "/messages/#{id}").code).to eq("403")
       end
       expect([plain(mine), plain(theirs)]).to eq(%w[mine theirs])
+    end
 
+    it "reaches no message of a room the bot isn't in" do
       elsewhere = say(PRIVATE, "<p>private</p>", as: ada)
       expect(raw(:Patch, "/rooms/#{PRIVATE}/#{bot_key}/messages/#{elsewhere}", "x").code).to eq("404")
       expect(raw(:Get, "/rooms/#{PRIVATE}/#{bot_key}/messages").code).to eq("404")
       # A message of another room, through a room the bot is in.
       expect(bot_request(:Patch, "/messages/#{elsewhere}", "x").code).to eq("404")
       expect(plain(elsewhere)).to eq("private")
+    end
 
+    it "stops when the bot leaves the room" do
       own = message_id(bot_request(:Post, "/messages", "before leaving"))
       Server.db[:memberships].where(room_id: room, user_id: bot).delete
       expect(bot_request(:Get, "/messages").code).to eq("404")
@@ -221,7 +225,7 @@ describe "Bot API" do
     end
   end
 
-  it "boosts a message and takes the boost back" do
+  it "boosts a message on open pages" do
     tab = watch(room)
     id = say(room, "<p>ship it</p>", as: ada)
     res = bot_request(:Post, "/messages/#{id}/boosts", " 👀 ")
@@ -233,14 +237,22 @@ describe "Bot API" do
     expect(boost["booster"].slice("id", "role")).to eq({"id" => bot, "role" => "bot"})
     expect(boost["message"]).to eq({"id" => id, "url" => "http://127.0.0.1:#{Server.port}/rooms/#{room}/messages/#{id}"})
     expect(tab.wait { |frame| frame["message"].to_s.include?(%(target="boosts_message_#{id}")) }).to(be_truthy, "no live boost")
+  end
 
+  it "refuses bad boosts, and those for messages it can't see" do
+    id = say(room, "<p>ship it</p>", as: ada)
     expect(bot_request(:Post, "/messages/#{id}/boosts", "   ").code).to eq("422")
     expect(bot_request(:Post, "/messages/#{id}/boosts", "x" * 17).code).to eq("422")
     expect(bot_request(:Post, "/messages/#{id}/boosts", "\xFF".b).code).to eq("400")
     elsewhere = say(PRIVATE, "<p>private</p>", as: ada)
     expect(bot_request(:Post, "/messages/#{elsewhere}/boosts", "👀").code).to eq("404")
     expect(raw(:Post, "/rooms/#{PRIVATE}/#{bot_key}/messages/#{elsewhere}/boosts", "👀").code).to eq("404")
+  end
 
+  it "takes back only its own boosts" do
+    tab = watch(room)
+    id = say(room, "<p>ship it</p>", as: ada)
+    boost = JSON.parse(bot_request(:Post, "/messages/#{id}/boosts", "👀").body)
     post("/messages/#{id}/boosts", {"boost[content]" => "👍"}, as: ada)
     adas = Server.db[:boosts].where(message_id: id, booster_id: 1).get(:id)
     expect(bot_request(:Delete, "/messages/#{id}/boosts/#{adas}").code).to eq("404")

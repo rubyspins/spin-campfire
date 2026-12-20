@@ -48,7 +48,8 @@ describe "Messages" do
     end
 
     it "is only for members" do
-      expect(post("/rooms/1/messages", {"message[body]" => "hi"}, as: eve).code).to eq("404")
+      res = post("/rooms/1/messages", {"message[body]" => "hi"}, as: eve)
+      expect([res.code, res["content-type"]]).to eq(["404", "text/html; charset=utf-8"])
     end
 
     it "marks disconnected members unread" do

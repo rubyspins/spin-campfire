@@ -45,30 +45,43 @@ describe "Bots" do
       expect(delete("/account/bots/#{bot}", as: member).code).to eq("403")
     end
 
-    it "creates, edits, gives a new key to and removes a bot" do
-      expect(post("/account/bots", {"user[name]" => " "}, as: admin).code).to eq("422")
-      expect(post("/account/bots", {"user[name]" => "Hooked", "user[webhook_url]" => "ftp://example.test"}, as: admin).code).to eq("422")
+    it "creates a bot in every open room" do
       bot = create_bot("Deploys", "https://example.test/hook")
       expect(Server.db[:users].join(:webhooks, user_id: :id).where(users: {id: bot}).select_rows(users: %i[role status], webhooks: :url)).to eq([[2, 0, "https://example.test/hook"]])
       expect(members(LOBBY)).to include(bot)
       expect(members(PRIVATE)).not_to include(bot)
+    end
 
+    it "refuses a blank name and a webhook that isn't HTTP" do
+      expect(post("/account/bots", {"user[name]" => " "}, as: admin).code).to eq("422")
+      expect(post("/account/bots", {"user[name]" => "Hooked", "user[webhook_url]" => "ftp://example.test"}, as: admin).code).to eq("422")
+    end
+
+    it "changes a bot's name and webhook" do
+      bot = create_bot("Deploys", "https://example.test/hook")
+      hooks = Server.db[:webhooks].where(user_id: bot)
       expect(patch("/account/bots/#{bot}", {"user[name]" => "Releases", "user[webhook_url]" => ""}, as: admin).code).to eq("303")
-      expect(Server.db[:users].where(id: bot).select_map(:name)).to eq(["Releases"])
-      expect(Server.db[:webhooks].where(user_id: bot).count).to eq(0)
+      expect(Server.db[:users].where(id: bot).get(:name)).to eq("Releases")
+      expect(hooks.count).to eq(0)
       expect(put("/account/bots/#{bot}", {"user[name]" => "Releases", "user[webhook_url]" => "https://example.test/new"}, as: admin).code).to eq("303")
-      expect(Server.db[:webhooks].where(user_id: bot).select_map(:url)).to eq(["https://example.test/new"])
+      expect(hooks.select_map(:url)).to eq(["https://example.test/new"])
+    end
 
+    it "gives a new key, and the old one stops working" do
+      bot = create_bot("Deploys")
       old = key(bot)
       res = put("/account/bots/#{bot}/key", as: admin)
       expect([res.code, res["location"]]).to eq(["303", "/account/bots/#{bot}/edit"])
       expect(key(bot)).not_to eq(old)
       expect(post_as_bot(LOBBY, old, "stale").code).to eq("401")
       expect(post_as_bot(LOBBY, key(bot), "fresh").code).to eq("201")
+    end
 
+    it "removes a bot from its rooms, with its key and webhook" do
+      bot = create_bot("Deploys", "https://example.test/hook")
       current = key(bot)
       expect(delete("/account/bots/#{bot}", as: admin).code).to eq("303")
-      expect(Server.db[:users].where(id: bot).select_map(:status)).to eq([1])
+      expect(Server.db[:users].where(id: bot).get(:status)).to eq(1)
       expect(Server.db[:webhooks].where(user_id: bot).count).to eq(0)
       expect(members(LOBBY)).not_to include(bot)
       expect(get("/account/bots/#{bot}/edit", as: admin).code).to eq("404")
@@ -87,7 +100,10 @@ describe "Bots" do
       body = Server.db[:action_text_rich_texts].where(record_type: "Message", record_id: id).get(:body)
       expect(body).to include("<b>passed</b>")
       expect(get("/rooms/#{LOBBY}", as: member).body).to include("Poster")
+    end
 
+    it "refuses other rooms, bad text and wrong keys" do
+      bot = create_bot("Poster")
       expect(post_as_bot(PRIVATE, key(bot), "not a member").code).to eq("404")
       expect(post_as_bot(LOBBY, key(bot), "  ").code).to eq("422")
       expect(post_as_bot(LOBBY, key(bot), "\xFF".b).code).to eq("400")
