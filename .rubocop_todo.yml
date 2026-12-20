@@ -95,13 +95,10 @@ Lint/UselessDefaultValueArgument:
 Metrics/AbcSize:
   Exclude:
     - 'campfire/cable/connection.rb'
-    - 'campfire/jobs/push.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
-    - 'campfire/push.rb'
     - 'campfire/routes/bots.rb'
     - 'campfire/routes/frontend.rb'
-    - 'campfire/routes/push.rb'
     - 'campfire/routes/rooms.rb'
     - 'campfire/routes/users.rb'
     - 'campfire/store/accounts.rb'
@@ -142,11 +139,9 @@ Metrics/CyclomaticComplexity:
   Exclude:
     - 'campfire/cable/connection.rb'
     - 'campfire/cable/room_feed.rb'
-    - 'campfire/jobs/push.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
-    - 'campfire/push.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/routes/users.rb'
     - 'campfire/store/bots.rb'
@@ -166,13 +161,11 @@ Metrics/CyclomaticComplexity:
 Metrics/MethodLength:
   Exclude:
     - 'campfire/cable/connection.rb'
-    - 'campfire/jobs/push.rb'
     - 'campfire/jobs/push_queue.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
     - 'campfire/routes/bots.rb'
     - 'campfire/routes/frontend.rb'
-    - 'campfire/routes/push.rb'
     - 'campfire/routes/rooms.rb'
     - 'campfire/routes/users.rb'
     - 'campfire/store/files.rb'
@@ -198,7 +191,6 @@ Metrics/MethodLength:
 Metrics/PerceivedComplexity:
   Exclude:
     - 'campfire/cable/connection.rb'
-    - 'campfire/jobs/push.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/opengraph.rb'
@@ -224,7 +216,6 @@ Naming/MemoizedInstanceVariableName:
 # AllowedNames: as, at, by, cc, db, id, if, in, io, ip, of, on, os, pp, to
 Naming/MethodParameterName:
   Exclude:
-    - 'campfire/push.rb'
     - 'campfire/store/settings.rb'
     - 'test/bot_api_test.rb'
 

@@ -28,12 +28,12 @@ module Campfire
     def permitted_endpoint?(url)
       return false if url.bytesize > 2000 || !url.start_with?("https://")
       uri = URI(url)
-      host = uri.host.to_s.downcase
-      uri.scheme == "https" && uri.port == 443 && uri.userinfo.nil? &&
-        HOSTS.any? { |allowed| host == allowed || host.end_with?(".#{allowed}") }
+      uri.scheme == "https" && uri.port == 443 && uri.userinfo.nil? && push_host?(uri.host.to_s.downcase)
     rescue URI::InvalidURIError
       false
     end
+
+    def push_host?(host) = HOSTS.any? { |allowed| host == allowed || host.end_with?(".#{allowed}") }
 
     # A browser's p256dh key is a point on the curve, its auth secret 16 bytes.
     def valid_keys?(p256dh, auth)
@@ -47,10 +47,10 @@ module Campfire
     end
 
     # The JSON the service worker shows: Rails' WebPush::Notification.
-    def notification(title, body, path, badge, room_id, at)
+    def notification(title, body, path, badge, room_id, sent_at)
       data = {"path" => path, "badge" => badge}
       data["room_id"] = room_id if room_id > 0
-      data["at"] = at if at > 0
+      data["at"] = sent_at if sent_at > 0
       JSON.generate({"title" => title, "options" => {"body" => body, "icon" => "/account/logo", "data" => data}})
     end
 
@@ -64,17 +64,27 @@ module Campfire
     def encrypt(message, p256dh, auth, salt = OpenSSL::Random.random_bytes(16), scalar = random_scalar)
       client = decode64(p256dh)
       server = group.generator.mul(scalar).to_octet_string(:uncompressed)
-      shared = OpenSSL::PKey::EC::Point.new(group, client).mul(scalar).to_octet_string(:uncompressed).byteslice(1, 32)
-      ikm = hkdf(shared, decode64(auth), "WebPush: info\x00".b + client + server, 32)
+      ikm = input_key(client, server, scalar, decode64(auth))
       key = hkdf(ikm, salt, "Content-Encoding: aes128gcm\x00".b, 16)
       nonce = hkdf(ikm, salt, "Content-Encoding: nonce\x00".b, 12)
+      salt + RECORD_SIZE + "\x41".b + server + seal(message, key, nonce)
+    end
+
+    # The keying material both sides derive from their shared point and the auth secret.
+    def input_key(client, server, scalar, auth)
+      shared = OpenSSL::PKey::EC::Point.new(group, client).mul(scalar).to_octet_string(:uncompressed).byteslice(1, 32)
+      hkdf(shared, auth, "WebPush: info\x00".b + client + server, 32)
+    end
+
+    # One padded record, then its tag.
+    def seal(message, key, nonce)
       cipher = OpenSSL::Cipher.new("aes-128-gcm")
       cipher.encrypt
       cipher.key = key
       cipher.iv = nonce
       cipher.auth_data = ""
       sealed = cipher.update(message.b + "\x02".b) + cipher.final
-      salt + RECORD_SIZE + "\x41".b + server + sealed + cipher.auth_tag
+      sealed + cipher.auth_tag
     end
 
     # RFC 8292: the Authorization header for a push service, valid for 12 hours.

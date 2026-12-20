@@ -20,10 +20,14 @@ module Campfire
         return if subscription.nil? || !Campfire::Push.enabled?
         json = parts[0] == "test" ? test_notification(subscription) : message_notification(parts[1].to_i, subscription)
         return if json.empty?
-        code = post(subscription, json)
-        # Gone for good: the browser unsubscribed or the service forgot it.
+        answered(post(subscription, json), subscription["id"].to_i)
+      end
+
+      # Gone for good (the browser unsubscribed or the service forgot it): the subscription goes.
+      # Busy: later. Anything else not 2xx: never.
+      def answered(code, subscription_id)
         if code == "404" || code == "410"
-          Store[:push_subscriptions].where(id: subscription["id"].to_i).delete
+          Store[:push_subscriptions].where(id: subscription_id).delete
         elsif code == "429" || code.start_with?("5")
           raise SpinJobs::RetryLater.new("push service answered #{code}", @retry_after * 1000)
         elsif !code.start_with?("2")
@@ -68,11 +72,6 @@ module Campfire
       def post(subscription, json)
         endpoint = subscription["endpoint"].to_s
         uri = URI(endpoint)
-        http = Net::HTTP.new(uri.host, uri.port)
-        http.use_ssl = uri.scheme == "https"
-        http.open_timeout = TIMEOUT
-        http.read_timeout = TIMEOUT
-        http.write_timeout = TIMEOUT
         request = Net::HTTP::Post.new(uri.request_uri)
         request["content-type"] = "application/octet-stream"
         request["content-encoding"] = "aes128gcm"
@@ -80,16 +79,32 @@ module Campfire
         request["urgency"] = "high"
         request["authorization"] = Campfire::Push.authorization(endpoint, subject)
         request.body = Campfire::Push.encrypt(json, subscription["p256dh_key"].to_s, subscription["auth_key"].to_s)
+        deliver(connection(uri), request)
+      end
+
+      def connection(uri)
+        http = Net::HTTP.new(uri.host, uri.port)
+        http.use_ssl = uri.scheme == "https"
+        http.open_timeout = TIMEOUT
+        http.read_timeout = TIMEOUT
+        http.write_timeout = TIMEOUT
+        http
+      end
+
+      def deliver(http, request)
         code = ""
         @retry_after = 0
         http.start do |connection|
-          connection.request(request) do |response|
-            response.read_body { |_chunk| nil }
-            code = response.code.to_s
-            @retry_after = response["retry-after"].to_s.to_i.clamp(0, 3600)
-          end
+          connection.request(request) { |response| code = answer(response) }
         end
         code
+      end
+
+      # Its status. The body is read in chunks and dropped.
+      def answer(response)
+        response.read_body { |_chunk| nil }
+        @retry_after = response["retry-after"].to_s.to_i.clamp(0, 3600)
+        response.code.to_s
       end
 
       # Who a push service writes to about trouble: the first administrator.
