@@ -24,8 +24,19 @@ module Campfire
 
     def client_ip = Addresses.client(req.remote_addr.to_s, ip.to_s)
 
-    # The signed-in user's id, or 0. Looked up on every call, so ending a session is immediate.
-    def current_user_id = Store::Users.id_for_session(session["token"].to_s)
+    AuthCache = Struct.new(:request_id, :token, :user_id)
+
+    # The signed-in user's id, or 0. Looked up once per request and token, so ending a session is immediate.
+    def current_user_id
+      token = session["token"].to_s
+      return 0 if token.empty?
+      rid = req.request_id.to_s
+      cached = Thread.current[:campfire_auth]
+      return cached.user_id if cached && cached.request_id == rid && cached.token == token
+      id = Store::Users.id_for_session(token)
+      Thread.current[:campfire_auth] = AuthCache.new(rid, token, id)
+      id
+    end
 
     # What the layout needs about this request. Set its nav, sidebar and footer, then show it.
     def new_page(title)
@@ -120,7 +131,7 @@ module Campfire
 
     before do
       next if PUBLIC.include?(path) || path.start_with?("/assets/") || path.start_with?("/join/") || path.start_with?("/session/transfers/")
-      next if path.match?(BOT_API)
+      next if path.start_with?("/rooms/") && path.match?(BOT_API)
       if current_user_id.zero?
         if request_method == "GET" && path != "/cable"
           not_found! unless router.path_matched?(path) # Rails answers an unknown address before asking who you are

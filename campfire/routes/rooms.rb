@@ -27,13 +27,18 @@ module Campfire
     def landing_id = Store::Rooms.landing_id(current_user_id, cookie(LAST_ROOM).to_s.to_i)
 
     def show_room(id, message_id)
-      room = Store::Rooms.find_for(current_user_id, id)
-      if room.nil?
+      user_id = current_user_id
+      unless Store::Rooms.member?(user_id, id)
         session["alert"] = "Room not found or inaccessible"
         redirect "/"
       end
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
       cached_page(etag: true, vary: PAGE_VARY) do
+        room = Store::Rooms.find_for(user_id, id)
+        if room.nil?
+          session["alert"] = "Room not found or inaccessible"
+          redirect "/"
+        end
         messages = Store::Messages.around(id, message_id)
         page = new_page(room.name)
         page.title = room.display_name(page.user)

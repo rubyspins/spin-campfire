@@ -81,7 +81,8 @@ module Campfire
 
     post "/rooms/:id(int)/messages", max_body: Store::Files::MAX_BODY_BYTES do |id|
       user_id = current_user_id
-      unless Store::Rooms.member?(user_id, id)
+      room = Store::Rooms.find_for(user_id, id)
+      if room.nil?
         status 404
         html Views.messages_room_not_found
         next
@@ -105,15 +106,20 @@ module Campfire
         end
         if posted.created
           Media.prepare_thumbnail(posted.blob) unless posted.blob.nil?
-          announce(id, "create", posted.id)
+          Cable::Live.message_created(id, posted.id, posted.created_at)
         end
         message = Store::Messages.find(posted.id)
         next turbo_streams Views.turbo_stream("append", "messages_room_#{id}", Views.messages_message(message: message, base_url: base_url))
       end
       content = submitted_content
-      posted = Store::Messages.create(id, user_id, client_id, content.html, content.text)
-      announce(id, "create", posted.id) if posted.created
-      message = Store::Messages.find(posted.id)
+      posted = Store::Messages.create(id, user_id, client_id, content.html, content.text, room.direct?)
+      if posted.created
+        Cable::Live.message_created(id, posted.id, posted.created_at)
+        message = UI::Message.new(id: posted.id, client_message_id: client_id, body: content.html, plain_text: content.text,
+          created_at: posted.created_at, updated_at: posted.created_at, creator: Store::Users.find(user_id), room: room)
+      else
+        message = Store::Messages.find(posted.id)
+      end
       turbo_streams Views.turbo_stream("append", "messages_room_#{id}", Views.messages_message(message: message, base_url: base_url))
     end
 

@@ -30,17 +30,26 @@ module Campfire
                     "application/zip" => "zip", "text/csv" => "csv", "application/xml" => "xml", "audio/mpeg" => "mp3",
                     "audio/ogg" => "ogg", "video/mp4" => "mp4", "video/webm" => "webm"}.freeze
 
+      @worker = nil
+      @worker_pid = 0
+
       # Runs what is due, at most ten jobs, so the jobs process can stop between passes.
       # Push notifications (jobs/push.rb) and video and PDF stills (jobs/previews.rb) share the queue.
       def work
+        current = worker
+        10.times do
+          outcome = current.work_once
+          break if outcome == :idle || outcome == :busy
+        end
+      end
+
+      def worker
+        return @worker if @worker && @worker_pid == Process.pid
         registry = SpinJobs::Registry.new.register(WebhookQueue::HANDLER, Delivery.new)
         registry.register(PushQueue::HANDLER, PushDelivery.new)
         registry.register(PreviewQueue::HANDLER, Previews::Still.new)
-        worker = SpinJobs::Worker.new(SpinJobs::Queue.new(Store.db), registry, lease_ms: 30_000, poll_ms: 0)
-        10.times do
-          outcome = worker.work_once
-          break if outcome == :idle || outcome == :busy
-        end
+        @worker_pid = Process.pid
+        @worker = SpinJobs::Worker.new(SpinJobs::Queue.new(Store.db), registry, lease_ms: 30_000, poll_ms: 0)
       end
 
       # The JSON Rails sends. ActiveSupport escapes <, >, & and the two line separators.
@@ -150,7 +159,7 @@ module Campfire
           content = Content.new(text.dup.force_encoding(Encoding::UTF_8)) { |sgid| Store::Users.mentioned_name(sgid) }
           return if content.empty?
           posted = Store::Messages.create(room_id, bot_id, "webhook-#{message_id}", content.html, content.text)
-          Cable::Live.message_changed(room_id, "create", posted.id) if posted.created
+          Cable::Live.message_created(room_id, posted.id, posted.created_at) if posted.created
         rescue Campfire::Error
           raise SpinJobs::Permanent, "reply is not valid text"
         end
@@ -173,9 +182,48 @@ module Campfire
           end
           return unless posted.created
           Media.prepare_thumbnail(posted.blob) unless posted.blob.nil?
-          Cable::Live.message_changed(room_id, "create", posted.id)
+          Cable::Live.message_created(room_id, posted.id, posted.created_at)
         end
       end
+    end
+  end
+end
+
+# SpinJobs::Queue#claim's OR across pending and expired-lease rows makes SQLite materialize
+# and sort every due pending job under BEGIN IMMEDIATE; two LIMIT 1 index seeks avoid it.
+module SpinJobs
+  class Queue
+    NEXT_DUE = "SELECT id FROM (" \
+               "SELECT id, run_at FROM (SELECT id, run_at FROM spin_jobs WHERE state = 'pending' AND run_at <= ? ORDER BY run_at, id LIMIT 1) " \
+               "UNION ALL " \
+               "SELECT id, run_at FROM (SELECT id, run_at FROM spin_jobs WHERE state = 'running' AND lease_until <= ? ORDER BY run_at, id LIMIT 1)" \
+               ") ORDER BY run_at, id LIMIT 1"
+
+    def claim(lease_ms)
+      now = @clock.now_ms
+      token = next_token(now)
+      job = nil
+      @db.transaction(immediate: true) do
+        @db.write(
+          "UPDATE spin_jobs SET state = 'failed', lease_token = NULL, lease_until = NULL, " \
+          "last_error = 'lease expired after the last attempt', last_error_kind = 'lease expired after the last attempt', " \
+          "updated_at = ? " \
+          "WHERE state = 'running' AND lease_until <= ? AND attempts >= max_attempts",
+          [now, now]
+        )
+        id = @db.single_value(NEXT_DUE, [now, now])
+        unless id.nil?
+          @db.write(
+            "UPDATE spin_jobs SET state = 'running', attempts = attempts + 1, lease_token = ?, lease_until = ?, updated_at = ? " \
+            "WHERE id = ?",
+            [token, now + lease_ms, now, id]
+          )
+          @db.each_values("SELECT id, key, handler, payload, payload_version, attempts, correlation_id FROM spin_jobs WHERE id = ?", [id]) do |r|
+            job = Job.new(r[0], r[1], r[2], r[3], r[4], r[5], token, r[6])
+          end
+        end
+      end
+      job
     end
   end
 end

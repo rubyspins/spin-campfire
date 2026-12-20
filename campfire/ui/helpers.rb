@@ -4,6 +4,7 @@ require "road"
 require_relative "assets"
 require_relative "models"
 require_relative "rich_text"
+require_relative "message_fragments"
 require_relative "translations"
 require_relative "../sizes"
 
@@ -115,9 +116,23 @@ module Views
     %(<turbo-stream action="#{action}" target="#{Road.h(target)}" #{attributes}><template>#{content}</template></turbo-stream>)
   end
 
+  MESSAGE_FRAGMENTS = Campfire::UI::MessageFragments.new
+
   def messages_list(messages, viewer_url)
     html = +""
-    messages.each { |message| html << messages_message(message: message, base_url: viewer_url) }
+    return html if messages.empty?
+    batch = MESSAGE_FRAGMENTS.begin_batch
+    messages.each do |message|
+      cached = MESSAGE_FRAGMENTS.lookup(batch, message, viewer_url)
+      if cached.empty?
+        rendered = messages_message(message: message, base_url: viewer_url)
+        MESSAGE_FRAGMENTS.stage(batch, message, viewer_url, rendered)
+        html << rendered
+      else
+        html << cached
+      end
+    end
+    MESSAGE_FRAGMENTS.finish_batch(batch)
     html
   end
 

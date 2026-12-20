@@ -30,7 +30,7 @@ module Campfire
       end
 
       def member?(user_id, room_id)
-        Store[:memberships].where(user_id: user_id, room_id: room_id).any?
+        !Store.value("SELECT 1 FROM memberships WHERE room_id = ? AND user_id = ? LIMIT 1", [room_id, user_id]).nil?
       end
 
       # Whether a session's person is still in the room. Sockets ask before every delivery.

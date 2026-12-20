@@ -211,6 +211,23 @@ class MessagesTest < CampfireTest
     refute_equal bodies[0][/id="message_(\d+)"/, 1], post("/rooms/2/messages", form, as: @eve).body[/id="message_(\d+)"/, 1]
   end
 
+  def test_new_post_and_retry_render_the_same_saved_message
+    ["  Hello, world!  ", "https://example.org", "A &amp; B", "<p>Hello 猫</p>"].each_with_index do |body, n|
+      form = {"message[body]" => body, "message[client_message_id]" => "saved-#{n}"}
+      first = post("/rooms/2/messages", form, as: @ada)
+      assert_equal "200", first.code
+      retry_form = form.merge("message[body]" => "different")
+      assert_equal first.body, post("/rooms/2/messages", retry_form, as: @ada).body
+      assert_includes first.body, 'href="https://example.org"' if n == 1
+    end
+  end
+
+  def test_plain_text_preserves_html_rules
+    assert_equal "422", post("/rooms/2/messages", {"message[body]" => "   "}, as: @ada).code
+    assert_equal "  hi  ", stored(say(2, "  hi  ", as: @ada))
+    assert_equal "a &amp; b &lt; c &gt; d", stored(say(2, "a & b < c > d", as: @ada))
+  end
+
   def test_more_unsafe_markup
     {
       %(<svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg><p>ok</p>) => "<p>ok</p>",

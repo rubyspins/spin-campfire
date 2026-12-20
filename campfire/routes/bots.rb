@@ -230,7 +230,7 @@ module Campfire
       halt 415, {error: "text_only"} if header("content-type").to_s.downcase.start_with?("multipart/")
       content = bot_content
       posted = Store::Messages.create(id, bot_id, SecureRandom.uuid, content.html, content.text)
-      announce(id, "create", posted.id)
+      Cable::Live.message_created(id, posted.id, posted.created_at)
       status 201
       set_header "location", "#{base_url}/rooms/#{id}/messages/#{posted.id}"
       text ""

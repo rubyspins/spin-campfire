@@ -5,11 +5,12 @@ require "test_helper"
 ENV["SECRET_KEY_BASE"] ||= "s" * 64
 require_relative "../campfire/store/messages"
 
-# Spinoff keeps every statement it prepares until the connection closes. A query with ids
+# Spinoff caches prepared statements by SQL text. A query with ids
 # written into its SQL was a new statement for each page of messages, so a worker's memory
 # grew with every message posted or page shown, by gigabytes under load.
 class StoreTest < CampfireTest
   def test_a_new_page_of_messages_reuses_the_statements
+    old_path = ENV["DATABASE_PATH"]
     ENV["DATABASE_PATH"] = Server.db.filename
     ada = sign_in("ada")
     post("/rooms/1/messages", {"message[body]" => "<p>first</p>"}, as: ada)
@@ -20,6 +21,7 @@ class StoreTest < CampfireTest
     assert_equal cached, statements
   ensure
     Campfire::Store.close
+    ENV["DATABASE_PATH"] = old_path
   end
 
   # Every post looks for a retry inside its write transaction, so reading the whole room
@@ -30,6 +32,7 @@ class StoreTest < CampfireTest
   end
 
   def test_threads_take_turns_writing_and_a_nested_write_joins
+    old_path = ENV["DATABASE_PATH"]
     ENV["DATABASE_PATH"] = Server.db.filename
     Server.db.execute("CREATE TABLE store_test_writes (n integer)")
     threads = Array.new(4) do |t|
@@ -47,6 +50,7 @@ class StoreTest < CampfireTest
     assert_equal (0..41).to_a, Server.db.execute("SELECT n FROM store_test_writes ORDER BY n").flatten
   ensure
     Campfire::Store.close
+    ENV["DATABASE_PATH"] = old_path
     Server.db.execute("DROP TABLE IF EXISTS store_test_writes")
   end
 

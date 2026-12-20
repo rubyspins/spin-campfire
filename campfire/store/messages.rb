@@ -98,28 +98,35 @@ module Campfire
 
       # A post this person already made here with this client_message_id: a retry.
       RETRY = "SELECT id FROM messages WHERE room_id = ? AND creator_id = ? AND client_message_id = ? LIMIT 1"
+      INSERT_MESSAGE = "INSERT INTO messages (room_id, creator_id, client_message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+      INSERT_BODY = "INSERT INTO action_text_rich_texts (name, body, record_type, record_id, created_at, updated_at) VALUES ('body', ?, 'Message', ?, ?, ?)"
+      INSERT_SEARCH = "INSERT INTO message_search_index (rowid, body) VALUES (?, ?)"
 
-      Posted = Struct.new(:id, :created)
-      PostedAttachment = Struct.new(:id, :created, :blob)
+      Posted = Struct.new(:id, :created, :created_at)
+      PostedAttachment = Struct.new(:id, :created, :blob, :created_at)
+
+      def insert(room_id, creator_id, client_id, html, text, now)
+        db = Store.db
+        db.write(INSERT_MESSAGE, [room_id, creator_id, client_id, now, now])
+        id = db.last_insert_id
+        db.write(INSERT_BODY, [html, id, now, now])
+        db.write(INSERT_SEARCH, [id, text])
+        id
+      end
 
       # Triggers mark other members unread and touch the room in the same transaction. A
       # repeated client_message_id is a retry: it answers with the message already made.
-      def create(room_id, creator_id, client_message_id, html, text)
-        id = 0
-        created = false
+      def create(room_id, creator_id, client_message_id, html, text, direct = nil)
         Store.write do
+          existing_id = Store.value(RETRY, [room_id, creator_id, client_message_id])
+          next Posted.new(existing_id.to_i, false, "") unless existing_id.nil?
+
           now = Store.now
-          row = Store.row(RETRY, [room_id, creator_id, client_message_id])
-          id = row["id"].to_i unless row.nil?
-          next unless row.nil?
-          created = true
-          id = Store[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id, created_at: now, updated_at: now)
-          Store[:action_text_rich_texts].insert(name: "body", body: html, record_type: "Message", record_id: id, created_at: now, updated_at: now)
-          Store[:message_search_index].insert(rowid: id, body: text)
-          Jobs::WebhookQueue.enqueue(id, room_id, creator_id, html)
+          id = insert(room_id, creator_id, client_message_id, html, text, now)
+          Jobs::WebhookQueue.enqueue(id, room_id, creator_id, html, direct)
           Jobs::PushQueue.enqueue(id, room_id, creator_id, html)
+          Posted.new(id, true, now)
         end
-        Posted.new(id, created)
       end
 
       # Creates a message with an attached file in one transaction. Discards the staged
@@ -128,6 +135,7 @@ module Campfire
         id = 0
         created = false
         blob_id = 0
+        now = ""
         metadata_json = JSON.generate(metadata)
         Store.write do
           now = Store.now
@@ -135,9 +143,7 @@ module Campfire
           id = row["id"].to_i unless row.nil?
           next unless row.nil?
           created = true
-          id = Store[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id, created_at: now, updated_at: now)
-          Store[:action_text_rich_texts].insert(name: "body", body: "", record_type: "Message", record_id: id, created_at: now, updated_at: now)
-          Store[:message_search_index].insert(rowid: id, body: staged.filename)
+          id = insert(room_id, creator_id, client_message_id, "", staged.filename, now)
           blob_id = Files.insert_blob(staged, metadata_json)
           Files.attach("Message", id, "attachment", blob_id)
           Jobs::WebhookQueue.enqueue(id, room_id, creator_id, "")
@@ -145,10 +151,10 @@ module Campfire
         end
         unless created
           Files.discard(staged)
-          return PostedAttachment.new(id, false, nil)
+          return PostedAttachment.new(id, false, nil, "")
         end
         blob = Files::Blob.new(blob_id, staged.key, staged.filename, staged.content_type, staged.byte_size, staged.checksum, metadata, staged.path)
-        PostedAttachment.new(id, true, blob)
+        PostedAttachment.new(id, true, blob, now)
       rescue StandardError
         Files.discard(staged)
         raise

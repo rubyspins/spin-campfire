@@ -104,6 +104,35 @@ desktop = admin.platform
 BOT.rooms = [OPEN]
 BOT.webhook_url = "https://example.com/hook?a=1&b=2"
 
+# Exercise fragment hits and invalidation on both runtimes, independent of which
+# server process receives an HTTP request.
+fragments = Campfire::UI::MessageFragments.new
+sample = Sample.message(91, "<p>first</p>", "first")
+origin = admin.base_url
+fragments.fetch(sample, origin) { "original" }
+raise "missed fragment" unless fragments.fetch(sample, origin) { "miss" } == "original"
+edited = Sample.message(91, "<p>second</p>", "first")
+raise "stale body" unless fragments.fetch(edited, origin) { "edited" } == "edited"
+raise "wrong origin" unless fragments.fetch(edited, "https://example.org") { "https" } == "https"
+other = Sample.message(91 + Campfire::UI::MessageFragments::SLOTS, "<p>second</p>", "first")
+raise "wrong message" unless fragments.fetch(other, "https://example.org") { "other" } == "other"
+[TEXT, Sample::IMAGE, Sample.message(92, Sample::MENTION, "Hi"), Sample.message(93, "private", "private", DIRECT)].each do |dynamic|
+  fragments.fetch(dynamic, origin) { "old" }
+  raise "stale dynamic content" unless fragments.fetch(dynamic, origin) { "new" } == "new"
+end
+large = Sample.message(94, "large", "large")
+fragments.fetch(large, origin) { "x" * Campfire::UI::MessageFragments::MAX_BYTES }
+raise "oversize fragment" unless fragments.fetch(large, origin) { "small" } == "small"
+batch = fragments.begin_batch
+item = Sample.message(95, "<p>a</p>", "a")
+raise "unexpected hit" unless fragments.lookup(batch, item, origin).empty?
+fragments.stage(batch, item, origin, "<div>a</div>")
+fragments.stage(batch, TEXT, origin, "<div>boosted</div>")
+fragments.finish_batch(batch)
+next_batch = fragments.begin_batch
+raise "snapshot miss" unless fragments.lookup(next_batch, item, origin) == "<div>a</div>"
+raise "staged dynamic" unless fragments.lookup(next_batch, TEXT, origin).empty?
+
 show "accounts/_help_contact", Views.accounts_help_contact(account: admin.account)
 show "accounts/_invite", Views.accounts_invite(page: admin)
 show "accounts/_invite member", Views.accounts_invite(page: member)

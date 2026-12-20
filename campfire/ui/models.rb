@@ -52,6 +52,7 @@ module Campfire
         @webhook_url = ""
         @rooms = []
         @password_tail = ""
+        @avatar_url = ""
       end
 
       # From a row with the users table's column names.
@@ -74,7 +75,10 @@ module Campfire
       def short_initials = @name.split(" ").first(3).map { |word| word[0, 1].to_s.capitalize }.join
       def initials = @name.scan(/\b\w/).join
       def bot_key = "#{@id}-#{@bot_token}"
-      def avatar_url = "/users/#{Tokens.generate(@id.to_s, "avatar")}/avatar?v=#{Clock.milliseconds(@updated_at)}"
+      def avatar_url
+        return @avatar_url unless @avatar_url.empty?
+        @avatar_url = "/users/#{Tokens.avatar_token(@id)}/avatar?v=#{Clock.milliseconds(@updated_at)}"
+      end
       # Bound to the password, so changing it also ends sign-in links made before.
       def transfer_token = Tokens.generate("#{@id}.#{@password_tail}", "transfer", Time.now.to_i + TRANSFER_SECONDS)
       def mention_sgid = Tokens.mention(@id)

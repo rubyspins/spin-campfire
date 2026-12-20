@@ -1,5 +1,6 @@
 <%# locals: (message:, base_url:) %>
 <% timestamp = Campfire::UI::Clock.milliseconds(message.created_at) %>
+<% updated = message.updated_at == message.created_at ? timestamp : Campfire::UI::Clock.milliseconds(message.updated_at) %>
 <% created = Campfire::UI::Clock.iso(message.created_at) %>
 <% creator = message.creator %>
 <% if creator.id.zero? %>
@@ -7,7 +8,7 @@
 <% else %>
 <div id="message_<%= message.id %>" class="message <%= emoji_only?(message.plain_text) ? "message--emoji" : "" %>"
     data-controller="reply" data-user-id="<%= creator.id %>" data-message-id="<%= message.id %>" data-client-message-id="<%= message.client_message_id %>"
-    data-message-timestamp="<%= timestamp %>" data-message-updated-at="<%= Campfire::UI::Clock.milliseconds(message.updated_at) %>" data-sort-value="<%= timestamp %>"
+    data-message-timestamp="<%= timestamp %>" data-message-updated-at="<%= updated %>" data-sort-value="<%= timestamp %>"
     data-messages-target="message" data-search-results-target="message" data-refresh-room-target="message" data-reply-composer-outlet="#composer">
   <h2 class="message__day-separator"><time datetime="<%= created %>" data-local-time-target="date"></time></h2>
   <figure class="avatar message__avatar">
