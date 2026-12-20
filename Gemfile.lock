@@ -7,13 +7,13 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 628557ac0cf9f270b8e8a3f9b182b0aa8a333de9
+  revision: 131e7e71f5c6cee649741d2ac6e9b3c9e26c3019
   specs:
     spin-road (0.10.0)
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 693859661ef1e7a0cc8eb492dbb85e3d885f62a5
+  revision: 78644eb2e78a806f4cd85c3874e0bc088f6301d0
   specs:
     spin-off (0.10.0)
       sqlite3 (>= 2.0)
