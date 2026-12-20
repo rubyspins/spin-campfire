@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "openssl"
+require "road"
 
 module Campfire
   # Signed values for avatar links, mentions, streams and transfers. A token is valid only
@@ -49,6 +50,21 @@ module Campfire
     def mentioned_user(sgid)
       id = RailsIds.mentioned_user(sgid)
       id > 0 ? id : verify(sgid, "mention").to_i
+    end
+
+    AvatarSlot = Struct.new(:id, :token)
+    AVATAR_SLOTS = 1024
+    NO_AVATAR = AvatarSlot.new(-1, "").freeze
+    AVATAR_LOCK = Road::Lock.new
+    AVATAR_TOKENS = Array.new(AVATAR_SLOTS, NO_AVATAR)
+
+    def avatar_token(user_id)
+      slot = user_id % AVATAR_SLOTS
+      entry = AVATAR_LOCK.synchronize { AVATAR_TOKENS[slot] }
+      return entry.token if entry.id == user_id
+      signed = generate(user_id.to_s, "avatar").freeze
+      AVATAR_LOCK.synchronize { AVATAR_TOKENS[slot] = AvatarSlot.new(user_id, signed) }
+      signed
     end
 
     # The user an avatar link names, from this app's form or Rails' signed id, or 0.
