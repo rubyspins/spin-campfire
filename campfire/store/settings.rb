@@ -50,7 +50,7 @@ module Campfire
       # Deletes an avatar or logo and its files.
       def remove_attachment(record_type, record_id, name)
         blob_ids = []
-        Store.db.transaction(immediate: true) do
+        Store.write do
           attached = Store[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name)
           blob_ids = Store.ids(attached, :blob_id)
           attached.delete
@@ -95,7 +95,7 @@ module Campfire
       # nil when the password changed after checked (the digest the current password matched).
       def update_profile(user_id, changes, digest, checked, ip, user_agent)
         token = ""
-        Store.db.transaction(immediate: true) do
+        Store.write do
           if !checked.empty? && password_digest(user_id) != checked
             token = nil
           else
@@ -121,7 +121,7 @@ module Campfire
       # so two administrators demoting each other at once can't both succeed.
       def set_role(user_id, role)
         done = false
-        Store.db.transaction(immediate: true) do
+        Store.write do
           unless role == MEMBER && last_administrator?(user_id)
             person(user_id).exclude(role: BOT).update(role: role, updated_at: Store.now)
             done = true
@@ -133,7 +133,7 @@ module Campfire
       # Leaves direct rooms and messages, frees the email address for someone new.
       def deactivate(user_id)
         done = false
-        Store.db.transaction(immediate: true) do
+        Store.write do
           unless last_administrator?(user_id)
             Store[:memberships].where(user_id: user_id, room_id: Store[:rooms].exclude(type: Rooms::DIRECT).select(:id)).delete
             %i[push_subscriptions searches sessions].each { |table| Store[table].where(user_id: user_id).delete }
@@ -150,7 +150,7 @@ module Campfire
       # so they are left alone. false when they are the last administrator.
       def ban(user_id)
         allowed = false
-        Store.db.transaction(immediate: true) do
+        Store.write do
           unless last_administrator?(user_id)
             now = Store.now
             sessions = Store[:sessions].where(user_id: user_id)
@@ -182,7 +182,7 @@ module Campfire
         ids = message_ids(user_id)
         until ids.empty?
           blob_ids = []
-          Store.db.transaction(immediate: true) do
+          Store.write do
             messages = Store[:messages].where(id: ids)
             blob_ids = Files.blob_ids_for_messages(ids)
             room_ids |= Store.ids(messages.distinct, :room_id)
@@ -199,7 +199,7 @@ module Campfire
       end
 
       def unban(user_id)
-        Store.db.transaction(immediate: true) do
+        Store.write do
           Store[:bans].where(user_id: user_id).delete
           person(user_id).where(status: BANNED).update(status: ACTIVE, updated_at: Store.now)
         end

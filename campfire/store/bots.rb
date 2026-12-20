@@ -51,7 +51,7 @@ module Campfire
       # A new bot joins every open room, as a new person does.
       def create(name, url)
         id = 0
-        Store.db.transaction(immediate: true) do
+        Store.write do
           now = Store.now
           id = Store[:users].insert(name: name, role: BOT, status: ACTIVE, bot_token: new_token, created_at: now, updated_at: now)
           save_webhook(id, url, now)
@@ -61,7 +61,7 @@ module Campfire
       end
 
       def update(id, name, url)
-        Store.db.transaction(immediate: true) do
+        Store.write do
           now = Store.now
           Store[:users].where(id: id).update(name: name, updated_at: now)
           save_webhook(id, url, now)

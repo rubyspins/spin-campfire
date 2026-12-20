@@ -57,7 +57,7 @@ module Campfire
       # Adds a member to every open room. 0 when the email address is taken.
       def join(name, email, digest)
         user_id = 0
-        Store.db.transaction(immediate: true) do
+        Store.write do
           if Store[:users].where(email_address: email).empty?
             user_id = create(name, email, digest, 0)
             Rooms.join_open(user_id)
@@ -74,7 +74,7 @@ module Campfire
       def too_many_attempts?(ip)
         period = Time.now.to_i / SIGN_IN_PERIOD
         attempts = 0
-        Store.db.transaction(immediate: true) do
+        Store.write do
           tries = Store[:campfire_sign_in_attempts]
           tries.where(Spinoff[:period] < period).delete
           tries.insert_conflict(target: [:ip_address], update: {attempts: Spinoff[:attempts] + 1}).insert(ip_address: ip, period: period, attempts: 1)
@@ -96,7 +96,7 @@ module Campfire
       # and ends this session with the others.
       def start_session(user_id, ip, user_agent, digest = "")
         token = ""
-        Store.db.transaction(immediate: true) do
+        Store.write do
           row = Store[:users].where(id: user_id).select(:status, :password_digest).first
           if !row.nil? && row["status"].to_i == ACTIVE && (digest.empty? || row["password_digest"].to_s == digest)
             token = SecureRandom.hex(32)

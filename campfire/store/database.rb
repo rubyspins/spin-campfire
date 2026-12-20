@@ -18,6 +18,7 @@ module Campfire
     @pid = 0
     @dbs = {}
     @lock = Road::Lock.new
+    WRITES = Mutex.new
 
     def path = ENV.fetch("DATABASE_PATH", "storage/db/production.sqlite3")
 
@@ -31,7 +32,8 @@ module Campfire
         found = @dbs[id]
         return found unless found.nil?
         Road.finished_threads(@dbs.keys).each { |gone| @dbs.delete(gone)&.close }
-        opened = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: BUSY_TIMEOUT)
+        opened = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: BUSY_TIMEOUT,
+          write_lock: WRITES)
         @dbs[id] = opened
         opened
       end
@@ -62,6 +64,14 @@ module Campfire
       Dir.mkdir(dir)
     rescue SystemCallError
       raise unless File.directory?(dir) # another worker made it first
+    end
+
+    # A write transaction on this thread's connection. It takes the write lock as it begins
+    # (BEGIN IMMEDIATE), so it never fails halfway for want of it. A worker's threads take
+    # turns at WRITES first (Spinoff's write_lock), so the next begins as soon as the last
+    # commits instead of each polling SQLite's lock (see below).
+    def write
+      db.transaction(immediate: true) { yield }
     end
 
     # Timestamps as Rails writes them: UTC, microseconds.
