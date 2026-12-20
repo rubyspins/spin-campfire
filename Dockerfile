@@ -31,12 +31,15 @@ RUN . /tmp/spinel.rev \
 FROM spinel AS build
 ENV SPINEL_ROOT=/opt/spinel
 WORKDIR /app
+ENV BUNDLE_ONLY=spin
+COPY Gemfile Gemfile.lock ./
+RUN bundle install
 COPY . .
-RUN bin/setup && bin/build
+RUN bin/build
 # The license files of everything the binary carries.
-RUN mkdir -p /out/licenses/vendor \
+RUN "$SPINEL_ROOT/bin/spin" vendor && mkdir -p /out/licenses/vendor \
     && cp -r LICENSE LICENSE-CAMPFIRE THIRD_PARTY_NOTICES.md licenses/* /out/licenses/ \
-    && for d in vendor/* "$SPINEL_ROOT"; do \
+    && for d in vendor/packages/* "$SPINEL_ROOT"; do \
          n=$(basename "$d"); for f in "$d"/LICENSE* "$d"/COPYING* "$d"/NOTICE*; do \
            [ -f "$f" ] && mkdir -p "/out/licenses/vendor/$n" && cp "$f" "/out/licenses/vendor/$n/"; \
          done; done; true

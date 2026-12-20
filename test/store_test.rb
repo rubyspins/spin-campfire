@@ -1,5 +1,4 @@
 require "test_helper"
-%w[vendor/road vendor/spinoff vendor/spin-jobs].each { |dir| $LOAD_PATH.unshift(File.join(Server::ROOT, dir)) }
 ENV["SECRET_KEY_BASE"] ||= "s" * 64
 require_relative "../campfire/store/messages"
 

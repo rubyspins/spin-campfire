@@ -4,7 +4,6 @@ build
 vendor
 storage
 notes
-spin.lock
 campfire/views.rb
 campfire/ui/assets.rb
 *.log

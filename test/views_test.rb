@@ -16,7 +16,7 @@ class ViewsTest < Minitest::Test
     output.force_encoding(Encoding::UTF_8).split(/^=== /).drop(1).to_h { |part| part.split("\n", 2) }
   end
 
-  def self.cruby = @cruby ||= render("bundle", "exec", "ruby", "-I.", "-Ivendor/road", "test/templates.rb")
+  def self.cruby = @cruby ||= render("bundle", "exec", "ruby", "-I.", "test/templates.rb")
   def self.pages = @pages ||= NATIVE ? render("build/test/templates") : cruby
 
   def pages = self.class.pages

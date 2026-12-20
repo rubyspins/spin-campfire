@@ -1,6 +1,14 @@
 source "https://rubygems.org"
 
-# CRuby only. The native build uses the packages in spin.toml.
+# For CRuby. Native builds take their packages from spin.toml.
+
+# Pinned to the same commits in spin.lock: bin/lint compares them.
+group :spin do
+  gem "spin-jobs", github: "rubyspins/spin-jobs"
+  gem "spin-off", github: "rubyspins/spinoff"
+  gem "spin-road", github: "rubyspins/spin-road"
+end
+
 gem "bcrypt", "~> 3.1"
 gem "nokogiri", "~> 1.19"
 gem "rack", "~> 3.2"
