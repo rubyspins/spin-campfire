@@ -64,6 +64,12 @@ module Campfire
       raise unless File.directory?(dir) # another worker made it first
     end
 
+    # A write transaction on this thread's connection. It takes the write lock as it begins
+    # (BEGIN IMMEDIATE), so it never fails halfway for want of it.
+    def write
+      db.transaction(immediate: true) { yield }
+    end
+
     # Timestamps as Rails writes them: UTC, microseconds.
     def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
 

@@ -21,7 +21,7 @@ module Campfire
       # setup wait, then see the first one's account.
       def set_up(name, email, digest)
         user_id = 0
-        Store.db.transaction(immediate: true) do
+        Store.write do
           unless exists?
             now = Store.now
             Store[:accounts].insert(name: "Campfire", join_code: new_join_code, created_at: now, updated_at: now)

@@ -34,7 +34,7 @@ module Campfire
       signed_in = false
       # A new password ends every session and subscription. A request that signed in just before
       # mustn't put one back, so the session is checked under the write lock of the save.
-      Store.db.transaction(immediate: true) do
+      Store.write do
         if Store::Users.session?(token)
           signed_in = true
           mine = Store[:push_subscriptions].where(user_id: user_id, endpoint: endpoint, p256dh_key: p256dh, auth_key: auth)

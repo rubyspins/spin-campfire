@@ -175,7 +175,7 @@ module Campfire
       def replace_attachment(record_type, record_id, name, staged, metadata_json)
         old_blob_ids = []
         blob_id = 0
-        Store.db.transaction(immediate: true) do
+        Store.write do
           attached = Store[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name)
           old_blob_ids = Store.ids(attached, :blob_id)
           attached.delete
@@ -229,7 +229,7 @@ module Campfire
       def store_variant(blob_id, digest, staged, metadata_json)
         existing = nil
         created_id = 0
-        Store.db.transaction(immediate: true) do
+        Store.write do
           existing = find_variant_blob(blob_id, digest)
           next unless existing.nil?
           Store[:active_storage_variant_records].where(blob_id: blob_id, variation_digest: digest).delete
@@ -272,7 +272,7 @@ module Campfire
         ids = blob_ids.map(&:to_i).uniq.reject { |id| id <= 0 }
         return if ids.empty?
         keys_to_delete = []
-        Store.db.transaction(immediate: true) do
+        Store.write do
           unreferenced = unattached(ids)
           next if unreferenced.empty?
           variant_ids = Store.ids(Store[:active_storage_variant_records].where(blob_id: unreferenced))

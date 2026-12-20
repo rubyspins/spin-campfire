@@ -107,7 +107,7 @@ module Campfire
       def create(room_id, creator_id, client_message_id, html, text)
         id = 0
         created = false
-        Store.db.transaction(immediate: true) do
+        Store.write do
           now = Store.now
           row = Store.row(RETRY, [room_id, creator_id, client_message_id])
           id = row["id"].to_i unless row.nil?
@@ -129,7 +129,7 @@ module Campfire
         created = false
         blob_id = 0
         metadata_json = JSON.generate(metadata)
-        Store.db.transaction(immediate: true) do
+        Store.write do
           now = Store.now
           row = Store.row(RETRY, [room_id, creator_id, client_message_id])
           id = row["id"].to_i unless row.nil?
@@ -156,7 +156,7 @@ module Campfire
 
       def update(id, html, text)
         now = Store.now
-        Store.db.transaction(immediate: true) do
+        Store.write do
           Store[:messages].where(id: id).update(updated_at: now)
           Store[:action_text_rich_texts].where(record_type: "Message", record_id: id, name: "body").update(body: html, updated_at: now)
           Store[:message_search_index].where(rowid: id).update(body: text)
@@ -167,7 +167,7 @@ module Campfire
       # Blobs, variants and files on disk are purged after the commit.
       def delete(id, room_id)
         blob_ids = []
-        Store.db.transaction(immediate: true) do
+        Store.write do
           blob_ids = Files.blob_ids_for_messages([id])
           Store[:messages].where(id: id).delete
           Store[:rooms].where(id: room_id).update(updated_at: Store.now)
@@ -182,7 +182,7 @@ module Campfire
       end
 
       def unboost(message_id, id)
-        Store.db.transaction(immediate: true) do
+        Store.write do
           Store[:boosts].where(id: id, message_id: message_id).delete
           Store[:messages].where(id: message_id).update(updated_at: Store.now)
         end
@@ -209,7 +209,7 @@ module Campfire
       # A trigger keeps each person's last ten.
       def record_search(user_id, query)
         now = Store.now
-        Store.db.transaction(immediate: true) do
+        Store.write do
           touched = Store[:searches].where(user_id: user_id, query: query).update(updated_at: now)
           Store[:searches].insert(user_id: user_id, query: query, created_at: now, updated_at: now) if touched == 0
         end
