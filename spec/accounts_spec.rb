@@ -37,31 +37,38 @@ describe "Accounts" do
     end
 
     # On a server of its own, with an empty database and SSL on.
-    it "makes the account, its administrator and the first room" do
-      app = Server::Fresh.new
-      app.start
-      on(app) do
-        expect(get("/")["location"]).to eq("/first_run")
-        expect(get("/session/new")["location"]).to eq("/first_run")
-        expect(get("/first_run").code).to eq("200")
-        expect(post("/first_run", person("ada").merge("user[name]" => " ")).code).to eq("422")
+    context "on an empty database" do
+      let!(:app) { Server::Fresh.new.tap(&:start) }
+      after { app.stop }
 
+      it "sends everyone to the setup page, which wants a name" do
+        on(app) do
+          expect(get("/")["location"]).to eq("/first_run")
+          expect(get("/session/new")["location"]).to eq("/first_run")
+          expect(get("/first_run").code).to eq("200")
+          expect(post("/first_run", person("ada").merge("user[name]" => " ")).code).to eq("422")
+        end
+      end
+
+      it "makes one account, administrator and room when two people set up at once" do
         expect(app.workers.size).to eq(2)
-        answers = Array.new(2) { |i| Thread.new { post("/first_run", person("admin#{i}")) } }.map(&:value)
+        answers = on(app) { Array.new(2) { |i| Thread.new { post("/first_run", person("admin#{i}")) } }.map(&:value) }
+        expect(answers.map { |res| res["location"] }).to eq(["/", "/"])
+        expect(answers.count { |res| res["set-cookie"] }).to eq(1)
         expect(%w[accounts users rooms].map { |table| app.db[table].count }).to eq([1, 1, 1])
         expect(app.db[:rooms].join(:memberships, room_id: :id).select_rows(rooms: %i[id name type], memberships: :user_id)).to eq([[1, "All Talk", "Rooms::Open", 1]])
-        expect(app.db[:users].select_map(:role)).to eq([1])
-        expect(answers.map { |res| res["location"] }).to eq(["/", "/"])
-
-        cookie = answers.filter_map { |res| res["set-cookie"] }
-        expect(cookie.size).to eq(1)
-        expect(cookie.first).to match(/;\s*secure/i)
-        expect(get("/", as: cookie.first.split(";").first)["location"]).to eq("/rooms/1")
-        expect(get("/first_run")["location"]).to eq("/")
-        expect(get("/rooms/1")["location"]).to eq("/session/new")
+        expect(app.db[:users].get(:role)).to eq(1)
       end
-    ensure
-      app&.stop
+
+      it "signs the administrator in to the first room with a secure cookie" do
+        on(app) do
+          cookie = post("/first_run", person("ada"))["set-cookie"]
+          expect(cookie).to match(/;\s*secure/i)
+          expect(get("/", as: cookie.split(";").first)["location"]).to eq("/rooms/1")
+          expect(get("/first_run")["location"]).to eq("/")
+          expect(get("/rooms/1")["location"]).to eq("/session/new")
+        end
+      end
     end
   end
 
