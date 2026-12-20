@@ -26,29 +26,31 @@ module Campfire
 
     def show_room(id, message_id)
       user_id = current_user_id
-      unless Store::Rooms.member?(user_id, id)
-        session["alert"] = "Room not found or inaccessible"
-        redirect "/"
-      end
+      room_not_found unless Store::Rooms.member?(user_id, id)
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
       cached_page(etag: true, vary: PAGE_VARY) do
         room = Store::Rooms.find_for(user_id, id)
-        if room.nil?
-          session["alert"] = "Room not found or inaccessible"
-          redirect "/"
-        end
-        messages = Store::Messages.around(id, message_id)
-        page = new_page(room.name)
-        page.title = room.display_name(page.user)
-        page.body_class = "sidebar"
-        page.head = Views.rooms_show_head(room: room)
-        page.nav = Views.rooms_show_nav(page: page, room: room)
-        page.sidebar = Views.users_sidebars_placeholder
-        page.footer = Views.rooms_show_composer(room: room)
-        welcome = id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
-        revalidated
-        show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
+        room_not_found if room.nil?
+        room_page(room, Store::Messages.around(id, message_id))
       end
+    end
+
+    def room_not_found
+      session["alert"] = "Room not found or inaccessible"
+      redirect "/"
+    end
+
+    def room_page(room, messages)
+      page = new_page(room.name)
+      page.title = room.display_name(page.user)
+      page.body_class = "sidebar"
+      page.head = Views.rooms_show_head(room: room)
+      page.nav = Views.rooms_show_nav(page: page, room: room)
+      page.sidebar = Views.users_sidebars_placeholder
+      page.footer = Views.rooms_show_composer(room: room)
+      welcome = room.id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
+      revalidated
+      show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
     end
 
     def room_form_page(title, back)
@@ -67,7 +69,9 @@ module Campfire
       allow_new_room!(page)
       room = UI::Room.new(name: "New room", type: type, creator_id: page.user.id)
       users = Store::Users.active
-      show page, type == Store::Rooms::OPEN ? Views.rooms_opens_new(page: page, room: room, users: users) : Views.rooms_closeds_new(page: page, room: room, users: users)
+      show page,
+        type == Store::Rooms::OPEN ? Views.rooms_opens_new(page: page, room: room,
+          users: users) : Views.rooms_closeds_new(page: page, room: room, users: users)
     end
 
     def create_room(type)

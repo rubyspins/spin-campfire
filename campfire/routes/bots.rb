@@ -104,22 +104,28 @@ module Campfire
       bot_in_room(room_id, key)
       before = query["before"].to_s
       after = query["after"].to_s
-      messages = if !before.empty? then Store::Messages.before(bot_message(room_id, before.to_i))
-                 elsif !after.empty? then Store::Messages.after(bot_message(room_id, after.to_i))
-                 else Store::Messages.last_page(room_id)
-                 end
+      messages = bot_messages_page(room_id, before, after)
       set_header "x-total-count", Store::Bots.message_count(room_id).to_s
       unless messages.empty?
-        if after.empty?
-          first = messages.first
-          set_header "link", %(<#{base_url}#{path}?before=#{first.id}>; rel="next") if Store::Bots.earlier?(first)
-        else
-          last = messages.last
-          set_header "link", %(<#{base_url}#{path}?after=#{last.id}>; rel="next") if Store::Bots.later?(last)
-        end
+        after.empty? ? older_link(messages.first) : newer_link(messages.last)
       end
       url = base_url
       json messages.map { |message| message_json(message, url) }
+    end
+
+    def bot_messages_page(room_id, before, after)
+      return Store::Messages.before(bot_message(room_id, before.to_i)) unless before.empty?
+      return Store::Messages.after(bot_message(room_id, after.to_i)) unless after.empty?
+
+      Store::Messages.last_page(room_id)
+    end
+
+    def older_link(first)
+      set_header "link", %(<#{base_url}#{path}?before=#{first.id}>; rel="next") if Store::Bots.earlier?(first)
+    end
+
+    def newer_link(last)
+      set_header "link", %(<#{base_url}#{path}?after=#{last.id}>; rel="next") if Store::Bots.later?(last)
     end
 
     def bot_update(room_id, key, id)
