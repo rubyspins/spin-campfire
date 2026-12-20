@@ -29,6 +29,27 @@ class StoreTest < CampfireTest
     assert_includes plan, "USING COVERING INDEX campfire_messages_by_client_id"
   end
 
+  def test_threads_take_turns_writing_and_a_nested_write_joins
+    ENV["DATABASE_PATH"] = Server.db.filename
+    Server.db.execute("CREATE TABLE store_test_writes (n integer)")
+    threads = Array.new(4) do |t|
+      Thread.new do
+        10.times { |n| Campfire::Store.write { Campfire::Store.db.run("INSERT INTO store_test_writes VALUES (#{(t * 10) + n})") } }
+      ensure
+        Campfire::Store.close
+      end
+    end
+    threads.each(&:join)
+    Campfire::Store.write do
+      Campfire::Store.db.run("INSERT INTO store_test_writes VALUES (40)")
+      Campfire::Store.write { Campfire::Store.db.run("INSERT INTO store_test_writes VALUES (41)") }
+    end
+    assert_equal (0..41).to_a, Server.db.execute("SELECT n FROM store_test_writes ORDER BY n").flatten
+  ensure
+    Campfire::Store.close
+    Server.db.execute("DROP TABLE IF EXISTS store_test_writes")
+  end
+
   def test_sizes_read_as_rails_writes_them
     require_relative "../campfire/sizes"
     {1 => "1 Byte", 900 => "900 Bytes", 1536 => "1.5 KB", 321_536 => "314 KB", 25 * 1024 * 1024 => "25 MB",
