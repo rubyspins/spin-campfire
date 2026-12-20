@@ -14,10 +14,13 @@ module Campfire
       ACTIVE = 0
       HANDLER = "webhook"
       ATTEMPTS = 3 # repeated only when the bot could not be reached, so it never answers twice
-      BOTS = "SELECT u.id, r.type FROM memberships m JOIN users u ON u.id = m.user_id " \
-             "JOIN rooms r ON r.id = m.room_id JOIN users author ON author.id = ? " \
-             "WHERE m.room_id = ? AND u.role = #{BOT} AND u.status = #{ACTIVE} AND author.role != #{BOT} AND r.type != '' " \
-             "AND EXISTS (SELECT 1 FROM webhooks w WHERE w.user_id = u.id)"
+
+      # The room's bots with a webhook, unless a bot wrote the message.
+      BOTS = Spinoff.from(:memberships).join(:users, id: :user_id).join(:rooms, id: {memberships: :room_id})
+        .where(memberships: {room_id: Spinoff::ARG}, users: {role: BOT, status: ACTIVE})
+        .where(Spinoff.from(:webhooks).where("webhooks.user_id = users.id").exists)
+        .where(Spinoff.from(:users).where(id: Spinoff::ARG).exclude(role: BOT).exists)
+        .exclude(rooms: {type: ""}).select(users: :id, rooms: :type).query
 
       # Creates the queue's tables. Safe on every start and on a Rails database.
       def prepare
@@ -32,7 +35,7 @@ module Campfire
         targets = direct == true ? nil : mentioned(html)
         return if direct == false && targets.empty?
 
-        rows = Store.rows(BOTS, [creator_id, room_id])
+        rows = BOTS.all(Store.db, room_id, creator_id)
         return if rows.empty?
 
         bots = rows.map { |row| row["id"].to_i }

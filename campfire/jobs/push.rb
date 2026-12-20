@@ -11,7 +11,7 @@ module Campfire
     class PushDelivery
       def perform(job)
         parts = job.payload.split(":")
-        subscription = Store.row("SELECT id, user_id, endpoint, p256dh_key, auth_key FROM push_subscriptions WHERE id = ?", [parts[2].to_i])
+        subscription = Store[:push_subscriptions].where(id: parts[2].to_i).first
         return if subscription.nil? || !Campfire::Push.enabled?
 
         json = parts[0] == "test" ? test_notification(subscription) : message_notification(parts[1].to_i, subscription)
@@ -32,17 +32,19 @@ module Campfire
         end
       end
 
+      MESSAGE = Spinoff.from(:messages).join(:rooms, id: :room_id).join(:users, id: {messages: :creator_id})
+        .left_join(:message_search_index, rowid: {messages: :id}).where(messages: {id: Spinoff::ARG})
+        .select(messages: %i[room_id created_at], rooms: %i[name type], users: {name: :creator_name}, message_search_index: {body: :plain_text}).query
+
       # Rails' Room::MessagePusher: the author's name in a direct room, else the room's.
       def message_notification(message_id, subscription)
-        message = Store.row("SELECT m.id, m.room_id, m.created_at, r.name AS room_name, r.type, u.name AS creator_name, i.body AS plain_text " \
-                            "FROM messages m JOIN rooms r ON r.id = m.room_id JOIN users u ON u.id = m.creator_id " \
-                            "LEFT JOIN message_search_index i ON i.rowid = m.id WHERE m.id = ?", [message_id])
+        message = MESSAGE.first(Store.db, message_id)
         return "" if message.nil?
 
         excerpt = Campfire::Push.excerpt(message["plain_text"].to_s)
         creator = message["creator_name"].to_s
         direct = message["type"].to_s == "Rooms::Direct"
-        title = direct ? creator : message["room_name"].to_s
+        title = direct ? creator : message["name"].to_s
         body = direct ? excerpt : "#{creator}: #{excerpt}"
         room_id = message["room_id"].to_i
         Campfire::Push.notification(title, body, "/rooms/#{room_id}", badge(subscription), room_id, seconds(message["created_at"].to_s))
@@ -74,8 +76,8 @@ module Campfire
 
       # Who a push service writes to about trouble: the first administrator.
       def subject
-        email = Store.row("SELECT email_address FROM users WHERE role = 1 AND status = 0 ORDER BY id LIMIT 1", [])
-        email.nil? ? "mailto:campfire@localhost" : "mailto:#{email["email_address"]}"
+        email = Store[:users].where(role: 1, status: 0).order(:id).get(:email_address)
+        "mailto:#{email || "campfire@localhost"}"
       end
     end
   end

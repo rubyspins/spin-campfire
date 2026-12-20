@@ -13,20 +13,28 @@ module Campfire
       extend self
 
       PAGE = 40
-      SELECT = "SELECT m.id, m.room_id, m.creator_id, m.client_message_id, m.created_at, m.updated_at, t.body, i.body AS plain_text " \
-               "FROM messages m LEFT JOIN message_search_index i ON i.rowid = m.id " \
-               "LEFT JOIN action_text_rich_texts t ON t.record_type = 'Message' AND t.record_id = m.id AND t.name = 'body' "
+      FULL = Spinoff.from(:messages).left_join(:message_search_index, rowid: :id)
+        .left_join(:action_text_rich_texts, record_id: {messages: :id}, record_type: Spinoff.lit("'Message'"), name: Spinoff.lit("'body'"))
+        .select(messages: %i[id room_id creator_id client_message_id created_at updated_at],
+          action_text_rich_texts: :body, message_search_index: {body: :plain_text})
+      BY_ID = FULL.where(messages: {id: ARG}).query
+      READABLE = FULL.where(messages: {id: ARG, room_id: Spinoff.from(:memberships).where(user_id: ARG).select(:room_id)}).query
 
-      def find(id) = present(Store.rows(SELECT + "WHERE m.id = ?", [id])).first
+      def find(id) = present(BY_ID.all(Store.db, id)).first
 
       # A message in a room the user is in, or nil.
-      def find_for(user_id, id)
-        present(Store.rows(SELECT + "WHERE m.id = ? AND m.room_id IN (SELECT room_id FROM memberships WHERE user_id = ?)", [id, user_id])).first
-      end
+      def find_for(user_id, id) = present(READABLE.all(Store.db, id, user_id)).first
 
-      def last_page(room_id)
-        present(Store.rows(SELECT + "WHERE m.room_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT ?", [room_id, PAGE]).reverse)
-      end
+      ROOM = FULL.where(messages: {room_id: ARG})
+      FORWARD = ROOM.order(messages: %i[created_at id]).limit(PAGE)
+      BACK = ROOM.reverse_order(messages: %i[created_at id]).limit(PAGE)
+      LAST = BACK.query
+      BEFORE = BACK.where("(messages.created_at, messages.id) < (?, ?)", ARG, ARG).query
+      AFTER = FORWARD.where("(messages.created_at, messages.id) > (?, ?)", ARG, ARG).query
+      CREATED = FORWARD.where("messages.created_at > ?", ARG).query
+      UPDATED = BACK.where("messages.updated_at > ? AND messages.created_at <= ?", ARG, ARG).query
+
+      def last_page(room_id) = present(LAST.all(Store.db, room_id).reverse)
 
       # The pages beside a message. The time and the id together are the position, so
       # messages with equal times are neither skipped nor repeated.
@@ -38,79 +46,76 @@ module Campfire
         message = id > 0 ? find(id) : nil
         return last_page(room_id) if message.nil? || message.room.id != room_id
 
-        present(rows_before(message) + Store.rows(SELECT + "WHERE m.id = ?", [id]) + rows_after(message))
+        present(rows_before(message) + BY_ID.all(Store.db, id) + rows_after(message))
       end
 
-      def rows_before(message)
-        Store.rows(SELECT + "WHERE m.room_id = ? AND (m.created_at, m.id) < (?, ?) ORDER BY m.created_at DESC, m.id DESC LIMIT ?",
-          [message.room.id, message.created_at, message.id, PAGE]).reverse
-      end
-
-      def rows_after(message)
-        Store.rows(SELECT + "WHERE m.room_id = ? AND (m.created_at, m.id) > (?, ?) ORDER BY m.created_at, m.id LIMIT ?",
-          [message.room.id, message.created_at, message.id, PAGE])
-      end
+      def rows_before(message) = BEFORE.all(Store.db, message.room.id, message.created_at, message.id).reverse
+      def rows_after(message) = AFTER.all(Store.db, message.room.id, message.created_at, message.id)
 
       # What a page that was away since then missed, at most 40 of each kind.
-      def created_since(room_id, time)
-        present(Store.rows(SELECT + "WHERE m.room_id = ? AND m.created_at > ? ORDER BY m.created_at, m.id LIMIT ?", [room_id, time, PAGE]))
-      end
+      def created_since(room_id, time) = present(CREATED.all(Store.db, room_id, time))
+      def updated_since(room_id, time) = present(UPDATED.all(Store.db, room_id, time, time).reverse)
 
-      def updated_since(room_id, time)
-        present(Store.rows(SELECT + "WHERE m.room_id = ? AND m.updated_at > ? AND m.created_at <= ? ORDER BY m.created_at DESC, m.id DESC LIMIT ?",
-          [room_id, time, time, PAGE]).reverse)
-      end
+      BOOSTS = Spinoff.from(:boosts).where(Store.among("message_id")).order(:created_at, :id).select(:id, :message_id, :booster_id, :content).query
+      THESE = Spinoff.from(:messages).where(Store.among("id"))
+      PEOPLE = Spinoff.from(:users).where(
+        id: THESE.select(:creator_id).union(Spinoff.from(:boosts).where(Store.among("message_id")).select(:booster_id))
+      ).query
+      ROOMS = Spinoff.from(:rooms).where(id: THESE.select(:room_id)).query
 
       # Rows as messages, with their people, rooms and boosts loaded in a few queries.
       def present(rows)
         return [] if rows.empty?
 
         ids = Store.id_list(rows.map { |row| row["id"] })
-        people = {}
-        Store.rows("SELECT * FROM users WHERE id IN (SELECT creator_id FROM messages WHERE id IN (#{Store::IDS}) " \
-                   "UNION SELECT booster_id FROM boosts WHERE message_id IN (#{Store::IDS}))", [ids, ids]).each { |row| people[row["id"].to_i] = UI::Person.from(row) }
-        rooms = {}
-        Rooms.load_all(Store.rows("SELECT * FROM rooms WHERE id IN (SELECT room_id FROM messages WHERE id IN (#{Store::IDS}))", [ids])).each { |room| rooms[room.id] = room }
+        people = PEOPLE.all(Store.db, ids, ids).to_h { |row| [row["id"].to_i, UI::Person.from(row)] }
+        rooms = Rooms.load_all(ROOMS.all(Store.db, ids)).to_h { |room| [room.id, room] }
         messages = rows.map do |row|
           UI::Message.new(id: row["id"].to_i, client_message_id: row["client_message_id"].to_s, body: row["body"].to_s, plain_text: row["plain_text"].to_s,
             created_at: row["created_at"].to_s, updated_at: row["updated_at"].to_s,
             creator: people[row["creator_id"].to_i] || UI::Person.new, room: rooms.fetch(row["room_id"].to_i))
         end
-        by_id = {}
-        messages.each { |message| by_id[message.id] = message }
-        Store.rows("SELECT id, message_id, booster_id, content FROM boosts WHERE message_id IN (#{Store::IDS}) ORDER BY created_at, id", [ids]).each do |row|
-          message = by_id.fetch(row["message_id"].to_i)
-          message.boosts << UI::Boost.new(id: row["id"].to_i, message_id: message.id, content: row["content"].to_s, booster: people.fetch(row["booster_id"].to_i))
-        end
-        Files.attachments_for_messages(messages.map(&:id), Media.thumb_digest).each do |row|
-          message = by_id.fetch(row["message_id"].to_i)
-          meta = Files.parse_metadata(row["metadata"])
-          width = meta["width"].to_i
-          height = meta["height"].to_i
-          ct = row["content_type"].to_s
-          preview = row["has_thumb"].to_i == 1 ||
-                    (Media.image_type?(ct) && width > 0 && height > 0 && Media.dimensions_allowed?(width, height) && meta["preview"] != false)
-          message.attachment = UI::Attachment.new(id: row["attachment_id"].to_i, filename: row["filename"].to_s,
-            content_type: ct, width: width, height: height, preview: preview)
-        end
+        by_id = messages.to_h { |message| [message.id, message] }
+        BOOSTS.each(Store.db, ids) { |row| add_boost(by_id, row, people) }
+        add_attachments(by_id, ids)
         messages
       end
 
+      def add_boost(by_id, row, people)
+        message = by_id.fetch(row["message_id"].to_i)
+        message.boosts << UI::Boost.new(id: row["id"].to_i, message_id: message.id, content: row["content"].to_s,
+          booster: people.fetch(row["booster_id"].to_i))
+      end
+
+      def add_attachments(by_id, ids)
+        rows = Files.attachments_for_messages(ids)
+        with_thumb = Files.with_variant(rows.map { |row| row["id"] }, Media.thumb_digest)
+        rows.each do |row|
+          by_id.fetch(row["message_id"].to_i).attachment = attachment(row, with_thumb.include?(row["id"].to_i))
+        end
+      end
+
+      def attachment(row, thumb)
+        meta = Files.parse_metadata(row["metadata"])
+        type = row["content_type"].to_s
+        width = meta["width"].to_i
+        height = meta["height"].to_i
+        UI::Attachment.new(id: row["attachment_id"].to_i, filename: row["filename"].to_s, content_type: type, width: width, height: height,
+          preview: thumb || (meta["preview"] != false && Media.image_type?(type) && measured?(width, height)))
+      end
+
+      def measured?(width, height) = width > 0 && height > 0 && Media.dimensions_allowed?(width, height)
+
       # A post this person already made here with this client_message_id: a retry.
-      RETRY = "SELECT id FROM messages WHERE room_id = ? AND creator_id = ? AND client_message_id = ? LIMIT 1"
-      INSERT_MESSAGE = "INSERT INTO messages (room_id, creator_id, client_message_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
-      INSERT_BODY = "INSERT INTO action_text_rich_texts (name, body, record_type, record_id, created_at, updated_at) VALUES ('body', ?, 'Message', ?, ?, ?)"
-      INSERT_SEARCH = "INSERT INTO message_search_index (rowid, body) VALUES (?, ?)"
+      RETRY = Spinoff.from(:messages).where(room_id: ARG, creator_id: ARG, client_message_id: ARG).select(:id).query
 
       Posted = Struct.new(:id, :created, :created_at)
       PostedAttachment = Struct.new(:id, :created, :blob, :created_at)
 
       def insert(room_id, creator_id, client_id, html, text, now)
-        db = Store.db
-        db.write(INSERT_MESSAGE, [room_id, creator_id, client_id, now, now])
-        id = db.last_insert_id
-        db.write(INSERT_BODY, [html, id, now, now])
-        db.write(INSERT_SEARCH, [id, text])
+        id = Store[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_id, created_at: now, updated_at: now)
+        Store[:action_text_rich_texts].insert(name: "body", body: html, record_type: "Message", record_id: id, created_at: now, updated_at: now)
+        Store[:message_search_index].insert(rowid: id, body: text)
         id
       end
 
@@ -118,7 +123,7 @@ module Campfire
       # repeated client_message_id is a retry: it answers with the message already made.
       def create(room_id, creator_id, client_message_id, html, text, direct = nil)
         Store.write do
-          existing_id = Store.value(RETRY, [room_id, creator_id, client_message_id])
+          existing_id = RETRY.get(Store.db, room_id, creator_id, client_message_id)
           next Posted.new(existing_id.to_i, false, "") unless existing_id.nil?
 
           now = Store.now
@@ -133,7 +138,7 @@ module Campfire
       # file on retry (duplicate client_message_id) or error so nothing is orphaned.
       def create_attachment(room_id, creator_id, client_message_id, staged, metadata)
         posted = Store.write do
-          existing_id = Store.value(RETRY, [room_id, creator_id, client_message_id])
+          existing_id = RETRY.get(Store.db, room_id, creator_id, client_message_id)
           next PostedAttachment.new(existing_id.to_i, false, nil, "") unless existing_id.nil?
 
           now = Store.now
@@ -199,10 +204,14 @@ module Campfire
         terms = match_terms(query)
         return [] if terms.empty?
 
-        present(Store.rows(SELECT + "WHERE m.id IN (SELECT idx.rowid FROM message_search_index idx JOIN messages found ON found.id = idx.rowid " \
-                                    "JOIN memberships mm ON mm.room_id = found.room_id WHERE mm.user_id = ? AND idx.body MATCH ? " \
-                                    "ORDER BY idx.rowid DESC LIMIT 100) ORDER BY m.id", [user_id, terms]))
+        present(FOUND.all(Store.db, user_id, terms))
       end
+
+      FOUND = FULL.where(
+        messages: {id: Spinoff.from(:message_search_index).join(:messages, id: :rowid).join(:memberships, room_id: :room_id)
+          .where(memberships: {user_id: ARG}).where("message_search_index.body MATCH ?", ARG)
+          .reverse_order(message_search_index: :rowid).limit(100).select(message_search_index: :rowid)}
+      ).order(messages: :id).query
 
       # A trigger keeps each person's last ten.
       def record_search(user_id, query)

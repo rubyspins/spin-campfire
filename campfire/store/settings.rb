@@ -74,10 +74,7 @@ module Campfire
       end
 
       # A person's rooms for their profile, the hidden ones too, so they can show them again.
-      def rooms(user_id, direct)
-        type = direct ? "r.type = 'Rooms::Direct'" : "r.type != 'Rooms::Direct'"
-        Rooms.load_all(Store.rows(Rooms::MEMBERSHIPS + "AND #{type} ORDER BY LOWER(COALESCE(r.name, '')), r.id", [user_id]))
-      end
+      def rooms(user_id, direct) = Rooms.all_for(user_id, direct)
 
       def email_taken?(email, user_id)
         Store[:users].where(email_address: email).exclude(id: user_id).any?

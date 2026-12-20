@@ -12,22 +12,22 @@ module Campfire
       OPEN = "Rooms::Open"
       CLOSED = "Rooms::Closed"
       DIRECT = "Rooms::Direct"
-      MEMBERSHIPS = "SELECT r.*, m.unread_at, m.involvement FROM rooms r JOIN memberships m ON m.room_id = r.id WHERE m.user_id = ? "
-      DIRECTS = "SELECT r.id FROM memberships mine JOIN rooms r ON r.id = mine.room_id AND r.type = 'Rooms::Direct' WHERE mine.user_id = ?"
       # How many faces the sidebar's row of direct rooms and suggestions shows.
       FACES = 20
 
       # User ids. A room change that touches nobody has both empty.
       Change = Struct.new(:room_id, :gained, :lost)
 
-      # nil when the user isn't in the room.
-      def find_for(user_id, room_id)
-        load_all(Store.rows(MEMBERSHIPS + "AND r.id = ?", [user_id, room_id])).first
-      end
+      # A user's rooms, with how they follow each.
+      MINE = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: {user_id: ARG})
+        .select(rooms: :*, memberships: %i[unread_at involvement])
+      MY_ROOM = MINE.where(rooms: {id: ARG}).query
+      MEMBER = Spinoff.from(:memberships).where(room_id: ARG, user_id: ARG).query
 
-      def member?(user_id, room_id)
-        !Store.value("SELECT 1 FROM memberships WHERE room_id = ? AND user_id = ? LIMIT 1", [room_id, user_id]).nil?
-      end
+      # nil when the user isn't in the room.
+      def find_for(user_id, room_id) = load_all(MY_ROOM.all(Store.db, user_id, room_id)).first
+
+      def member?(user_id, room_id) = MEMBER.any?(Store.db, room_id, user_id)
 
       # Whether a session's person is still in the room. Sockets ask before every delivery.
       def reaches?(token, room_id) = !involvement(token, room_id).empty?
@@ -35,59 +35,69 @@ module Campfire
       # The same, for a room they keep in their sidebar.
       def listed?(token, room_id) = !["", "invisible"].include?(involvement(token, room_id))
 
+      INVOLVEMENT = Spinoff.from(:sessions).join(:users, id: :user_id).join(:memberships, user_id: :id)
+        .where(sessions: {token: ARG}, users: {status: 0}, memberships: {room_id: ARG})
+        .select(memberships: :involvement).query
+
       # "" when the session ended or the person isn't in the room.
       def involvement(token, room_id)
-        row = Store.row("SELECT COALESCE(m.involvement, 'mentions') AS involvement FROM sessions s JOIN users u ON u.id = s.user_id AND u.status = 0 " \
-                        "JOIN memberships m ON m.user_id = u.id WHERE s.token = ? AND m.room_id = ?", [token, room_id])
-        row.nil? ? "" : row["involvement"].to_s
+        row = INVOLVEMENT.first(Store.db, token, room_id)
+        row.nil? ? "" : (row["involvement"] || "mentions").to_s
       end
 
-      # The room to open: the last one visited while the user is still in it, else their
-      # first. 0 when they are in none.
-      def landing_id(user_id, last_id)
-        return last_id if last_id > 0 && member?(user_id, last_id)
+      FIRST = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: {user_id: ARG})
+        .order(rooms: %i[created_at id]).select(rooms: :id).query
 
-        first_id("SELECT r.id FROM memberships m JOIN rooms r ON r.id = m.room_id WHERE m.user_id = ? ORDER BY r.created_at, r.id LIMIT 1", [user_id])
+      # The room to open: the last one visited while the user is still in it, else their
+      # first. 0 when they are in none. Rooms go by creation time, as Rails orders them.
+      def landing_id(user_id, last_id)
+        last_id > 0 && member?(user_id, last_id) ? last_id : FIRST.get(Store.db, user_id).to_i
       end
 
       # The first room ever made, which shows the welcome message. 0 when there is none.
-      def original_id = first_id("SELECT id FROM rooms ORDER BY created_at, id LIMIT 1", [])
+      def original_id = Store[:rooms].order(:created_at, :id).get(:id).to_i
 
-      # The id in the first row, or 0. Rooms go by creation time, as Rails orders them.
-      def first_id(sql, binds)
-        row = Store.rows(sql, binds).first
-        row.nil? ? 0 : row["id"].to_i
-      end
+      BY_NAME = [Spinoff.lit("LOWER(COALESCE(rooms.name, ''))"), {rooms: :id}].freeze
+      LISTED = MINE.exclude(memberships: {involvement: "invisible"})
+      SHARED = LISTED.exclude(rooms: {type: DIRECT}).order(*BY_NAME).query
+      DIRECTS = LISTED.where(rooms: {type: DIRECT}).reverse_order(rooms: %i[updated_at id]).query
 
       # The shared rooms in a user's sidebar, by name.
-      def shared(user_id)
-        load_all(Store.rows(MEMBERSHIPS + "AND r.type != 'Rooms::Direct' AND m.involvement != 'invisible' ORDER BY LOWER(r.name), r.id", [user_id]))
-      end
+      def shared(user_id) = load_all(SHARED.all(Store.db, user_id))
 
       # The direct rooms in a user's sidebar, last used first.
-      def directs(user_id)
-        load_all(Store.rows(MEMBERSHIPS + "AND r.type = 'Rooms::Direct' AND m.involvement != 'invisible' ORDER BY r.updated_at DESC, r.id DESC", [user_id]))
+      def directs(user_id) = load_all(DIRECTS.all(Store.db, user_id))
+
+      # All of a user's shared or direct rooms by name, the hidden ones too.
+      def all_for(user_id, direct)
+        rooms = direct ? MINE.where(rooms: {type: DIRECT}) : MINE.exclude(rooms: {type: DIRECT})
+        load_all(rooms.order(*BY_NAME).query.all(Store.db, user_id))
       end
+
+      # Everyone in a direct room with a user, the user too.
+      ACQUAINTED = Spinoff.from(:memberships).select(:user_id).distinct.where(
+        room_id: Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: {user_id: ARG}, rooms: {type: DIRECT}).select(rooms: :id)
+      )
+      ACQUAINTANCES = ACQUAINTED.query
+      STRANGERS = Spinoff.from(:users).where(status: 0).exclude(id: ARG).exclude(id: ACQUAINTED).order(:created_at, :id).limit(FACES).query
 
       # People the user has no direct room with yet, filling what their direct rooms leave free.
       def suggestions(user_id)
-        taken = Store.row("SELECT COUNT(DISTINCT user_id) AS total FROM memberships WHERE room_id IN (#{DIRECTS})", [user_id])["total"].to_i
-        limit = FACES - taken - 1
-        return [] if limit <= 0
+        free = FACES - ACQUAINTANCES.count(Store.db, user_id) - 1
+        return [] if free <= 0
 
-        Store.rows("SELECT * FROM users WHERE status = 0 AND id != ? AND id NOT IN " \
-                   "(SELECT user_id FROM memberships WHERE room_id IN (#{DIRECTS})) ORDER BY created_at, id LIMIT ?",
-          [user_id, user_id, limit]).map { |row| UI::Person.from(row) }
+        STRANGERS.all(Store.db, user_id, user_id).first(free).map { |row| UI::Person.from(row) }
       end
+
+      PEOPLE = Spinoff.from(:users).join(:memberships, user_id: :id).where(Store.among("memberships.room_id"))
+        .order(memberships: %i[room_id user_id]).select(memberships: :room_id, users: :*).query
 
       # The people in these rooms, by room id, in user id order as Rails lists them.
       def users_by_room(room_ids)
         users = {}
         return users if room_ids.empty?
 
-        Store.rows("SELECT m.room_id, u.* FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.room_id IN (#{Store::IDS}) ORDER BY m.room_id, m.user_id", [Store.id_list(room_ids)]).each do |row|
-          (users[row["room_id"].to_i] ||= []) << UI::Person.from(row)
-        end
+        PEOPLE.each(Store.db, Store.id_list(room_ids)) { |row| (users[row["room_id"].to_i] ||= []) << UI::Person.from(row) }
         users
       end
 
@@ -162,11 +172,13 @@ module Campfire
 
       def active_ids = Store.ids(Store[:users].where(status: 0).order(:id))
 
-      def direct_id(user_ids)
-        row = Store.row("SELECT r.id FROM rooms r JOIN memberships m ON m.room_id = r.id WHERE r.type = 'Rooms::Direct' GROUP BY r.id " \
-                        "HAVING COUNT(*) = ? AND SUM(m.user_id IN (#{Store::IDS})) = ? ORDER BY r.id LIMIT 1", [user_ids.length, Store.id_list(user_ids), user_ids.length])
-        row.nil? ? 0 : row["id"].to_i
-      end
+      # The direct room of exactly these people, or 0.
+      def direct_id(user_ids) = DIRECT_OF.get(Store.db, user_ids.length, Store.id_list(user_ids), user_ids.length).to_i
+
+      DIRECT_OF = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(rooms: {type: DIRECT}).group(rooms: :id)
+        .having("COUNT(*) = ?", ARG)
+        .having("SUM(memberships.user_id IN (SELECT value FROM json_each(?))) = ?", ARG, ARG)
+        .order(rooms: :id).select(rooms: :id).query
 
       def add(type, name, creator_id, user_ids)
         now = Store.now
