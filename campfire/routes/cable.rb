@@ -6,10 +6,7 @@ module Campfire
     # A socket carries the session cookie from any site that opens one, and browsers say
     # which in Origin.
     get "/cable" do
-      origin = header("origin").to_s
-      halt 403, {error: "cross_site"} unless origin.empty? || origin == base_url
-
-      websocket(Cable::Connection.new(current_user_id, session["token"].to_s, base_url), protocols: [Cable::Connection::PROTOCOL])
+      cable(Cable::Connection.new(current_user_id, session["token"].to_s, base_url), origin: base_url)
     end
   end
 end
