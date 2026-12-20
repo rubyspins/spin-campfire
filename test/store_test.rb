@@ -22,6 +22,13 @@ class StoreTest < CampfireTest
     Campfire::Store.close
   end
 
+  # Every post looks for a retry inside its write transaction, so reading the whole room
+  # there made posting slower as the room grew.
+  def test_a_retry_is_found_without_reading_the_room
+    plan = Server.db.execute("EXPLAIN QUERY PLAN #{Campfire::Store::Messages::RETRY}", [1, 1, "retry"]).map(&:last).join("\n")
+    assert_includes plan, "USING COVERING INDEX campfire_messages_by_client_id"
+  end
+
   def test_sizes_read_as_rails_writes_them
     require_relative "../campfire/sizes"
     {1 => "1 Byte", 900 => "900 Bytes", 1536 => "1.5 KB", 321_536 => "314 KB", 25 * 1024 * 1024 => "25 MB",

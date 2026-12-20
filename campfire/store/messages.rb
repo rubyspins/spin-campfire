@@ -96,6 +96,9 @@ module Campfire
         messages
       end
 
+      # A post this person already made here with this client_message_id: a retry.
+      RETRY = "SELECT id FROM messages WHERE room_id = ? AND creator_id = ? AND client_message_id = ? LIMIT 1"
+
       Posted = Struct.new(:id, :created)
       PostedAttachment = Struct.new(:id, :created, :blob)
 
@@ -106,7 +109,7 @@ module Campfire
         created = false
         Store.db.transaction(immediate: true) do
           now = Store.now
-          row = Store[:messages].where(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id).select(:id).first
+          row = Store.row(RETRY, [room_id, creator_id, client_message_id])
           id = row["id"].to_i unless row.nil?
           next unless row.nil?
           created = true
@@ -128,7 +131,7 @@ module Campfire
         metadata_json = JSON.generate(metadata)
         Store.db.transaction(immediate: true) do
           now = Store.now
-          row = Store[:messages].where(room_id: room_id, creator_id: creator_id, client_message_id: client_message_id).select(:id).first
+          row = Store.row(RETRY, [room_id, creator_id, client_message_id])
           id = row["id"].to_i unless row.nil?
           next unless row.nil?
           created = true
