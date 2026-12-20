@@ -1,5 +1,4 @@
 require_relative "../tokens"
-require_relative "../push"
 require_relative "platform"
 require_relative "sounds"
 
@@ -242,7 +241,7 @@ module Campfire
       attr_accessor :session_marker
 
       # The VAPID public key browsers subscribe with, or "" when push is off.
-      def push_key = Campfire::Push.public_key
+      attr_accessor :push_key
 
       def initialize(account:, user:, base_url:, user_agent: "")
         @account = account
@@ -260,6 +259,7 @@ module Campfire
         @back = "/"
         @color_scheme = ""
         @session_marker = ""
+        @push_key = ""
       end
 
       # Which theme-color applies: the device's choice, unless the person picked a scheme.

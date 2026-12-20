@@ -3,6 +3,7 @@ require "road/session"
 require "road/page_cache"
 require "road/sqlite"
 require_relative "addresses"
+require_relative "push"
 require_relative "store/accounts"
 require_relative "store/users"
 require_relative "ui/helpers"
@@ -35,6 +36,7 @@ module Campfire
       page = UI::Page.new(account: Store::Accounts.current, user: person.nil? ? UI::Person.new : person,
         base_url: base_url, user_agent: header("user-agent").to_s)
       page.title = title
+      page.push_key = Push.public_key
       scheme = cookies["color_scheme"].to_s
       page.color_scheme = scheme if scheme == "light" || scheme == "dark"
       token = session["token"].to_s
