@@ -41,38 +41,60 @@ module Campfire
     def update_profile
       user_id = current_user_id
       values = form
-      changes = {}
-      if values.key?("user[name]")
-        name = person_name
-        profile_refused "Enter a name of up to 100 characters." unless name.valid_encoding? && !name.empty? && name.length <= 100
-        changes["name"] = name
-      end
-      if values.key?("user[email_address]")
-        email = person_email
-        profile_refused "Enter a valid email address." unless email.valid_encoding? && email.match?(/\A[^\s@]+@[^\s@]+\z/)
-        profile_refused "Someone else has that email address." if Store::Settings.email_taken?(email, user_id)
-        changes["email_address"] = email
-      end
-      if values.key?("user[bio]")
-        bio = stripped(values["user[bio]"].to_s)
-        profile_refused "Keep the bio under #{MAX_BIO} characters." unless bio.valid_encoding? && bio.length <= MAX_BIO
-        changes["bio"] = bio
-      end
-      password = values["user[password]"].to_s
-      profile_refused "Use a password of up to 72 bytes." unless password.valid_encoding? && password.bytesize <= 72
-      checked = ""
-      if !password.empty? || (changes.key?("email_address") && changes["email_address"] != Store::Settings.email(user_id))
-        checked = password_challenge(user_id, values["user[password_challenge]"].to_s)
-      end
+      changes = profile_changes(values, user_id)
+      password = checked_password(values["user[password]"].to_s)
+      checked = challenge?(password, changes, user_id) ? password_challenge(user_id, values["user[password_challenge]"].to_s) : ""
       digest = password.empty? ? "" : Store::Users.digest(password)
       save_avatar user_id
       token = Store::Settings.update_profile(user_id, changes, digest, checked, client_ip, header("user-agent").to_s)
       profile_refused CHALLENGE_WRONG if token.nil?
-      unless digest.empty?
-        session["token"] = token
-        Cable::Live.password_changed(user_id)
-      end
+      password_changed(user_id, token) unless digest.empty?
       redirect "/users/me/profile", 303
+    end
+
+    # This session carries the new token; every other one has ended.
+    def password_changed(user_id, token)
+      session["token"] = token
+      Cable::Live.password_changed(user_id)
+    end
+
+    # The fields the form sent, each checked.
+    def profile_changes(values, user_id)
+      changes = {}
+      changes["name"] = checked_name if values.key?("user[name]")
+      changes["email_address"] = checked_email(user_id) if values.key?("user[email_address]")
+      changes["bio"] = checked_bio(values["user[bio]"].to_s) if values.key?("user[bio]")
+      changes
+    end
+
+    def checked_name
+      name = person_name
+      profile_refused "Enter a name of up to 100 characters." unless name.valid_encoding? && !name.empty? && name.length <= 100
+      name
+    end
+
+    def checked_email(user_id)
+      email = person_email
+      profile_refused "Enter a valid email address." unless email.valid_encoding? && email.match?(/\A[^\s@]+@[^\s@]+\z/)
+      profile_refused "Someone else has that email address." if Store::Settings.email_taken?(email, user_id)
+      email
+    end
+
+    def checked_bio(text)
+      bio = stripped(text)
+      profile_refused "Keep the bio under #{MAX_BIO} characters." unless bio.valid_encoding? && bio.length <= MAX_BIO
+      bio
+    end
+
+    def checked_password(password)
+      profile_refused "Use a password of up to 72 bytes." unless password.valid_encoding? && password.bytesize <= 72
+      password
+    end
+
+    # A new password, or a new email address, needs the current password.
+    def challenge?(password, changes, user_id)
+      return true unless password.empty?
+      changes.key?("email_address") && changes["email_address"] != Store::Settings.email(user_id)
     end
 
     CHALLENGE_MISSING = "Enter your current password to change your email address or password."
