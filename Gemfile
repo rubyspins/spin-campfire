@@ -8,6 +8,7 @@ group :spin do
   gem "spin-off", github: "rubyspins/spinoff"
   gem "spin-road", github: "rubyspins/spin-road"
   gem "spin-unfurl", github: "rubyspins/spin-unfurl"
+  gem "spin-webpush", github: "rubyspins/spin-webpush"
 end
 
 gem "bcrypt", "~> 3.1"

@@ -19,6 +19,12 @@ GIT
       nokogiri (~> 1.19)
 
 GIT
+  remote: https://github.com/rubyspins/spin-webpush.git
+  revision: f764761cb47092bc527aa8b242e54ce2013f4f18
+  specs:
+    spin-webpush (0.1.0)
+
+GIT
   remote: https://github.com/rubyspins/spinoff.git
   revision: 78644eb2e78a806f4cd85c3874e0bc088f6301d0
   specs:
@@ -205,6 +211,7 @@ DEPENDENCIES
   spin-off!
   spin-road!
   spin-unfurl!
+  spin-webpush!
   sqlite3 (~> 2.9)
   websocket-driver (~> 0.8)
 
@@ -273,6 +280,7 @@ CHECKSUMS
   spin-off (0.10.0)
   spin-road (0.10.0)
   spin-unfurl (0.1.0)
+  spin-webpush (0.1.0)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
   sqlite3 (2.10.2-aarch64-linux-gnu) sha256=e9aea2c2b3476fc875dd8a89313a9a2862818519c0186bfb5b56d6f57bb08d98
   sqlite3 (2.10.2-aarch64-linux-musl) sha256=4986fc40cdf21342362b72a941df28e95cfe0e644f3ad2532d948b157c39dbee

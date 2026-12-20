@@ -45,9 +45,6 @@ detectors:
       - "Campfire::Preview#make"
       - "Campfire::Preview#run"
       - "Campfire::Preview#size"
-      - "Campfire::Push#authorization"
-      - "Campfire::Push#field"
-      - "Campfire::Push#read_keys"
       - "Campfire::AccountHelpers#save_avatar"
       - "Campfire::BotApiHelpers#bot_in_room"
       - "Campfire::BotApiHelpers#bot_messages"
@@ -117,8 +114,6 @@ detectors:
       - "Campfire::Jobs::Webhooks#payload"
       - "Campfire::Jobs::Webhooks::Delivery#answer"
       - "Campfire::Jobs::Webhooks::Delivery#attach"
-      - "Campfire::Push#encrypt"
-      - "Campfire::Push#hkdf"
       - "Campfire::Push#notification"
       - "Campfire::BotApiHelpers#bot_unboost"
       - "Campfire::AvatarCache#write"
@@ -146,7 +141,6 @@ detectors:
     max_allowed_nesting: 2
     exclude: # todo: fix and remove
       - "Campfire::Content#self.clean"
-      - "Campfire::Jobs::PushDelivery#post"
       - "Campfire::Jobs::Webhooks::Delivery#post"
       - "Campfire::UI::RichText#editable"
       - "Campfire::UI::RichText#remove_solo_link"
@@ -171,7 +165,6 @@ detectors:
     exclude: # todo: fix and remove
       - "Campfire::Jobs::Webhooks::Delivery#perform"
       - "SpinJobs::Queue#claim"
-      - "Campfire::Push#sign"
       - "Campfire::App"
       - "Campfire::Store::Upstream#upgrade"
   UncommunicativeParameterName:
@@ -208,8 +201,6 @@ detectors:
       - "Campfire::UI::Room"
   UncommunicativeMethodName:
     exclude: # todo: fix and remove
-      - "Campfire::Push#decode64"
-      - "Campfire::Push#encode64"
       - "Campfire::Store::Files#checksum_md5"
       - "Campfire::RailsIds#decode64"
       - "Views#crc32"

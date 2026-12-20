@@ -8,6 +8,7 @@ spin-road = { git = "https://github.com/rubyspins/spin-road.git" }
 spin-off = { git = "https://github.com/rubyspins/spinoff.git" }
 spin-jobs = { git = "https://github.com/rubyspins/spin-jobs.git" }
 spin-unfurl = { git = "https://github.com/rubyspins/spin-unfurl.git" }
+spin-webpush = { git = "https://github.com/rubyspins/spin-webpush.git" }
 # Spinel's own ports of the gems CRuby takes from RubyGems.
 nokogiri = { git = "https://github.com/roundhouse-rb/spinel-nokogiri.git" }
 bcrypt = { git = "https://github.com/roundhouse-rb/spinel-bcrypt.git" }
