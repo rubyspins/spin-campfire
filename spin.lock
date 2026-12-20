@@ -9,7 +9,7 @@ requested = ""
 [lock.spin-off]
 version = "0.10.0"
 git = "https://github.com/rubyspins/spinoff.git"
-ref = "a81219396913b6c5ccea33bd879a0fef958fe12c"
+ref = "38e8d6783ab37c544b110a388ae5197410fbb639"
 requested = ""
 
 [lock.spin-jobs]
