@@ -43,8 +43,6 @@ Style/ExplicitBlockArgument:
   Enabled: false
 Style/ModuleFunction:
   EnforcedStyle: extend_self
-Style/AccessModifierDeclarations:
-  Enabled: false # `private def` where constants must follow the helpers they call
 Style/AccessorGrouping:
   Enabled: false
 Style/ClassAndModuleChildren:

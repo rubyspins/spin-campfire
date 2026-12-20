@@ -36,7 +36,9 @@ module Campfire
     end
 
     # The largest unit bytes reaches, and that unit's size in bytes.
-    private def size_unit(bytes)
+    private
+
+    def size_unit(bytes)
       unit = 0
       scale = 1024
       while unit < HUMAN_UNITS.length - 1 && bytes >= scale * 1024
@@ -47,18 +49,21 @@ module Campfire
     end
 
     # Enough places for three significant digits.
-    private def decimal_places(bytes, scale)
+    def decimal_places(bytes, scale)
       return 0 if bytes >= scale * 100
       bytes >= scale * 10 ? 1 : 2
     end
 
     # ".5" for a remainder of 50 in two places, "" when nothing is left after trailing zeros.
-    private def decimals(remainder, places)
+    def decimals(remainder, places)
       return "" if places.zero?
       digits = remainder.to_s.rjust(places, "0").sub(/0+\z/, "")
       digits.empty? ? "" : ".#{digits}"
     end
+  end
 
+  # Below the helpers, which they run at load.
+  module Sizes
     MAX_ATTACHMENT_BYTES = max_file_bytes
     MAX_ATTACHMENT_LABEL = human_size(MAX_ATTACHMENT_BYTES)
   end

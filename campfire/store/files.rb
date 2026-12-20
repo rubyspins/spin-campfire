@@ -129,6 +129,11 @@ module Campfire
         delete_file(staged.path) unless staged.nil?
       end
 
+      # Whether a blob from the table has its file.
+      def on_disk?(blob)
+        !blob.nil? && !blob.path.empty? && File.file?(blob.path)
+      end
+
       def delete_file(path)
         return if path.nil? || path.empty?
         File.delete(path) if File.exist?(path)

@@ -28,8 +28,8 @@ module Campfire
     def make(blob)
       digest = Media.thumb_digest
       existing = Store::Files.find_variant_blob(blob.id, digest)
-      return existing if on_disk?(existing)
-      return nil unless Media.previewable?(blob.content_type) && on_disk?(blob)
+      return existing if Store::Files.on_disk?(existing)
+      return nil unless Media.previewable?(blob.content_type) && Store::Files.on_disk?(blob)
       Store.make_directory(Store::Files.root)
       base = File.join(Store::Files.root, "tmp_#{SecureRandom.hex(8)}")
       begin
@@ -43,12 +43,10 @@ module Campfire
       end
     end
 
-    private def on_disk?(blob)
-      !blob.nil? && !blob.path.empty? && File.file?(blob.path)
-    end
-
     # The first frame or page at base.png, shrunk into base.webp.
-    private def still_from(blob, base)
+    private
+
+    def still_from(blob, base)
       frame = "#{base}.png"
       if blob.content_type == "application/pdf"
         run("pdftoppm", spawn_pdftoppm(blob.path, base)) # it adds .png to the name it's given
@@ -58,7 +56,7 @@ module Campfire
       shrink(frame, "#{base}.webp")
     end
 
-    private def shrink(frame, target)
+    def shrink(frame, target)
       raise Failed, "no still" unless File.file?(frame)
       raise Failed, "still over #{MAX_STILL_BYTES} bytes" if File.size(frame) > MAX_STILL_BYTES
       image = Vips::Image.new_from_file("#{frame}[fail-on=error]")
@@ -70,7 +68,7 @@ module Campfire
 
     Still = Struct.new(:path, :width, :height)
 
-    private def store_still(blob, digest, still)
+    def store_still(blob, digest, still)
       staged = Store::Files.stage_path(still.path, filename: Media.variant_filename(blob.filename, "webp"), content_type: "image/webp")
       meta = JSON.generate({"identified" => true, "analyzed" => true, "width" => still.width, "height" => still.height})
       made = Store::Files.store_variant(blob.id, digest, staged, meta)
@@ -118,7 +116,7 @@ module Campfire
       end
     end
 
-    private def stop(name, pid)
+    def stop(name, pid)
       begin
         Process.kill("KILL", pid)
       rescue Errno::ESRCH
