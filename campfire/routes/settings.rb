@@ -25,17 +25,8 @@ module Campfire
       redirect "/account/edit", 303
     end
 
-    # Keeps the picture sent with the form. Anything but an image is ignored.
     def save_logo
-      file = upload("account[logo]")
-      return if file.nil?
-
-      staged = Store::Files.stage(file)
-      return Store::Files.discard(staged) unless Media.image_type?(staged.content_type)
-
-      metadata = JSON.generate(Media.analyze(staged.path, staged.content_type))
-      Store::Files.replace_attachment("Account", Store::Settings.account_id, "logo", staged, metadata)
-      Store::Settings.touch_account
+      Store::Settings.touch_account if save_picture("account[logo]", "Account", Store::Settings.account_id, "logo")
     end
 
     # The form sends "member", then "administrator" when the box is ticked.

@@ -2,6 +2,17 @@ module Campfire
   module UI
     # The visitor's browser and system, for the notification help.
     class Platform
+      SYSTEMS = {"Android" => "Android", "iPad" => "iPad", "iPhone" => "iPhone", "Macintosh" => "macOS", "Windows" => "Windows"}.freeze
+      # The first that matches wins.
+      BROWSERS = {
+        %r{Edge/[\d.]+\s*\z} => "Edge",
+        %r{OPR/|\AOpera} => "Opera",
+        %r{Vivaldi/} => "Vivaldi",
+        %r{(?:\A|\s)(?:Chrome|CriOS)/} => "Chrome",
+        /AppleWebKit/ => "Safari",
+        %r{\AMozilla.*Firefox/} => "Firefox"
+      }.freeze
+
       def initialize(agent) = @agent = agent.to_s
 
       def ios? = @agent.include?("iPhone") || @agent.include?("iPad")
@@ -22,14 +33,11 @@ module Campfire
 
       def operating_system
         platform = agent_platform(browser)
-        return "Android" if platform.include?("Android")
-        return "iPad" if platform.include?("iPad")
-        return "iPhone" if platform.include?("iPhone")
-        return "macOS" if platform.include?("Macintosh")
-        return "Windows" if platform.include?("Windows")
+        _, system = SYSTEMS.find { |name, _system| platform.include?(name) }
+        return system if system
 
         cros = comments.find { |part| part.start_with?("CrOS") }
-        return "ChromeOS #{cros.split(" ").last}" unless cros.nil?
+        return "ChromeOS #{cros.split(" ").last}" if cros
 
         @agent.include?("Linux") ? "Linux" : "operating system"
       end
@@ -37,14 +45,10 @@ module Campfire
       private
 
       def agent_browser
-        return "Edge" if @agent.match?(%r{Edge/[\d.]+\s*\z})
-        return "Opera" if @agent.include?("OPR/") || @agent.start_with?("Opera")
-        return "Vivaldi" if @agent.include?("Vivaldi/")
-        return "Chrome" if @agent.match?(%r{(?:\A|\s)(?:Chrome|CriOS)/})
-        return (comments.any? { |part| part.include?("Android") } ? "Android" : "Safari") if @agent.include?("AppleWebKit")
-        return "Firefox" if @agent.start_with?("Mozilla") && @agent.include?("Firefox/")
+        _, name = BROWSERS.find { |pattern, _name| @agent.match?(pattern) }
+        return @agent.split(%r{[/ ]}).first.to_s if name.nil?
 
-        @agent.empty? ? "" : @agent.split(%r{[/ ]}).first.to_s
+        name == "Safari" && mentions?("Android") ? "Android" : name
       end
 
       def agent_version(name)
@@ -62,12 +66,12 @@ module Campfire
         return "Windows" if first.include?("Windows")
         return "" if name == "Firefox" && (first == "compatible" || first == "Mobile")
 
-        if %w[Chrome Vivaldi Safari Android].include?(name)
-          return "ChromeOS" if name != "Safari" && name != "Android" && comments.any? { |part| part.include?("CrOS") }
-          return "Android" if comments.any? { |part| part.include?("Android") }
-        end
-        first
+        return "ChromeOS" if %w[Chrome Vivaldi].include?(name) && mentions?("CrOS")
+
+        %w[Chrome Vivaldi Safari Android].include?(name) && mentions?("Android") ? "Android" : first
       end
+
+      def mentions?(word) = comments.any? { |part| part.include?(word) }
 
       def comments = @agent[/\(([^)]*)\)/, 1].to_s.split(";").map(&:strip)
     end

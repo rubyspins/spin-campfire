@@ -1,8 +1,8 @@
-require "openssl"
 require "securerandom"
 require_relative "database"
 require_relative "rooms"
 require_relative "settings"
+require_relative "../tokens"
 require_relative "../ui/models"
 
 module Campfire
@@ -49,14 +49,13 @@ module Campfire
 
       # A new bot joins every open room, as a new person does.
       def create(name, url)
-        id = 0
         Store.write do
           now = Store.now
           id = Store[:users].insert(name: name, role: BOT, status: ACTIVE, bot_token: new_token, created_at: now, updated_at: now)
           save_webhook(id, url, now)
           Rooms.join_open(id)
+          id
         end
-        id
       end
 
       def update(id, name, url)
@@ -86,20 +85,11 @@ module Campfire
 
       # The bot a key ("id-token") belongs to, or 0. Only active bots have a key that works.
       def authenticate(key)
-        dash = key.index("-")
-        return 0 if dash.nil? || key.bytesize > 200
+        id, token = key.split("-", 2)
+        return 0 if token.to_s.empty? || key.bytesize > 200 || !id.match?(/\A\d{1,18}\z/)
 
-        id = key[0, dash].to_s
-        token = key[dash + 1, key.length].to_s
-        return 0 unless id.match?(/\A\d{1,18}\z/) && !token.empty?
-
-        row = Store[:users].where(id: id.to_i, role: BOT, status: ACTIVE).select(:id, :bot_token).first
-        return 0 if row.nil?
-
-        expected = row["bot_token"].to_s
-        return 0 unless !expected.empty? && expected.bytesize == token.bytesize && OpenSSL.fixed_length_secure_compare(expected, token)
-
-        row["id"].to_i
+        expected = Store[:users].where(id: id.to_i, role: BOT, status: ACTIVE).get(:bot_token).to_s
+        !expected.empty? && Tokens.same?(expected, token) ? id.to_i : 0
       end
 
       # For the bot API's paging headers.

@@ -5,16 +5,22 @@ require_relative "../store/files"
 
 module Campfire
   module AccountHelpers
-    # Keeps the picture sent with the form. Anything but an image is ignored.
-    def save_avatar(user_id)
-      file = upload("user[avatar]")
-      return if file.nil?
+    def save_avatar(user_id) = save_picture("user[avatar]", "User", user_id, "avatar")
+
+    # Keeps the picture sent with the form and returns whether there was one. Anything but an
+    # image is ignored.
+    def save_picture(field, record_type, record_id, name)
+      file = upload(field)
+      return false if file.nil?
 
       staged = Store::Files.stage(file)
-      return Store::Files.discard(staged) unless Media.image_type?(staged.content_type)
+      if Media.image_type?(staged.content_type)
+        Store::Files.replace_attachment(record_type, record_id, name, staged, Media.analyze(staged.path, staged.content_type))
+        return true
+      end
 
-      metadata = JSON.generate(Media.analyze(staged.path, staged.content_type))
-      Store::Files.replace_attachment("User", user_id, "avatar", staged, metadata)
+      Store::Files.discard(staged)
+      false
     end
 
     def person_name = stripped(form["user[name]"].to_s)

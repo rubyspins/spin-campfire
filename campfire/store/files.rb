@@ -50,32 +50,27 @@ module Campfire
         base.empty? ? "upload" : base
       end
 
-      # Content type from file magic bytes, never from the client's header or extension.
-      # SVG, HTML and anything unrecognized become application/octet-stream.
+      # SVG, HTML and anything else unrecognized is application/octet-stream.
+      SIGNATURES = {
+        /\A\x89PNG\r\n\x1A\n/n => "image/png",
+        /\A\xFF\xD8\xFF/n => "image/jpeg",
+        /\AGIF8[79]a/n => "image/gif",
+        /\ARIFF.{4}WEBP/mn => "image/webp",
+        /\A%PDF-/n => "application/pdf",
+        /\A.{4}ftypM4[AB] /mn => "audio/mp4",
+        /\A.{4}ftypqt  /mn => "video/quicktime",
+        /\A.{4}ftyp/mn => "video/mp4",
+        /\A\x1A\x45\xDF\xA3.*webm/mn => "video/webm",
+        /\AOggS/n => "audio/ogg",
+        /\ARIFF.{4}WAVE/mn => "audio/wav",
+        /\AfLaC/n => "audio/flac",
+        /\A(?:ID3|\xFF[\xE0-\xFF])/n => "audio/mpeg"
+      }.freeze
+
+      # Content type from the file's first bytes, never from the client's header or extension.
       def sniff(path)
-        bytes = File.open(path, "rb") { |io| io.read(512) } || "".b
-        return "image/png" if bytes.start_with?("\x89PNG\r\n\x1A\n".b)
-        return "image/jpeg" if bytes.start_with?("\xFF\xD8\xFF".b)
-        return "image/gif" if bytes.start_with?("GIF87a".b) || bytes.start_with?("GIF89a".b)
-        return "image/webp" if bytes.bytesize >= 12 && bytes[0, 4] == "RIFF".b && bytes[8, 4] == "WEBP".b
-        return "application/pdf" if bytes.start_with?("%PDF-".b)
-
-        if bytes.bytesize >= 12 && bytes[4, 4] == "ftyp".b
-          brand = bytes[8, 4]
-          return "audio/mp4" if brand == "M4A ".b || brand == "M4B ".b
-          return "video/quicktime" if brand == "qt  ".b
-
-          return "video/mp4"
-        end
-        return "video/webm" if bytes.start_with?("\x1A\x45\xDF\xA3".b) && bytes.include?("webm".b)
-        return "audio/ogg" if bytes.start_with?("OggS".b)
-        return "audio/wav" if bytes.bytesize >= 12 && bytes[0, 4] == "RIFF".b && bytes[8, 4] == "WAVE".b
-        return "audio/flac" if bytes.start_with?("fLaC".b)
-        if bytes.start_with?("ID3".b) || (bytes.bytesize >= 2 && bytes.getbyte(0) == 0xFF && (bytes.getbyte(1) & 0xE0) == 0xE0)
-          return "audio/mpeg"
-        end
-
-        "application/octet-stream"
+        bytes = File.open(path, "rb") { |io| io.read(512) } || ""
+        SIGNATURES.find { |signature, _type| bytes.match?(signature) }&.last || "application/octet-stream"
       end
 
       # Streams the file in fixed chunks so large uploads keep memory flat.
@@ -144,28 +139,31 @@ module Campfire
         return if path.nil? || path.empty?
 
         File.delete(path) if File.exist?(path)
-        storage = root
-        dir = File.dirname(path)
-        if dir != storage && dir.start_with?("#{storage}/")
-          Dir.rmdir(dir) if Dir.exist?(dir)
-          parent = File.dirname(dir)
-          Dir.rmdir(parent) if parent != storage && parent.start_with?("#{storage}/") && Dir.exist?(parent)
-        end
+        remove_empty(File.dirname(path))
       rescue SystemCallError
         nil
       end
 
-      def insert_blob(staged, metadata_json)
-        Store[:active_storage_blobs].insert(
+      # Removes dir and its parent, up to the root. Raises when one still holds files.
+      def remove_empty(dir)
+        while dir.start_with?("#{root}/")
+          Dir.rmdir(dir)
+          dir = File.dirname(dir)
+        end
+      end
+
+      def insert_blob(staged, metadata)
+        id = Store[:active_storage_blobs].insert(
           key: staged.key,
           filename: staged.filename,
           content_type: staged.content_type,
-          metadata: metadata_json,
+          metadata: JSON.generate(metadata),
           service_name: "local",
           byte_size: staged.byte_size,
           checksum: staged.checksum,
           created_at: Store.now
         )
+        Blob.new(id, staged.key, staged.filename, staged.content_type, staged.byte_size, staged.checksum, metadata, staged.path)
       end
 
       def attach(record_type, record_id, name, blob_id)
@@ -178,31 +176,29 @@ module Campfire
         )
       end
 
-      def update_metadata(blob_id, metadata_json)
-        Store[:active_storage_blobs].where(id: blob_id).update(metadata: metadata_json)
+      def update_metadata(blob_id, metadata)
+        Store[:active_storage_blobs].where(id: blob_id).update(metadata: JSON.generate(metadata))
       end
 
-      def replace_attachment(record_type, record_id, name, staged, metadata_json)
-        old_blob_ids = []
-        blob_id = 0
-        Store.write do
+      def replace_attachment(record_type, record_id, name, staged, metadata)
+        old_blob_ids = Store.write do
           attached = Store[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name)
-          old_blob_ids = Store.ids(attached, :blob_id)
+          ids = Store.ids(attached, :blob_id)
           attached.delete
-          blob_id = insert_blob(staged, metadata_json)
-          attach(record_type, record_id, name, blob_id)
+          attach(record_type, record_id, name, insert_blob(staged, metadata).id)
+          ids
         end
-        purge_blobs(old_blob_ids) unless old_blob_ids.empty?
-        blob_id
+        purge_blobs(old_blob_ids)
       rescue StandardError
         discard(staged)
         raise
       end
 
+      BLOB = "b.id AS blob_id, b.key, b.filename, b.content_type, b.byte_size, b.checksum, b.metadata"
+
       def find_attachment(id)
         row = Store.row(
-          "SELECT a.id AS attachment_id, a.record_id, m.room_id, " \
-          "b.id AS blob_id, b.key, b.filename, b.content_type, b.byte_size, b.checksum, b.metadata " \
+          "SELECT a.id AS attachment_id, a.record_id, m.room_id, #{BLOB} " \
           "FROM active_storage_attachments a " \
           "JOIN active_storage_blobs b ON b.id = a.blob_id " \
           "JOIN messages m ON m.id = a.record_id " \
@@ -216,7 +212,7 @@ module Campfire
 
       def find_attached_blob(record_type, record_id, name)
         row = Store.row(
-          "SELECT b.id AS blob_id, b.key, b.filename, b.content_type, b.byte_size, b.checksum, b.metadata " \
+          "SELECT #{BLOB} " \
           "FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id " \
           "WHERE a.record_type = ? AND a.record_id = ? AND a.name = ? ORDER BY a.id DESC LIMIT 1",
           [record_type, record_id, name]
@@ -226,7 +222,7 @@ module Campfire
 
       def find_variant_blob(blob_id, digest)
         row = Store.row(
-          "SELECT b.id AS blob_id, b.key, b.filename, b.content_type, b.byte_size, b.checksum, b.metadata " \
+          "SELECT #{BLOB} " \
           "FROM active_storage_variant_records v " \
           "JOIN active_storage_attachments a ON a.record_type = 'ActiveStorage::VariantRecord' AND a.record_id = v.id AND a.name = 'image' " \
           "JOIN active_storage_blobs b ON b.id = a.blob_id " \
@@ -237,26 +233,21 @@ module Campfire
       end
 
       # Records a newly generated variant, or discards it if another worker stored it first.
-      def store_variant(blob_id, digest, staged, metadata_json)
-        existing = nil
-        created_id = 0
-        Store.write do
-          existing = find_variant_blob(blob_id, digest)
-          next unless existing.nil?
-
-          Store[:active_storage_variant_records].where(blob_id: blob_id, variation_digest: digest).delete
-          created_id = insert_blob(staged, metadata_json)
-          variant_id = Store[:active_storage_variant_records].insert(blob_id: blob_id, variation_digest: digest)
-          attach("ActiveStorage::VariantRecord", variant_id, "image", created_id)
-        end
-        if existing
-          discard(staged)
-          return existing
-        end
-        Blob.new(created_id, staged.key, staged.filename, staged.content_type, staged.byte_size, staged.checksum, parse_metadata(metadata_json), staged.path)
+      def store_variant(blob_id, digest, staged, metadata)
+        stored = Store.write { find_variant_blob(blob_id, digest) || insert_variant(blob_id, digest, staged, metadata) }
+        discard(staged) unless stored.key == staged.key
+        stored
       rescue StandardError
         discard(staged)
         raise
+      end
+
+      def insert_variant(blob_id, digest, staged, metadata)
+        variants = Store[:active_storage_variant_records]
+        variants.where(blob_id: blob_id, variation_digest: digest).delete
+        blob = insert_blob(staged, metadata)
+        attach("ActiveStorage::VariantRecord", variants.insert(blob_id: blob_id, variation_digest: digest), "image", blob.id)
+        blob
       end
 
       def attachments_for_messages(message_ids, thumb_digest)
@@ -283,28 +274,46 @@ module Campfire
       # Deletes blobs that no attachment references anymore, along with their variants and
       # files on disk. Disk files are unlinked after the transaction commits.
       def purge_blobs(blob_ids)
-        ids = blob_ids.map(&:to_i).uniq.reject { |id| id <= 0 }
-        return if ids.empty?
+        return if blob_ids.empty?
 
-        keys_to_delete = []
-        Store.write do
-          unreferenced = unattached(ids)
-          next if unreferenced.empty?
+        keys = Store.write do
+          unreferenced = unattached(blob_ids)
+          next [] if unreferenced.empty?
 
-          variant_ids = Store.ids(Store[:active_storage_variant_records].where(blob_id: unreferenced))
-          variant_blob_ids = []
-          unless variant_ids.empty?
-            images = Store[:active_storage_attachments].where(record_type: "ActiveStorage::VariantRecord", record_id: variant_ids)
-            variant_blob_ids = Store.ids(images.distinct, :blob_id)
-            images.delete
-            Store[:active_storage_variant_records].where(id: variant_ids).delete
-          end
-          blobs = Store[:active_storage_blobs].where(id: (unreferenced + unattached(variant_blob_ids)).uniq)
-          keys_to_delete = blobs.select_map(:key).map(&:to_s)
+          blobs = Store[:active_storage_blobs].where(id: unreferenced | unattached(delete_variants(unreferenced)))
+          found = blobs.select_map(:key).map(&:to_s)
           blobs.delete
+          found
         end
-        keys_to_delete.each do |key|
-          delete_file(path_for(key)) if key.match?(VALID_KEY)
+        keys.each { |key| delete_file(path_for(key)) if key.match?(VALID_KEY) }
+      end
+
+      # Deletes the variants of these blobs and returns their own blobs' ids.
+      def delete_variants(blob_ids)
+        variants = Store[:active_storage_variant_records].where(blob_id: blob_ids)
+        images = Store[:active_storage_attachments].where(record_type: "ActiveStorage::VariantRecord", record_id: variants.select(:id))
+        ids = Store.ids(images.distinct, :blob_id)
+        images.delete
+        variants.delete
+        ids
+      end
+
+      BATCH = 500
+
+      # Deletes messages with their files, a batch per transaction, so the write lock isn't held long.
+      def delete_messages(messages)
+        loop do
+          blob_ids = Store.write do
+            ids = Store.ids(messages.order(:id).limit(BATCH))
+            next nil if ids.empty?
+
+            found = blob_ids_for_messages(ids)
+            Store[:messages].where(id: ids).delete
+            found
+          end
+          break if blob_ids.nil?
+
+          purge_blobs(blob_ids)
         end
       end
 

@@ -134,7 +134,7 @@ module Campfire
     end
 
     def store_resized(blob, spec, path, image)
-      meta = JSON.generate({"identified" => true, "analyzed" => true, "width" => image.width, "height" => image.height})
+      meta = {"identified" => true, "analyzed" => true, "width" => image.width, "height" => image.height}
       staged = Store::Files.stage_path(path, filename: variant_filename(blob.filename, spec.ext), content_type: spec.content_type)
       Store::Files.store_variant(blob.id, spec.digest, staged, meta)
     end
@@ -149,7 +149,7 @@ module Campfire
       else
         return
       end
-      Store::Files.update_metadata(blob.id, JSON.generate(updated))
+      Store::Files.update_metadata(blob.id, updated)
     end
   end
 end

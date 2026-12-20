@@ -132,30 +132,20 @@ module Campfire
       # Creates a message with an attached file in one transaction. Discards the staged
       # file on retry (duplicate client_message_id) or error so nothing is orphaned.
       def create_attachment(room_id, creator_id, client_message_id, staged, metadata)
-        id = 0
-        created = false
-        blob_id = 0
-        now = ""
-        metadata_json = JSON.generate(metadata)
-        Store.write do
-          now = Store.now
-          row = Store.row(RETRY, [room_id, creator_id, client_message_id])
-          id = row["id"].to_i unless row.nil?
-          next unless row.nil?
+        posted = Store.write do
+          existing_id = Store.value(RETRY, [room_id, creator_id, client_message_id])
+          next PostedAttachment.new(existing_id.to_i, false, nil, "") unless existing_id.nil?
 
-          created = true
+          now = Store.now
           id = insert(room_id, creator_id, client_message_id, "", staged.filename, now)
-          blob_id = Files.insert_blob(staged, metadata_json)
-          Files.attach("Message", id, "attachment", blob_id)
+          blob = Files.insert_blob(staged, metadata)
+          Files.attach("Message", id, "attachment", blob.id)
           Jobs::WebhookQueue.enqueue(id, room_id, creator_id, "")
           Jobs::PushQueue.enqueue(id, room_id, creator_id, "")
+          PostedAttachment.new(id, true, blob, now)
         end
-        unless created
-          Files.discard(staged)
-          return PostedAttachment.new(id, false, nil, "")
-        end
-        blob = Files::Blob.new(blob_id, staged.key, staged.filename, staged.content_type, staged.byte_size, staged.checksum, metadata, staged.path)
-        PostedAttachment.new(id, true, blob, now)
+        Files.discard(staged) unless posted.created
+        posted
       rescue StandardError
         Files.discard(staged)
         raise
@@ -173,13 +163,13 @@ module Campfire
       # Triggers remove the boosts, the text, the search entry and the attachment row.
       # Blobs, variants and files on disk are purged after the commit.
       def delete(id, room_id)
-        blob_ids = []
-        Store.write do
-          blob_ids = Files.blob_ids_for_messages([id])
+        blob_ids = Store.write do
+          ids = Files.blob_ids_for_messages([id])
           Store[:messages].where(id: id).delete
           Store[:rooms].where(id: room_id).update(updated_at: Store.now)
+          ids
         end
-        Files.purge_blobs(blob_ids) unless blob_ids.empty?
+        Files.purge_blobs(blob_ids)
       end
 
       # A trigger touches the message when a boost is added.

@@ -1,8 +1,8 @@
-require "openssl"
 require "securerandom"
 require_relative "database"
 require_relative "rooms"
 require_relative "users"
+require_relative "../tokens"
 require_relative "../ui/models"
 
 module Campfire
@@ -18,24 +18,21 @@ module Campfire
       # id. 0 when an account already exists. The write lock taken at the start makes a second
       # setup wait, then see the first one's account.
       def set_up(name, email, digest)
-        user_id = 0
         Store.write do
-          unless exists?
-            now = Store.now
-            Store[:accounts].insert(name: "Campfire", join_code: new_join_code, created_at: now, updated_at: now)
-            user_id = Users.create(name, email, digest, ADMINISTRATOR)
-            Rooms.create(Rooms::OPEN, "All Talk", user_id, [])
-          end
+          next 0 if exists?
+
+          now = Store.now
+          Store[:accounts].insert(name: "Campfire", join_code: new_join_code, created_at: now, updated_at: now)
+          user_id = Users.create(name, email, digest, ADMINISTRATOR)
+          Rooms.create(Rooms::OPEN, "All Talk", user_id, [])
+          user_id
         end
-        user_id
       end
 
       # Whether code is the account's join code.
       def join_code?(code)
         expected = Store[:accounts].get(:join_code).to_s
-        return false if expected.empty?
-
-        expected.bytesize == code.bytesize && OpenSSL.fixed_length_secure_compare(expected, code)
+        !expected.empty? && Tokens.same?(expected, code)
       end
 
       CODE_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -50,23 +47,31 @@ module Campfire
         code
       end
 
+      CURRENT = "SELECT name, join_code, custom_styles, settings, updated_at, " \
+                "EXISTS (SELECT 1 FROM active_storage_attachments WHERE record_type = 'Account' AND name = 'logo' AND record_id = accounts.id) AS logo " \
+                "FROM accounts LIMIT 1"
+
       # The single account, or a nameless default before setup.
       def current
-        row = Store.row("SELECT name, join_code, custom_styles, settings, updated_at, " \
-                        "EXISTS (SELECT 1 FROM active_storage_attachments WHERE record_type = 'Account' AND name = 'logo' AND record_id = accounts.id) AS logo " \
-                        "FROM accounts LIMIT 1", [])
+        row = Store.row(CURRENT, [])
         return UI::Account.new if row.nil?
 
-        account = UI::Account.new(name: row["name"].to_s, join_code: row["join_code"].to_s, custom_styles: row["custom_styles"].to_s, updated_at: row["updated_at"].to_s)
+        account = UI::Account.new(name: row["name"].to_s, join_code: row["join_code"].to_s, custom_styles: row["custom_styles"].to_s,
+          updated_at: row["updated_at"].to_s)
         account.logo_attached = row["logo"].to_i == 1
-        settings = row["settings"].to_s
         # Forms store this as a word; Rails stores a JSON boolean.
-        account.admins_create_rooms = settings.match?(/"restrict_room_creation_to_administrators"\s*:\s*"?(true|1)\b/)
+        account.admins_create_rooms = row["settings"].to_s.match?(/"restrict_room_creation_to_administrators"\s*:\s*"?(true|1)\b/)
+        add_owner(account)
+      end
+
+      private
+
+      def add_owner(account)
         owner = Store[:users].where(role: ADMINISTRATOR).order(:id).select(:name, :email_address).first
-        unless owner.nil?
-          account.owner_name = owner["name"].to_s
-          account.owner_email = owner["email_address"].to_s
-        end
+        return account if owner.nil?
+
+        account.owner_name = owner["name"].to_s
+        account.owner_email = owner["email_address"].to_s
         account
       end
     end
