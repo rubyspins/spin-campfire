@@ -24,7 +24,7 @@ class AccountsTest < CampfireTest
       assert_equal [1], app.db.execute("SELECT role FROM users").flatten
       assert_equal ["/", "/"], answers.map { |res| res["location"] }
 
-      cookie = answers.map { |res| res["set-cookie"] }.compact
+      cookie = answers.filter_map { |res| res["set-cookie"] }
       assert_equal 1, cookie.size
       assert_match(/;\s*secure/i, cookie.first)
       assert_equal "/rooms/1", get("/", as: cookie.first.split(";").first)["location"]

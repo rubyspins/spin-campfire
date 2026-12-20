@@ -76,7 +76,6 @@ module Campfire
       end
     end
 
-    # :reek:ControlParameter: the tag picks which list applies
     def self.keep_attribute?(tag, attribute)
       name = attribute.name
       return ATTACHMENT_ATTRIBUTES.include?(name) if tag == "action-text-attachment"

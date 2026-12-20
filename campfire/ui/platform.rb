@@ -37,7 +37,7 @@ module Campfire
         return system if system
 
         cros = comments.find { |part| part.start_with?("CrOS") }
-        return "ChromeOS #{cros.split(" ").last}" if cros
+        return "ChromeOS #{cros.split.last}" if cros
 
         @agent.include?("Linux") ? "Linux" : "operating system"
       end

@@ -55,7 +55,6 @@ module Campfire
     end
 
     # The original: a type that is safe to show, when asked for, else a download.
-    # :reek:ControlParameter
     def show_original(id, inline)
       blob = attached_blob(id)
       not_found! unless Store::Files.on_disk?(blob)

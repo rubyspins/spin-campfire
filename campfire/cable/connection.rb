@@ -220,7 +220,6 @@ module Campfire
         end
       end
 
-      # :reek:ControlParameter: the page names the step
       def presence(subscription, action)
         case action
         when "present" then arrive(subscription)

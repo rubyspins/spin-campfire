@@ -68,7 +68,7 @@ class BotsTest < CampfireTest
     assert_equal "422", post_as_bot(LOBBY, key(bot), "  ").code
     assert_equal "400", post_as_bot(LOBBY, key(bot), "\xFF".b).code
     assert_equal "415", post_as_bot(LOBBY, key(bot), "--x\r\n", "multipart/form-data; boundary=x").code
-    ["#{bot}-wrong", "#{bot}", "x-#{key(bot).split("-").last}", "#{bot + 1000}-#{key(bot).split("-").last}"].each do |wrong|
+    ["#{bot}-wrong", bot.to_s, "x-#{key(bot).split("-").last}", "#{bot + 1000}-#{key(bot).split("-").last}"].each do |wrong|
       assert_equal "401", post_as_bot(LOBBY, wrong, "hi").code, wrong
     end
   end
