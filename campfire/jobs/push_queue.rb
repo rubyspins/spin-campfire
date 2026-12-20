@@ -21,9 +21,6 @@ module Campfire
                       "WHERE p.user_id != ? AND m.involvement IN ('everything', 'mentions') " \
                       "AND (m.connected_at IS NULL OR m.connected_at < ?) ORDER BY p.id"
 
-      INSERT_JOB = "INSERT INTO spin_jobs (key, handler, payload, payload_version, state, run_at, max_attempts, created_at, updated_at) " \
-                   "VALUES (?, ?, ?, 1, 'pending', ?, ?, ?, ?) ON CONFLICT (key) DO NOTHING"
-
       # Call it inside the transaction that makes the message, so the jobs commit with it.
       def enqueue(message_id, room_id, creator_id, html)
         return unless Campfire::Push.enabled?
@@ -41,10 +38,9 @@ module Campfire
         end
         return if ids.empty?
 
-        now = Process.clock_gettime(Process::CLOCK_REALTIME, :millisecond)
-        ids.each do |sub_id|
-          db.write(INSERT_JOB, ["push-#{message_id}-#{sub_id}", HANDLER, "message:#{message_id}:#{sub_id}", now, ATTEMPTS, now, now])
-        end
+        keys = ids.map { |sub_id| "push-#{message_id}-#{sub_id}" }
+        payloads = ids.map { |sub_id| "message:#{message_id}:#{sub_id}" }
+        SpinJobs::Queue.new(db).enqueue_many HANDLER, keys, payloads, max_attempts: ATTEMPTS
       end
 
       # The test notification on the subscriptions page.
