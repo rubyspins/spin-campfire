@@ -1,4 +1,4 @@
-# The tests on CRuby and on the native Linux binary, with the revisions in deps.env.
+# The tests on CRuby and on the native Linux binary, with the commits in Gemfile.lock, spin.lock and deps.env.
 name: CI
 on:
   pull_request:
@@ -50,14 +50,11 @@ jobs:
       - name: Use Clang on pull requests # it compiles faster; main keeps GCC
         if: github.event_name == 'pull_request'
         run: sudo ln -sf "$(command -v clang)" /usr/local/bin/cc
-      # Native package C, which spin compiles once per revision.
+      # The packages in spin.lock and their compiled C.
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/spin/native
-          key: native-ubuntu-24.04-${{ hashFiles('deps.env') }}
-      - run: bin/setup
-      # spin recompiles sources newer than their objects, and a fresh checkout always is.
-      - run: find vendor/nokogiri/ vendor/bcrypt/ vendor/ruby-vips/ vendor/rqrcode/ -type f -exec touch -d 2000-01-01 {} +
+          path: ~/.cache/spin
+          key: spin-ubuntu-24.04-${{ hashFiles('deps.env', 'spin.lock') }}
       - run: bin/test cruby
       - run: bin/build
       - run: bin/test native

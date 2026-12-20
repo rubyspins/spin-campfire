@@ -1,7 +1,6 @@
 require "json"
 require "openssl"
 require "test_helper"
-%w[vendor/road vendor/spinoff vendor/spin-jobs].each { |dir| $LOAD_PATH.unshift(File.join(Server::ROOT, dir)) }
 require_relative "../campfire/addresses"
 
 # What a hostile person, bot or site tried, each kept as the test that closed it.

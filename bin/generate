@@ -3,6 +3,6 @@
 # from the asset manifest. Leaves current files alone, so nothing compiles again for them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-views() { ruby -Ivendor/road/lib vendor/road/bin/road views "$@" --module Views views campfire/views.rb; }
+views() { bundle exec road views "$@" --module Views views campfire/views.rb; }
 views --check >/dev/null 2>&1 || views
 bin/frontend --check

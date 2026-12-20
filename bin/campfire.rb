@@ -6,6 +6,7 @@ if (RUBY_ENGINE == "ruby") && !"".frozen?
   abort "campfire: run CRuby with --enable-frozen-string-literal"
 end
 
+require "road/threads"
 require_relative "../campfire/routes/sessions"
 require_relative "../campfire/routes/accounts"
 require_relative "../campfire/routes/rooms"
@@ -19,8 +20,6 @@ require_relative "../campfire/routes/frontend"
 require_relative "../campfire/routes/push"
 require_relative "../campfire/jobs/webhooks"
 require_relative "../campfire/routes/unfurl"
-# Road at ROAD_REV has no road/threads.rb beside road/server.rb, so load it from lib/.
-require_relative "../vendor/road/lib/road/threads"
 
 Campfire::Store.prepare
 Campfire::Jobs::WebhookQueue.prepare
