@@ -14,6 +14,9 @@ module Campfire
     MAX_BYTES = 100_000
     attr_reader :html, :text
 
+    # Printable ASCII without markup, entities or characters normalized by HTML5.
+    def self.plain?(body) = !body.match?(/[^ -~]|[<>&]/)
+
     def empty? = text.empty? && !@embedded
 
     # The block gives the name behind an attachment's signed id, or "".
@@ -21,6 +24,12 @@ module Campfire
       raise Error, "Message is too large" if body.to_s.bytesize > MAX_BYTES
       body = body.to_s.dup.force_encoding(Encoding::UTF_8)
       raise Error, "Message must use valid UTF-8" unless body.valid_encoding?
+      if Content.plain?(body)
+        @html = body.freeze
+        @text = body.strip.freeze
+        @embedded = false
+        return
+      end
       fragment = Nokogiri::HTML5.fragment(body)
       Content.clean(fragment)
       @html = fragment.to_html.freeze

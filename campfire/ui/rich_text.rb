@@ -31,6 +31,7 @@ module Campfire
       end
 
       def render(body)
+        return body if Content.plain?(body) && !body.match?(LINK)
         fragment = Nokogiri::HTML5.fragment(body)
         # Rails stores what the editor sent and cleans it when rendering, so its rows need this.
         Content.clean(fragment)

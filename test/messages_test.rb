@@ -222,6 +222,12 @@ class MessagesTest < CampfireTest
     end
   end
 
+  def test_plain_text_preserves_html_rules
+    assert_equal "422", post("/rooms/2/messages", {"message[body]" => "   "}, as: @ada).code
+    assert_equal "  hi  ", stored(say(2, "  hi  ", as: @ada))
+    assert_equal "a &amp; b &lt; c &gt; d", stored(say(2, "a & b < c > d", as: @ada))
+  end
+
   def test_more_unsafe_markup
     {
       %(<svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg><p>ok</p>) => "<p>ok</p>",
