@@ -28,40 +28,54 @@ module Campfire
     def make(blob)
       digest = Media.thumb_digest
       existing = Store::Files.find_variant_blob(blob.id, digest)
-      return existing if existing && !existing.path.empty? && File.file?(existing.path)
-      return nil unless Media.previewable?(blob.content_type)
-      return nil if blob.path.empty? || !File.file?(blob.path)
-
+      return existing if on_disk?(existing)
+      return nil unless Media.previewable?(blob.content_type) && on_disk?(blob)
       Store.make_directory(Store::Files.root)
       base = File.join(Store::Files.root, "tmp_#{SecureRandom.hex(8)}")
-      frame = "#{base}.png"
-      still = "#{base}.webp"
       begin
-        if blob.content_type == "application/pdf"
-          # pdftoppm adds .png to the name it's given.
-          run("pdftoppm", spawn_pdftoppm(blob.path, base))
-        else
-          run("ffmpeg", spawn_ffmpeg(blob.path, DEMUXERS.fetch(blob.content_type), frame))
-        end
-        raise Failed, "no still" unless File.file?(frame)
-        raise Failed, "still over #{MAX_STILL_BYTES} bytes" if File.size(frame) > MAX_STILL_BYTES
-        image = Vips::Image.new_from_file("#{frame}[fail-on=error]")
-        raise Failed, "still of #{image.width}x#{image.height}" unless Media.dimensions_allowed?(image.width, image.height)
-        thumb = image.thumbnail_image(1200, height: 800, size: :down)
-        thumb.write_to_file(still)
-        meta = JSON.generate({"identified" => true, "analyzed" => true, "width" => thumb.width, "height" => thumb.height})
-        staged = Store::Files.stage_path(still, filename: Media.variant_filename(blob.filename, "webp"), content_type: "image/webp")
-        still = nil
-        made = Store::Files.store_variant(blob.id, digest, staged, meta)
-        size(blob, made)
-        made
+        store_still(blob, digest, still_from(blob, base))
       rescue Failed, Vips::Error, SystemCallError => e
         warn "Posted #{blob.filename.inspect} without a preview: #{e.message.lines.first.to_s.chomp}"
         nil
       ensure
-        Store::Files.delete_file(frame)
-        Store::Files.delete_file(still) unless still.nil?
+        Store::Files.delete_file("#{base}.png")
+        Store::Files.delete_file("#{base}.webp") # gone once stored
       end
+    end
+
+    private def on_disk?(blob)
+      !blob.nil? && !blob.path.empty? && File.file?(blob.path)
+    end
+
+    # The first frame or page at base.png, shrunk into base.webp.
+    private def still_from(blob, base)
+      frame = "#{base}.png"
+      if blob.content_type == "application/pdf"
+        run("pdftoppm", spawn_pdftoppm(blob.path, base)) # it adds .png to the name it's given
+      else
+        run("ffmpeg", spawn_ffmpeg(blob.path, DEMUXERS.fetch(blob.content_type), frame))
+      end
+      shrink(frame, "#{base}.webp")
+    end
+
+    private def shrink(frame, target)
+      raise Failed, "no still" unless File.file?(frame)
+      raise Failed, "still over #{MAX_STILL_BYTES} bytes" if File.size(frame) > MAX_STILL_BYTES
+      image = Vips::Image.new_from_file("#{frame}[fail-on=error]")
+      raise Failed, "still of #{image.width}x#{image.height}" unless Media.dimensions_allowed?(image.width, image.height)
+      thumb = image.thumbnail_image(1200, height: 800, size: :down)
+      thumb.write_to_file(target)
+      Still.new(target, thumb.width, thumb.height)
+    end
+
+    Still = Struct.new(:path, :width, :height)
+
+    private def store_still(blob, digest, still)
+      staged = Store::Files.stage_path(still.path, filename: Media.variant_filename(blob.filename, "webp"), content_type: "image/webp")
+      meta = JSON.generate({"identified" => true, "analyzed" => true, "width" => still.width, "height" => still.height})
+      made = Store::Files.store_variant(blob.id, digest, staged, meta)
+      size(blob, made)
+      made
     end
 
     # The box a message draws around the still, as Rails' analyzers give a video or a PDF.
@@ -99,17 +113,19 @@ module Campfire
           raise Failed, "#{name} failed" unless status.success?
           return
         end
-        if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-          begin
-            Process.kill("KILL", pid)
-          rescue Errno::ESRCH
-            nil
-          end
-          Process.waitpid2(pid)
-          raise Failed, "#{name} took over #{TIMEOUT.to_i} seconds"
-        end
+        stop(name, pid) if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
         sleep 0.02
       end
+    end
+
+    private def stop(name, pid)
+      begin
+        Process.kill("KILL", pid)
+      rescue Errno::ESRCH
+        nil
+      end
+      Process.waitpid2(pid)
+      raise Failed, "#{name} took over #{TIMEOUT.to_i} seconds"
     end
   end
 end
