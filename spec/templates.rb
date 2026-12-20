@@ -1,4 +1,4 @@
-# Prints every template with sample data, each after a "=== NAME" line. test/views_test.rb
+# Prints every template with sample data, each after a "=== NAME" line. spec/views_spec.rb
 # runs it on CRuby and as a native program, and checks and compares the output.
 require_relative "../campfire/ui/helpers"
 require_relative "../campfire/views"

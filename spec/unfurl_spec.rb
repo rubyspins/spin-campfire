@@ -1,9 +1,9 @@
 require "json"
-require "test_helper"
+require "spec_helper"
 
 # Link previews against a small web server in this process. page.test and img.test reach it
 # through CAMPFIRE_UNFURL_CONNECT_TO; every other name goes through the real address check.
-class UnfurlTest < CampfireTest
+module UnfurlHelpers
   PAGE = <<~HTML
     <html><head>
       <meta property="og:title" content="A &amp;amp; B &lt;b&gt;bold&lt;/b&gt;">
@@ -90,11 +90,10 @@ class UnfurlTest < CampfireTest
       app = Server::Fresh.new("DISABLE_SSL" => "true", "WORKERS" => "1", "THREADS" => "4", "SPINEL_FIBER_STACK" => "1M",
         "CAMPFIRE_UNFURL_CONNECT_TO" => "page.test=127.0.0.1:#{origin.port},img.test=127.0.0.1:#{origin.port}")
       digest = BCrypt::Password.create(Server::PASSWORD, cost: 5).to_s
-      app.db.execute("INSERT INTO accounts (name, join_code, created_at, updated_at) VALUES ('Campfire', 'code', ?, ?)", [Server::NOW, Server::NOW])
-      app.db.execute("INSERT INTO users (name, email_address, password_digest, created_at, updated_at) VALUES ('Ada', 'ada@example.test', ?, ?, ?)",
-        [digest, Server::NOW, Server::NOW])
+      app.db[:accounts].insert(name: "Campfire", join_code: "code", created_at: Server::NOW, updated_at: Server::NOW)
+      app.db[:users].insert(name: "Ada", email_address: "ada@example.test", password_digest: digest, created_at: Server::NOW, updated_at: Server::NOW)
       app.start
-      Minitest.after_run do
+      SpinSpec.after_suite do
         app.stop
         origin.stop
       end
@@ -102,68 +101,7 @@ class UnfurlTest < CampfireTest
     end
   end
 
-  def setup
-    @app = self.class.app
-    @cookie ||= begin
-      res = call(:Post, "/session", form: {email_address: "ada@example.test", password: Server::PASSWORD})
-      assert_equal "302", res.code
-      res["set-cookie"].split(";").first
-    end
-  end
-
-  def test_a_page_with_opengraph_tags
-    res = unfurl("http://page.test/page")
-    assert_equal "200", res.code, @app.log
-    assert_equal({"title" => "A & B bold", "url" => "http://page.test/page", "image" => "http://img.test/logo.png",
-      "description" => "Line one line two"}, JSON.parse(res.body))
-    assert_equal "A & B bold", JSON.parse(unfurl("http://page.test/chunked").body)["title"]
-    assert_equal "A & B bold", JSON.parse(unfurl("http://page.test/to-page").body)["title"]
-    assert_equal "A & B bold", JSON.parse(unfurl("http://page.test/page", form: true).body)["title"]
-  end
-
-  def test_nothing_to_show
-    ["http://page.test/plain", "http://page.test/bare", "http://page.test/missing", "http://page.test/photo.jpg",
-     "ftp://page.test/page", "javascript:alert(1)", "http://page.test:8080/page", "http://ada@page.test/page",
-     "http://page.test/loop", "not a link"].each do |url|
-      assert_equal "204", unfurl(url).code, url
-    end
-  end
-
-  def test_private_addresses
-    ["http://127.0.0.1:#{port}/page", "http://10.1.2.3/", "http://169.254.169.254/latest/meta-data/", "http://0.0.0.0/",
-     "http://192.168.1.1/", "http://100.64.0.1/", "http://[::1]/", "http://[fe80::1]/", "http://[fc00::1]/",
-     "http://[::ffff:127.0.0.1]/", "http://[::ffff:7f00:1]/", "http://[64:ff9b::a00:1]/", "http://[2001:db8::1]/",
-     "http://2130706433/", "http://127.1/", "http://localhost/page", "http://page.test/to-private",
-     "http://page.test/to-localhost", "http://page.test/to-mapped"].each do |url|
-      assert_equal "204", unfurl(url).code, url
-    end
-  end
-
-  def test_an_endless_body
-    assert_equal "204", unfurl("http://page.test/endless").code
-  end
-
-  def test_a_slow_server_holds_up_nobody
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    slow = Thread.new { unfurl("http://page.test/slow") }
-    sleep 0.5
-    assert_equal "200", call(:Get, "/up").code
-    assert_equal "200", unfurl("http://page.test/page").code
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 3
-    assert_equal "204", slow.value.code
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 7
-  end
-
-  def test_bad_requests
-    assert_equal "400", unfurl("  ").code
-    assert_equal "400", call(:Post, "/unfurl_link", body: "{", type: "application/json").code
-    assert_equal "400", call(:Post, "/unfurl_link", body: "[]", type: "application/json").code
-    assert_equal "401", call(:Post, "/unfurl_link", body: JSON.generate(url: "http://page.test/page"), type: "application/json", cookie: nil).code
-  end
-
-  private
-
-  def port = @app.port
+  def port = app.port
 
   def unfurl(url, form: false)
     return call(:Post, "/unfurl_link", form: {url: url}) if form
@@ -171,7 +109,7 @@ class UnfurlTest < CampfireTest
     call(:Post, "/unfurl_link", body: JSON.generate(url: url), type: "application/json")
   end
 
-  def call(method, path, form: nil, body: nil, type: nil, cookie: @cookie)
+  def call(method, path, form: nil, body: nil, type: nil, cookie: ada)
     req = Net::HTTP.const_get(method).new(path)
     req["cookie"] = cookie if cookie
     req.set_form_data(form) if form
@@ -181,7 +119,68 @@ class UnfurlTest < CampfireTest
     end
     res = Net::HTTP.start("127.0.0.1", port, read_timeout: 15) { |http| http.request(req) }
     res.body&.force_encoding(Encoding::UTF_8)
-    refute_equal "500", res.code, "#{method} #{path}\n#{@app.log.lines.last(5).join}"
+    expect(res.code).not_to(eq("500"), "#{method} #{path}\n#{app.log.lines.last(5).join}")
     res
+  end
+end
+
+include UnfurlHelpers
+
+describe "Link previews" do
+  let(:app) { UnfurlHelpers.app }
+  let(:ada) do
+    res = call(:Post, "/session", form: {email_address: "ada@example.test", password: Server::PASSWORD}, cookie: nil)
+    expect(res.code).to eq("302")
+    res["set-cookie"].split(";").first
+  end
+
+  it "shows a page with OpenGraph tags" do
+    res = unfurl("http://page.test/page")
+    expect(res.code).to(eq("200"), app.log)
+    expect(JSON.parse(res.body)).to eq({"title" => "A & B bold", "url" => "http://page.test/page", "image" => "http://img.test/logo.png",
+      "description" => "Line one line two"})
+    expect(JSON.parse(unfurl("http://page.test/chunked").body)["title"]).to eq("A & B bold")
+    expect(JSON.parse(unfurl("http://page.test/to-page").body)["title"]).to eq("A & B bold")
+    expect(JSON.parse(unfurl("http://page.test/page", form: true).body)["title"]).to eq("A & B bold")
+  end
+
+  it "shows nothing for anything else" do
+    ["http://page.test/plain", "http://page.test/bare", "http://page.test/missing", "http://page.test/photo.jpg",
+     "ftp://page.test/page", "javascript:alert(1)", "http://page.test:8080/page", "http://ada@page.test/page",
+     "http://page.test/loop", "not a link"].each do |url|
+      expect(unfurl(url).code).to(eq("204"), url)
+    end
+  end
+
+  it "never reaches private addresses" do
+    ["http://127.0.0.1:#{port}/page", "http://10.1.2.3/", "http://169.254.169.254/latest/meta-data/", "http://0.0.0.0/",
+     "http://192.168.1.1/", "http://100.64.0.1/", "http://[::1]/", "http://[fe80::1]/", "http://[fc00::1]/",
+     "http://[::ffff:127.0.0.1]/", "http://[::ffff:7f00:1]/", "http://[64:ff9b::a00:1]/", "http://[2001:db8::1]/",
+     "http://2130706433/", "http://127.1/", "http://localhost/page", "http://page.test/to-private",
+     "http://page.test/to-localhost", "http://page.test/to-mapped"].each do |url|
+      expect(unfurl(url).code).to(eq("204"), url)
+    end
+  end
+
+  it "gives up on an endless body" do
+    expect(unfurl("http://page.test/endless").code).to eq("204")
+  end
+
+  it "holds nobody up while a server is slow" do
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    slow = Thread.new { unfurl("http://page.test/slow") }
+    sleep 0.5
+    expect(call(:Get, "/up").code).to eq("200")
+    expect(unfurl("http://page.test/page").code).to eq("200")
+    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to(be < 3)
+    expect(slow.value.code).to eq("204")
+    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to(be < 7)
+  end
+
+  it "refuses bad requests" do
+    expect(unfurl("  ").code).to eq("400")
+    expect(call(:Post, "/unfurl_link", body: "{", type: "application/json").code).to eq("400")
+    expect(call(:Post, "/unfurl_link", body: "[]", type: "application/json").code).to eq("400")
+    expect(call(:Post, "/unfurl_link", body: JSON.generate(url: "http://page.test/page"), type: "application/json", cookie: nil).code).to eq("401")
   end
 end

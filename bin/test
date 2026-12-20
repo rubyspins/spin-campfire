@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
-# bin/test [native|cruby] [test/FILE.rb ...]: runs test/ over HTTP against one or both runtimes.
+# bin/test [native|cruby] [spec/FILE_spec.rb ...]: runs spec/ over HTTP against one or both
+# runtimes, JOBS files at a time (default 4), each with a server of its own.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 runtimes="cruby native"
 case "${1:-}" in native|cruby) runtimes=$1; shift ;; esac
 files=("$@")
-[ ${#files[@]} -gt 0 ] || files=(test/*_test.rb)
+[ ${#files[@]} -gt 0 ] || files=(spec/*_spec.rb)
 bin/generate
-# test/templates.rb as a native program, for test/views_test.rb.
+# spec/templates.rb as a native program, for spec/views_spec.rb.
 templates() {
-  [ -z "$(find campfire test/templates.rb -newer build/test/templates 2>&1)" ] && return
+  [ -z "$(find campfire spec/templates.rb -newer build/test/templates 2>&1)" ] && return
   : "${SPINEL_ROOT:?set SPINEL_ROOT to the checkout bin/build uses}"
   mkdir -p build/test
   # shellcheck disable=SC2046
-  PATH="$SPINEL_ROOT/bin:$PATH"; spinel $(spin flags) -O 0 test/templates.rb -o build/test/templates
+  PATH="$SPINEL_ROOT/bin:$PATH"; spinel $(spin flags) -O 0 spec/templates.rb -o build/test/templates
 }
 
 for runtime in $runtimes; do
   echo "== $runtime"
   [ "$runtime" = cruby ] || templates
-  CAMPFIRE_RUNTIME=$runtime bundle exec ruby --enable-frozen-string-literal -Itest -e 'ARGV.each { |file| require File.expand_path(file) }' "${files[@]}"
+  export CAMPFIRE_RUNTIME=$runtime
+  # The cable specs pause workers and time how fast sockets close, so they run alone.
+  alone=() rest=()
+  for file in "${files[@]}"; do [[ $file == *cable_spec.rb ]] && alone+=("$file") || rest+=("$file"); done
+  for file in ${alone[@]+"${alone[@]}"}; do bin/spec "$file"; done
+  [ ${#rest[@]} -eq 0 ] || printf '%s\0' "${rest[@]}" | xargs -0 -n1 -P"${JOBS:-4}" bin/spec
 done

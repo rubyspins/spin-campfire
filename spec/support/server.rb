@@ -2,7 +2,7 @@ require "bcrypt"
 require "fileutils"
 require "net/http"
 require "socket"
-require "sqlite3"
+require "spin-off"
 require "tmpdir"
 
 # One app process with two workers and a seeded database, shared by every test file.
@@ -15,7 +15,7 @@ module Server
 
   # Another app process on an empty database, for the first run.
   class Fresh
-    attr_reader :port, :pid, :db, :storage_dir
+    attr_reader :port, :pid, :db, :db_path, :storage_dir
 
     def initialize(**env)
       @dir = Dir.mktmpdir("campfire")
@@ -26,8 +26,8 @@ module Server
              "SPINEL_FIBER_STACK" => "1M"}.merge(env)
       @log = {out: ["#{@dir}/log", "a"], err: %i[child out], chdir: ROOT}
       system(env, "#{ROOT}/#{COMMAND}", "migrate", **@log) or abort "migrate failed:\n#{log}"
-      @db = SQLite3::Database.new(env["DATABASE_PATH"])
-      @db.busy_timeout = 5000
+      @db_path = env["DATABASE_PATH"]
+      @db = Spinoff.sqlite(@db_path, busy_timeout: 5000)
       @env = env
     end
 
@@ -68,6 +68,7 @@ module Server
     def port = @app.port
     def pid = @app.pid
     def db = @app.db
+    def db_path = @app.db_path
     def storage_dir = @app.storage_dir
     def log = @app.log
     def workers = @app.workers
@@ -86,9 +87,7 @@ module Server
     end
 
     def insert(table, **values)
-      values = {created_at: NOW, updated_at: NOW}.merge(values)
-      db.execute("INSERT INTO #{table} (#{values.keys.join(", ")}) VALUES (#{(["?"] * values.size).join(", ")})", values.values)
-      db.last_insert_row_id
+      db[table].insert({created_at: NOW, updated_at: NOW}.merge(values))
     end
   end
 end

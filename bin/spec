@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs one spec file for bin/test: one line when it passes, the whole report when it fails.
+out=$(bundle exec ruby --enable-frozen-string-literal -Ispec "$1" --order rand 2>&1)
+status=$?
+if [ $status -eq 0 ]; then echo "$1: $(grep -E "^[0-9]+ examples" <<< "$out")"; else echo "== $1"; echo "$out"; fi
+exit $status
