@@ -13,7 +13,6 @@ Layout/LineLength:
   Exclude:
     - 'campfire/app.rb'
     - 'campfire/cable/room_feed.rb'
-    - 'campfire/content.rb'
     - 'campfire/opengraph.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/routes/messages.rb'
@@ -96,7 +95,6 @@ Lint/UselessDefaultValueArgument:
 Metrics/AbcSize:
   Exclude:
     - 'campfire/cable/connection.rb'
-    - 'campfire/content.rb'
     - 'campfire/jobs/push.rb'
     - 'campfire/jobs/webhooks.rb'
     - 'campfire/media.rb'
@@ -108,7 +106,6 @@ Metrics/AbcSize:
     - 'campfire/routes/push.rb'
     - 'campfire/routes/rooms.rb'
     - 'campfire/routes/users.rb'
-    - 'campfire/sizes.rb'
     - 'campfire/store/accounts.rb'
     - 'campfire/store/bots.rb'
     - 'campfire/store/files.rb'
@@ -147,7 +144,6 @@ Metrics/CyclomaticComplexity:
   Exclude:
     - 'campfire/cable/connection.rb'
     - 'campfire/cable/room_feed.rb'
-    - 'campfire/content.rb'
     - 'campfire/jobs/push.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
@@ -157,7 +153,6 @@ Metrics/CyclomaticComplexity:
     - 'campfire/push.rb'
     - 'campfire/routes/frontend.rb'
     - 'campfire/routes/users.rb'
-    - 'campfire/sizes.rb'
     - 'campfire/store/bots.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
@@ -175,7 +170,6 @@ Metrics/CyclomaticComplexity:
 Metrics/MethodLength:
   Exclude:
     - 'campfire/cable/connection.rb'
-    - 'campfire/content.rb'
     - 'campfire/jobs/push.rb'
     - 'campfire/jobs/push_queue.rb'
     - 'campfire/jobs/webhooks.rb'
@@ -210,7 +204,6 @@ Metrics/MethodLength:
 Metrics/PerceivedComplexity:
   Exclude:
     - 'campfire/cable/connection.rb'
-    - 'campfire/content.rb'
     - 'campfire/jobs/push.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
