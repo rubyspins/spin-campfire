@@ -26,14 +26,13 @@ Needs Ruby 4.0, SQLite, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm` for
 tests, and a Spinel checkout at the revision in `deps.env`.
 
 ```sh
-bin/setup                        # dependencies into vendor/
 bundle install
 export SPINEL_ROOT=/path/to/spinel
 bin/build                        # build/bin/campfire
 bin/test                         # both runtimes; or: bin/test cruby test/rooms_test.rb
 ```
 
-`ROAD_SRC=/path/to/spin-road bin/setup` uses a local Road checkout.
+CRuby takes its gems from `Gemfile.lock`, native builds from `spin.lock`, which `bin/build` fetches.
 
 ## Run
 

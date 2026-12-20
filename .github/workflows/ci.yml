@@ -1,4 +1,4 @@
-# The tests on CRuby and on the native Linux binary, with the revisions in deps.env.
+# The tests on CRuby and on the native Linux binary, with the commits in Gemfile.lock, spin.lock and deps.env.
 name: CI
 on:
   pull_request:

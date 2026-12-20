@@ -7,11 +7,20 @@ Read [README.md](README.md) for the layout. Each task comes as a handoff that sa
 Linux or macOS with Ruby 4.0, the SQLite, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm` (`libsqlite3-dev libssl-dev libvips-dev ffmpeg poppler-utils`). Set `LANG=en_US.UTF-8`.
 
 ```sh
-bin/setup && bundle install
+bundle install
 bin/test cruby
 ```
 
 The native build needs Spinel, which takes over 10 minutes to compile. You don't need it: CI builds and tests the native binary for every pull request.
+
+## Change a gem
+
+Our gems are pinned twice, and `bin/lint` fails when the two differ:
+
+- `bundle update spin-road` moves `Gemfile.lock` to the newest commit.
+- Delete its entry from `spin.lock` and run `$SPINEL_ROOT/bin/spin lock` for native builds.
+
+To try a local checkout, use `path:` in `Gemfile` and `path =` in `spin.toml`, and don't commit it.
 
 ## Take a task
 
@@ -25,7 +34,7 @@ The native build needs Spinel, which takes over 10 minutes to compile. You don't
 
    If the push is refused, someone has the task. Take another one.
 2. Open a draft pull request into `main` and link the handoff.
-3. Edit only the files your handoff owns. Keep changes to shared files small: `bin/campfire.rb`, `views/layouts`, `deps.env`, `test/support/server.rb`.
+3. Edit only the files your handoff owns. Keep changes to shared files small: `bin/campfire.rb`, `views/layouts`, `Gemfile`, `spin.toml`, `test/support/server.rb`.
 4. Push when `bin/test cruby` and `bin/lint` pass. `bin/lint -a` fixes what RuboCop safely can; `.rubocop_todo.yml` and the `exclude` lists in `.reek.yml` only shrink. Wait for CI, because native failures show up only there.
 5. When CI is green, update the README if it is out of date, mark the pull request ready and stop. The owner merges.
 
