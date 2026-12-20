@@ -1,6 +1,19 @@
 require "test_helper"
 
 class SessionsTest < CampfireTest
+  # The token changes halfway through these requests, after the user was looked up.
+  def test_signing_in_and_out_changes_who_is_signed_in
+    person("mia")
+    ada = sign_in("ada")
+    res = post("/session", {email_address: "mia@example.test", password: Server::PASSWORD}, as: ada)
+    mia = res["set-cookie"].split(";").first
+    assert_includes get("/users/me/profile", as: mia).body, "mia@example.test"
+    assert_equal "302", get("/users/me/profile", as: ada).code
+
+    delete("/session", as: mia)
+    assert_equal "302", get("/users/me/profile", as: mia).code
+  end
+
   def test_up_is_public
     assert_includes get("/up").body, "background-color: green"
   end

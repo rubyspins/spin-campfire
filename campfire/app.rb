@@ -22,20 +22,11 @@ module Campfire
 
     def client_ip = Addresses.client(req.remote_addr.to_s, ip.to_s)
 
-    AuthCache = Struct.new(:request_id, :token, :user_id)
-
-    # The signed-in user's id, or 0. Looked up once per request and token, so ending a session is immediate.
+    # The signed-in user's id, or 0. Looked up once per request and token: signing in or a new
+    # password changes the token halfway.
     def current_user_id
       token = session["token"].to_s
-      return 0 if token.empty?
-
-      rid = req.request_id.to_s
-      cached = Thread.current[:campfire_auth]
-      return cached.user_id if cached && cached.request_id == rid && cached.token == token
-
-      id = Store::Users.id_for_session(token)
-      Thread.current[:campfire_auth] = AuthCache.new(rid, token, id)
-      id
+      token.empty? ? 0 : memo(token) { Store::Users.id_for_session(token) }
     end
 
     # What the layout needs about this request. Set its nav, sidebar and footer, then show it.

@@ -13,7 +13,6 @@ Layout/LineLength:
   Exclude:
     - 'campfire/app.rb'
     - 'campfire/cable/room_feed.rb'
-    - 'campfire/routes/frontend.rb'
     - 'campfire/routes/messages.rb'
     - 'campfire/store/accounts.rb'
     - 'campfire/store/files.rb'
@@ -64,7 +63,6 @@ Lint/RedundantDirGlobSort:
 Metrics/AbcSize:
   Exclude:
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/routes/frontend.rb'
     - 'campfire/store/accounts.rb'
     - 'campfire/store/bots.rb'
     - 'campfire/store/files.rb'
@@ -97,7 +95,6 @@ Metrics/CyclomaticComplexity:
     - 'campfire/cable/room_feed.rb'
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/routes/frontend.rb'
     - 'campfire/store/bots.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
@@ -115,7 +112,6 @@ Metrics/MethodLength:
   Exclude:
     - 'campfire/jobs/push_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/routes/frontend.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
     - 'campfire/store/rooms.rb'
@@ -140,7 +136,6 @@ Metrics/PerceivedComplexity:
   Exclude:
     - 'campfire/jobs/webhook_queue.rb'
     - 'campfire/jobs/webhooks.rb'
-    - 'campfire/routes/frontend.rb'
     - 'campfire/store/files.rb'
     - 'campfire/store/messages.rb'
     - 'campfire/tokens.rb'
