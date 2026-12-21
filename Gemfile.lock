@@ -13,8 +13,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 94a59e63df1c0d20fdea22d7db8c70932d6a80cb
-  branch: feat/page-parts-gzip
+  revision: bcbb42e8c30810019fdfd5452b6f6e7cbb40454a
   specs:
     spin-road (0.11.0)
 

@@ -4,7 +4,7 @@ version = "0.0.1"
 
 # Native builds only. spin.lock pins the commits; Gemfile.lock pins the same ones for CRuby.
 [dependencies]
-spin-road = { git = "https://github.com/rubyspins/spin-road.git", ref = "feat/page-parts-gzip" }
+spin-road = { git = "https://github.com/rubyspins/spin-road.git" }
 spin-off = { git = "https://github.com/rubyspins/spinoff.git" }
 spin-jobs = { git = "https://github.com/rubyspins/spin-jobs.git" }
 spin-storage = { git = "https://github.com/rubyspins/spin-storage.git" }
