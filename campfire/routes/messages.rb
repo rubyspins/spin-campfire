@@ -51,7 +51,7 @@ module Campfire
       room = Store::Rooms.find_for(user_id, room_id)
       if room.nil?
         status 404
-        return html(Views.messages_room_not_found)
+        return html Views.messages_room_not_found
       end
       file = upload("message[attachment]") || upload("attachment")
       message = file ? post_file(room, user_id, posted_id, file) : post_text(room, user_id, posted_id)
@@ -122,7 +122,7 @@ module Campfire
         halt 204 if messages.empty?
 
         revalidated
-        html(Views.messages_list(messages, base_url))
+        html Views.messages_list(messages, base_url)
       end
     end
 

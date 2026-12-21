@@ -60,11 +60,11 @@ module Campfire
     def show(page, content)
       alert = session.delete("alert").to_s
       page.alert = alert if page.alert.empty?
-      html(Views.layouts_application(page: page, content: content))
+      html Views.layouts_application(page: page, content: content)
     end
 
     def show_frame(content)
-      return html(content) unless header("turbo-frame").to_s.empty?
+      return html content unless header("turbo-frame").to_s.empty?
 
       show new_page("Campfire"), content
     end
