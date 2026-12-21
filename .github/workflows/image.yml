@@ -17,9 +17,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -38,19 +38,19 @@ jobs:
           curl -fsS http://127.0.0.1:3000/up | grep -q green
           curl -fsS http://127.0.0.1:3000/first_run | grep -q 'Set up Campfire'
       # The shared browser run from once-campfire-verification, on the still empty app.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: roundhouse-rb/once-campfire-verification
           ref: ${{ env.VERIFICATION_REV }}
           path: verification
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: verification/package-lock.json
       - run: npm ci
         working-directory: verification
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu-24.04-${{ hashFiles('verification/package-lock.json') }}

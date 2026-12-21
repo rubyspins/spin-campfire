@@ -30,7 +30,7 @@ module Campfire
     not_found { error_page(404) }
     error { |_error| text("Internal Server Error") unless error_page(500) }
 
-    cached_static "/assets", "#{FrontendHelpers::PUBLIC_DIR}/assets"
+    ASSETS = cached_static "/assets", "#{FrontendHelpers::PUBLIC_DIR}/assets"
     get("/service-worker") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
     get("/service-worker.js") { public_file("service-worker.js", "text/javascript; charset=utf-8", "no-cache") }
 

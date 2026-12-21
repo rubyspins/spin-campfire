@@ -17,6 +17,12 @@ module Campfire
     # Reuse a verified GET cookie until the next commit; recheck every second for hourly last_active_at.
     READERS = SpinMemo::Cache.new(entries: 256, bytes: 4096) { App::DATA_VERSION.version }
 
+    def reader_key(signed) = "#{Time.now.to_i}:#{signed}"
+
+    def verified_reader?(signed, version)
+      !signed.empty? && !READERS.read(reader_key(signed), version).nil?
+    end
+
     def current_user_id
       return session_user_id unless request_method == "GET"
 
@@ -24,7 +30,7 @@ module Campfire
         signed = cookie(SESSION_COOKIE).to_s
         next 0 if signed.empty?
 
-        reader = READERS.fetch("#{Time.now.to_i}:#{signed}") do
+        reader = READERS.fetch(reader_key(signed)) do
           id = session_user_id
           id.to_s if id.positive?
         end

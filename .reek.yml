@@ -54,7 +54,6 @@ detectors:
   DataClump:
     exclude: # todo: fix and remove
       - "Campfire::BotApiHelpers"
-      - "Campfire::Cable::Connection"
       - "Campfire::Store"
       - "Campfire::Store::Files"
       - "Campfire::Store::Messages"
@@ -62,5 +61,4 @@ detectors:
       - "Campfire::Store::Rooms"
   RepeatedConditional:
     exclude: # todo: fix and remove
-      - "Campfire::Cable::Connection"
       - "Campfire::UI::Room"
