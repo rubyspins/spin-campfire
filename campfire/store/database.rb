@@ -12,7 +12,6 @@ module Campfire
     @pid = 0
     @dbs = {}
     @lock = Road::Lock.new
-    WRITES = Mutex.new
     ARG = Spinoff::ARG
 
     def path = ENV.fetch("DATABASE_PATH", "storage/db/production.sqlite3")
@@ -35,7 +34,7 @@ module Campfire
         return @dbs[id] if @dbs.key?(id)
 
         Road.finished_threads(@dbs.keys).each { |gone| @dbs.delete(gone)&.close }
-        @dbs[id] = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: WRITES)
+        @dbs[id] = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: :file)
       end
     end
 
