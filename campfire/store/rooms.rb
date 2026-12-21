@@ -1,5 +1,6 @@
 require_relative "database"
 require_relative "files"
+require_relative "read_cache"
 require_relative "../ui/models"
 
 module Campfire
@@ -39,14 +40,14 @@ module Campfire
         .having("COUNT(*) = ?", ARG).having("SUM(memberships.user_id IN (SELECT value FROM json_each(?))) = ?", ARG, ARG)
         .order(rooms: :id).select(rooms: :id).query
 
-      def find_for(user_id, room_id) = load_all(MY_ROOM.all(Store.db, user_id, room_id)).first
+      def find_for(user_id, room_id) = ReadCache.fetch("rf:#{user_id}:#{room_id}") { load_all(MY_ROOM.all(Store.db, user_id, room_id)).first }
       def member?(user_id, room_id) = MEMBER.any?(Store.db, room_id, user_id)
       def reaches?(token, room_id) = !involvement(token, room_id).empty?
       def listed?(token, room_id) = !["", "invisible"].include?(involvement(token, room_id))
       def landing_id(user_id, last_id) = last_id > 0 && member?(user_id, last_id) ? last_id : FIRST.get(Store.db, user_id).to_i
-      def original_id = Store[:rooms].order(:created_at, :id).get(:id).to_i
-      def shared(user_id) = load_all(SHARED.all(Store.db, user_id))
-      def directs(user_id) = load_all(DIRECTS.all(Store.db, user_id))
+      def original_id = ReadCache.fetch("orig") { Store[:rooms].order(:created_at, :id).get(:id).to_i }
+      def shared(user_id) = ReadCache.fetch("rs:#{user_id}") { load_all(SHARED.all(Store.db, user_id)) }
+      def directs(user_id) = ReadCache.fetch("rd:#{user_id}") { load_all(DIRECTS.all(Store.db, user_id)) }
       def member_ids(room_id) = Store.ids(Store[:memberships].where(room_id: room_id).order(:user_id), :user_id)
       def active_ids = Store.ids(Store[:users].where(status: 0).order(:id))
       def direct_id(user_ids) = DIRECT_OF.get(Store.db, user_ids.length, Store.id_list(user_ids), user_ids.length).to_i
@@ -62,14 +63,22 @@ module Campfire
       end
 
       def suggestions(user_id)
-        free = FACES - ACQUAINTANCES.count(Store.db, user_id) - 1
-        free <= 0 ? [] : STRANGERS.all(Store.db, user_id, user_id).first(free).map { |row| UI::Person.from(row) }
+        ReadCache.fetch("rg:#{user_id}") do
+          free = FACES - ACQUAINTANCES.count(Store.db, user_id) - 1
+          free <= 0 ? [] : STRANGERS.all(Store.db, user_id, user_id).first(free).map { |row| person_from(row) }
+        end
       end
 
       def users_by_room(room_ids)
         users = {}
-        PEOPLE.each(Store.db, Store.id_list(room_ids)) { |row| (users[row["room_id"].to_i] ||= []) << UI::Person.from(row) } unless room_ids.empty?
+        PEOPLE.each(Store.db, Store.id_list(room_ids)) { |row| (users[row["room_id"].to_i] ||= []) << person_from(row) } unless room_ids.empty?
         users
+      end
+
+      def person_from(row)
+        person = UI::Person.from(row)
+        person.avatar_url
+        person
       end
 
       def load_all(rows)

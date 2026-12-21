@@ -1,6 +1,7 @@
 require_relative "database"
 require_relative "files"
 require_relative "message_rows"
+require_relative "read_cache"
 require_relative "../jobs/push_queue"
 require_relative "../jobs/webhook_queue"
 require_relative "../media"
@@ -27,11 +28,18 @@ module Campfire
       CREATED = FORWARD.where("messages.created_at > ?", ARG).query
       UPDATED = BACK.where("messages.updated_at > ? AND messages.created_at <= ?", ARG, ARG).query
       RETRY = Spinoff.from(:messages).where(room_id: ARG, creator_id: ARG, client_message_id: ARG).select(:id).query
+      BY_IDS = FULL.where(Store.among("messages.id")).query
+      ROOM_IDS = Spinoff.from(:messages).where(room_id: ARG).select(:id)
+      LAST_IDS = ROOM_IDS.reverse_order(:created_at, :id).limit(PAGE).query
+      BEFORE_IDS = ROOM_IDS.where("(created_at, id) < (?, ?)", ARG, ARG).reverse_order(:created_at, :id).limit(PAGE).query
+      AFTER_IDS = ROOM_IDS.where("(created_at, id) > (?, ?)", ARG, ARG).order(:created_at, :id).limit(PAGE).query
+      ANCHOR = Spinoff.from(:messages).where(id: ARG, room_id: ARG).select(:id, :created_at).query
 
       Posted = Struct.new(:id, :created, :created_at, :blob)
 
       def find(id) = MessageRows.present(BY_ID.all(Store.db, id)).first
       def find_for(user_id, id) = MessageRows.present(READABLE.all(Store.db, id, user_id)).first
+      def by_ids(ids) = ids.empty? ? {} : MessageRows.present(BY_IDS.all(Store.db, Store.id_list(ids))).to_h { |msg| [msg.id, msg] }
       def last_page(room_id) = MessageRows.present(LAST.all(Store.db, room_id).reverse)
       def before(message) = MessageRows.present(rows_before(message))
       def after(message) = MessageRows.present(rows_after(message))
@@ -39,6 +47,38 @@ module Campfire
       def rows_after(message) = AFTER.all(Store.db, message.room.id, message.created_at, message.id)
       def created_since(room_id, time) = MessageRows.present(CREATED.all(Store.db, room_id, time))
       def updated_since(room_id, time) = MessageRows.present(UPDATED.all(Store.db, room_id, time, time).reverse)
+
+      def last_page_ids(room_id)
+        ReadCache.fetch("ml:#{room_id}") { LAST_IDS.select_map(Store.db, room_id).map(&:to_i).reverse }
+      end
+
+      def around_ids(room_id, id)
+        return last_page_ids(room_id) if id <= 0
+
+        ReadCache.fetch("ma:#{room_id}:#{id}") do
+          row = ANCHOR.first(Store.db, id, room_id)
+          next last_page_ids(room_id) if row.nil?
+
+          created = row["created_at"].to_s
+          before = BEFORE_IDS.select_map(Store.db, room_id, created, id).map(&:to_i).reverse
+          after = AFTER_IDS.select_map(Store.db, room_id, created, id).map(&:to_i)
+          before + [id] + after
+        end
+      end
+
+      def before_ids(room_id, anchor_id)
+        ReadCache.fetch("mb:#{room_id}:#{anchor_id}") do
+          row = ANCHOR.first(Store.db, anchor_id, room_id)
+          row.nil? ? nil : BEFORE_IDS.select_map(Store.db, room_id, row["created_at"].to_s, anchor_id).map(&:to_i).reverse
+        end
+      end
+
+      def after_ids(room_id, anchor_id)
+        ReadCache.fetch("mf:#{room_id}:#{anchor_id}") do
+          row = ANCHOR.first(Store.db, anchor_id, room_id)
+          row.nil? ? nil : AFTER_IDS.select_map(Store.db, room_id, row["created_at"].to_s, anchor_id).map(&:to_i)
+        end
+      end
 
       def around(room_id, id)
         message = id > 0 ? find(id) : nil

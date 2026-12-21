@@ -2,6 +2,7 @@ require "bcrypt"
 require "securerandom"
 require "spin_memo"
 require_relative "database"
+require_relative "read_cache"
 require_relative "rooms"
 require_relative "../ui/models"
 
@@ -90,8 +91,16 @@ module Campfire
       end
 
       def find(id)
-        row = BY_ID.first(Store.db, id)
-        row && UI::Person.from(row)
+        ReadCache.fetch("u:#{id}") do
+          row = BY_ID.first(Store.db, id)
+          if row.nil?
+            nil
+          else
+            person = UI::Person.from(row)
+            person.avatar_url
+            person
+          end
+        end
       end
 
       def matching(text, room_id)

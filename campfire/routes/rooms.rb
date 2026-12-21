@@ -23,9 +23,10 @@ module Campfire
       room_not_found unless Store::Rooms.member?(user_id, id)
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
       cached_page(etag: true, vary: PAGE_VARY) do
+        version = Store::ReadCache.version
         room = Store::Rooms.find_for(user_id, id)
         room_not_found if room.nil?
-        room_page(room, Store::Messages.around(id, message_id))
+        room_page(room, Store::Messages.around_ids(id, message_id), version)
       end
     end
 
@@ -34,7 +35,7 @@ module Campfire
       redirect "/"
     end
 
-    def room_page(room, messages)
+    def room_page(room, message_ids, version)
       page = new_page(room.name)
       page.title = room.display_name(page.user)
       page.body_class = "sidebar"
@@ -42,9 +43,16 @@ module Campfire
       page.nav = Views.rooms_show_nav(page: page, room: room)
       page.sidebar = Views.users_sidebars_placeholder
       page.footer = Views.rooms_show_composer(room: room)
-      welcome = room.id == Store::Rooms.original_id && messages.length < Store::Messages::PAGE
+      welcome = message_ids.length < Store::Messages::PAGE && room.id == Store::Rooms.original_id
+      rendered = render_message_ids(message_ids, page.base_url, version)
       revalidated
-      show(page, Views.rooms_show(page: page, room: room, messages: messages, welcome: welcome))
+      show(page, Views.rooms_show(page: page, room: room, messages: [], welcome: welcome, rendered: rendered))
+    end
+
+    def render_message_ids(ids, viewer_url, version)
+      loader = ->(missing) { Store::Messages.by_ids(missing) }
+      check = -> { Store::ReadCache.version }
+      Views.messages_list_by_ids(ids, viewer_url, version, loader, check)
     end
 
     def allow_new_room!(page) = (halt 403, "" if page.account.admins_create_rooms && !page.user.administrator?)

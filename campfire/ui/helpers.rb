@@ -107,6 +107,12 @@ module Views
     Campfire::UI::MessageFragments.render(messages, viewer_url) { |message| messages_message(message: message, base_url: viewer_url) }
   end
 
+  def messages_list_by_ids(ids, viewer_url, version, loader, check_version)
+    Campfire::UI::MessageFragments.render_ids(ids, viewer_url, version, loader, check_version) do |message|
+      messages_message(message: message, base_url: viewer_url)
+    end
+  end
+
   def message_content(message)
     return attachment_content(message.attachment) unless message.attachment.nil?
     return sound_content(message.sound) unless message.sound.nil?

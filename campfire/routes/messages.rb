@@ -103,6 +103,22 @@ module Campfire
       after.empty? ? Store::Messages.last_page(room_id) : Store::Messages.after(yield(after.to_i))
     end
 
+    def messages_page_ids(room_id)
+      before = query["before"].to_s
+      unless before.empty?
+        ids = Store::Messages.before_ids(room_id, before.to_i)
+        not_found! if ids.nil?
+        return ids
+      end
+
+      after = query["after"].to_s
+      return Store::Messages.last_page_ids(room_id) if after.empty?
+
+      ids = Store::Messages.after_ids(room_id, after.to_i)
+      not_found! if ids.nil?
+      ids
+    end
+
     def search_text(value) = value.valid_encoding? ? value[0, MAX_QUERY].to_s : ""
     def announce(room_id, kind, message_id, boost_id = 0) = Cable::Live.message_changed(room_id, kind, message_id, boost_id)
   end
@@ -118,11 +134,12 @@ module Campfire
     get "/rooms/:id(int)/messages" do |id|
       not_found! unless Store::Rooms.member?(current_user_id, id)
       cached_page(etag: true, vary: PAGE_VARY) do
-        messages = messages_page(id) { |msg_id| room_message(id, msg_id) }
-        halt 204 if messages.empty?
+        version = Store::ReadCache.version
+        ids = messages_page_ids(id)
+        halt 204 if ids.empty?
 
         revalidated
-        html Views.messages_list(messages, base_url)
+        html render_message_ids(ids, base_url, version)
       end
     end
 
@@ -193,15 +210,16 @@ module Campfire
       cached_page(vary: PAGE_VARY) do
         q = search_text(query["q"].to_s)
         user_id = current_user_id
-        messages = Store::Searches.search(user_id, q)
+        version = Store::ReadCache.version
+        ids = Store::Searches.search_ids(user_id, q)
         recent = Store::Searches.recent(user_id)
         room_id = landing_id
         page = new_page("Search")
         page.body_class = "sidebar searches"
-        page.nav = Views.searches_index_nav(query: q, count: messages.length, searches: recent)
+        page.nav = Views.searches_index_nav(query: q, count: ids.length, searches: recent)
         page.sidebar = Views.searches_index_sidebar(searches: recent)
         page.footer = Views.searches_index_footer(query: q, back: room_id > 0 ? "/rooms/#{room_id}" : "/")
-        show page, Views.searches_index(messages: messages, base_url: page.base_url)
+        show page, Views.searches_index(messages: [], base_url: page.base_url, rendered: render_message_ids(ids, page.base_url, version))
       end
     end
 
