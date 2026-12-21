@@ -7,13 +7,13 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-memo.git
-  revision: df9df6f3e626f2e06516ceb3ff966000b9973bd7
+  revision: 8f64d7fa559a698700216f2348ae4b6514fe97ca
   specs:
     spin-memo (0.1.0)
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 5bc98e0582cc94fa2b8a228221f9fb800326644f
+  revision: 53d603ce451c664ccfcb0a541dbc1ff4f6f33de5
   specs:
     spin-road (0.10.0)
 

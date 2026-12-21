@@ -23,6 +23,18 @@ describe "Frontend" do
       end
     end
 
+    it "keeps headers and range handling on warm files" do
+      manifest = JSON.parse(File.read("#{Server::ROOT}/public/assets/.manifest.json"))
+      path = "/assets/#{manifest.fetch("base.css")}"
+      first = get(path, accept_encoding: "identity")
+      warm = get("#{path}?v=1", accept_encoding: "identity")
+      expect(warm.body).to eq(first.body)
+      expect(warm["x-request-id"]).not_to eq(first["x-request-id"])
+      expect(warm["cache-control"]).to eq("public, max-age=31536000, immutable")
+      part = get(path, range: "bytes=0-7")
+      expect([part.code, part.body]).to eq(["206", first.body.byteslice(0, 8)])
+    end
+
     it "serves nothing outside the folder" do
       %w[/assets/../../deps.env /assets/%2e%2e/%2e%2e/deps.env /assets/missing.js /assets/].each { |path| expect(get(path).code).to(eq("404"), path) }
     end
@@ -56,12 +68,26 @@ describe "Frontend" do
 
     it "check the session even when the avatar is warm" do
       ada = sign_in("ada")
+      eve = sign_in("eve")
       link = get("/rooms/1", as: ada).body[%r{/users/[^"/]+--\h+/avatar}]
       3.times { expect(get(link, as: ada).code).to eq("200") }
       expect(get(link, as: "#{ada}x")["location"]).to eq("/session/new")
       expect(get(link)["location"]).to eq("/session/new")
       delete("/session", as: ada)
+      expect(get(link, as: eve).code).to eq("200")
       expect(get(link, as: ada)["location"]).to eq("/session/new")
+    end
+
+    it "revalidate warm avatars only for a verified session" do
+      ada = sign_in("ada")
+      link = get("/rooms/1", as: ada).body[%r{/users/[^"/]+--\h+/avatar}]
+      first = get(link, as: ada)
+      warm = get("#{link}?v=1", as: ada)
+      expect(warm.body).to eq(first.body)
+      %w[etag cache-control content-type content-security-policy].each { |key| expect(warm[key]).to eq(first[key]) }
+      expect(get(link, as: ada, if_none_match: warm["etag"]).code).to eq("304")
+      expect(get(link, if_none_match: warm["etag"])["location"]).to eq("/session/new")
+      expect(get(link.sub("--", "--0"), as: ada).code).to eq("404")
     end
 
     it "open from Rails' signed ids" do

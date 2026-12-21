@@ -28,6 +28,11 @@ exit if ARGV.first == "migrate"
 Campfire::Store::Presence.reset
 Campfire::Store.close
 server = Road::Server.from_env(Campfire::App.handler)
+server.cached_get("/assets/") do |request, response|
+  file = request.path.delete_prefix("/assets/")
+  !file.include?("%") && Campfire::App::ASSETS.serve_cached(file, request, response)
+end
+server.cached_get("/users/") { |request, response| Campfire::App.cached_avatar(request, response) }
 # Chat bots' webhooks and push notifications, in the server's jobs process: a slow bot or
 # push service never holds up a request.
 server.every(0.5) { Campfire::Jobs::Webhooks.work }
