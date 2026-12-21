@@ -44,7 +44,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: e0494a35e77f2ab82888d2852712cf8f9efecdae
+  revision: 48a864b367c1abe6d3d3e8ba1cfb3320d8d503df
   specs:
     spin-off (0.11.0)
       sqlite3 (>= 2.0)
