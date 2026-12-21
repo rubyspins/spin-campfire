@@ -1,4 +1,4 @@
-<%# locals: (page:, room:, messages:, welcome: false) %>
+<%# locals: (page:, room:, messages:, welcome: false, rendered: nil) %>
 <div id="message-area" class="message-area" contents data-controller="messages presence drop-target" data-action="turbo:before-stream-render@document->messages#beforeStreamRender keydown.up@document->messages#editMyLastMessage <%== DROP_ACTIONS %> visibilitychange@document->presence#visibilityChanged" data-messages-first-of-day-class="message--first-of-day" data-messages-formatted-class="message--formatted" data-messages-me-class="message--me" data-messages-mentioned-class="message--mentioned" data-messages-threaded-class="message--threaded" data-messages-page-url-value="<%= page.base_url %>/rooms/<%= room.id %>/messages">
   <%== messages_template(user: page.user) %>
 
@@ -6,7 +6,7 @@
     <% if welcome %>
       <%== rooms_show_invitation(page: page) %>
     <% end %>
-    <%== messages_list(messages, page.base_url) %>
+    <%== rendered.nil? ? messages_list(messages, page.base_url) : rendered %>
   </div>
 
   <%== turbo_stream_from("room:#{room.id}:messages", "RoomMessagesChannel") %>

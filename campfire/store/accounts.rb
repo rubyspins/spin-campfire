@@ -1,5 +1,6 @@
 require "securerandom"
 require_relative "database"
+require_relative "read_cache"
 require_relative "rooms"
 require_relative "users"
 require_relative "../tokens"
@@ -41,6 +42,12 @@ module Campfire
       end
 
       def current
+        ReadCache.fetch("a") { load_current }
+      end
+
+      private
+
+      def load_current
         row = Store[:accounts].first or return UI::Account.new
 
         account = UI::Account.new(name: row["name"].to_s, join_code: row["join_code"].to_s,
@@ -49,8 +56,6 @@ module Campfire
         account.admins_create_rooms = row["settings"].to_s.match?(/"restrict_room_creation_to_administrators"\s*:\s*"?(true|1)\b/)
         add_owner(account)
       end
-
-      private
 
       def add_owner(account)
         owner = Store[:users].where(role: UI::Person::ADMINISTRATOR).order(:id).select(:name, :email_address).first or return account

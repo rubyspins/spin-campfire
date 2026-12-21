@@ -55,12 +55,13 @@ module Campfire
         fragment.to_html
       end
 
+      def person(id) = id > 0 && !@finder.nil? ? @finder.find(id) : nil
+
       def attachment(node)
         return Views.action_text_opengraph_embed(embed: embed_from(node)) if node["content-type"].to_s == EMBED
 
-        id = Tokens.mentioned_user(node["sgid"].to_s)
-        person = id > 0 && !@finder.nil? ? @finder.find(id) : nil
-        person.nil? ? %(<span class="attachment attachment--missing">Missing attachment</span>) : Views.users_mention(user: person)
+        found = person(Tokens.mentioned_user(node["sgid"].to_s))
+        found.nil? ? %(<span class="attachment attachment--missing">Missing attachment</span>) : Views.users_mention(user: found)
       end
 
       def embed_from(node)

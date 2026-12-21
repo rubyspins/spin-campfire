@@ -1,4 +1,4 @@
-<%# locals: (messages:, base_url:) %>
+<%# locals: (messages:, base_url:, rendered: nil) %>
 <div id="message-area" class="message-area">
   <div class="message-area--empty min-width center">
     <figure class="center pad">
@@ -7,6 +7,6 @@
   </div>
 
   <div id="search-results" class="messages searches__results" data-controller="search-results" data-search-results-target="messages" data-search-results-me-class="message--me" data-search-results-threaded-class="message--threaded" data-search-results-mentioned-class="message--mentioned" data-search-results-formatted-class="message--formatted">
-    <%== messages_list(messages, base_url) %>
+    <%== rendered.nil? ? messages_list(messages, base_url) : rendered %>
   </div>
 </div>

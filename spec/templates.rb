@@ -118,10 +118,32 @@ raise "wrong origin" unless fragment(edited, "https://example.org", "https") == 
 other = Sample.message(91 + Campfire::UI::MessageFragments::COUNT, "<p>second</p>", "first")
 raise "wrong message" unless fragment(other, "https://example.org", "other") == "other"
 
-[TEXT, Sample::IMAGE, Sample.message(92, Sample::MENTION, "Hi"), Sample.message(93, "private", "private", DIRECT)].each do |dynamic|
-  fragment(dynamic, origin, "old")
-  raise "stale dynamic content" unless fragment(dynamic, origin, "new") == "new"
+[TEXT, Sample::IMAGE, Sample.message(92, Sample::MENTION, "Hi"), Sample.message(93, "private", "private", DIRECT)].each do |cached|
+  fragment(cached, origin, "cached")
+  raise "missed cached message" unless fragment(cached, origin, "miss") == "cached"
 end
+boosted = Sample.message(95, "<p>b</p>", "b")
+boosted.boosts << Campfire::UI::Boost.new(id: 1, message_id: 95, content: "👍", booster: EVE)
+fragment(boosted, origin, "one-boost")
+boosted2 = Sample.message(95, "<p>b</p>", "b")
+boosted2.boosts << Campfire::UI::Boost.new(id: 2, message_id: 95, content: "🔥", booster: EVE)
+raise "stale boost" unless fragment(boosted2, origin, "two-boost") == "two-boost"
+
+attached = Sample.message(96, "", "a.png")
+attached.attachment = Campfire::UI::Attachment.new(id: 1, filename: "a.png", content_type: "image/png", width: 10, height: 10, preview: true)
+fragment(attached, origin, "att-1")
+attached2 = Sample.message(96, "", "b.png")
+attached2.attachment = Campfire::UI::Attachment.new(id: 1, filename: "b.png", content_type: "image/png", width: 10, height: 10, preview: true)
+raise "stale attachment" unless fragment(attached2, origin, "att-2") == "att-2"
+
+direct_room = Campfire::UI::Room.new(id: 9, name: "", type: "Rooms::Direct", creator_id: 1)
+direct_room.users = [ADA, EVE]
+direct_msg = Sample.message(97, "hi", "hi", direct_room)
+fragment(direct_msg, origin, "dir-1")
+direct_room2 = Campfire::UI::Room.new(id: 9, name: "", type: "Rooms::Direct", creator_id: 1)
+direct_room2.users = [ADA, Campfire::UI::Person.new(id: 2, name: "Evelyn")]
+raise "stale direct room" unless fragment(Sample.message(97, "hi", "hi", direct_room2), origin, "dir-2") == "dir-2"
+
 large = Sample.message(94, "large", "large")
 fragment(large, origin, "x" * (Campfire::UI::MessageFragments::MAX_BYTES + 1))
 raise "oversize fragment" unless fragment(large, origin, "small") == "small"
