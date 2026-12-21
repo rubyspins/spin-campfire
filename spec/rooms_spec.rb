@@ -116,6 +116,63 @@ describe "Rooms" do
       expect(get("/searches?q=members", as: eve).body).not_to include("only for members")
       expect(get("/searches?q=members", as: ada).body).to include("only for members")
     end
+
+    it "keeps fragment caches fresh after author, boost, mention, room and host changes" do
+      ada = sign_in("ada")
+      eve = sign_in("eve")
+      room = create("closeds", "Fresh Room", 2)
+      prompt = get("/autocompletable/users?room_id=#{room}&filter=ev", as: ada).body
+      sgid = prompt[/search="Eve" sgid="([^"]+)"/, 1]
+      msg = say(room, %(<p>ping <action-text-attachment sgid="#{sgid}" content-type="application/vnd.campfire.mention"></action-text-attachment></p>), as: ada)
+
+      first = get("/rooms/#{room}?n=1", as: ada, accept_encoding: "gzip")
+      plain = get("/rooms/#{room}?n=2", as: ada)
+      expect(Zlib.gunzip(first.body).force_encoding(Encoding::UTF_8)).to eq(plain.body.force_encoding(Encoding::UTF_8))
+      expect(first["etag"]).to eq(plain["etag"])
+      expect(plain.body).to include("Fresh Room")
+      expect(plain.body).to include("Eve")
+
+      # Boost added and deleted
+      post("/messages/#{msg}/boosts", {"boost[content]" => "🔥"}, as: eve)
+      boosted = Zlib.gunzip(get("/rooms/#{room}?n=3", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)
+      expect(boosted).to include("🔥")
+      boost_id = boosted[/id="boost_(\d+)"/, 1]
+      delete("/messages/#{msg}/boosts/#{boost_id}", as: eve)
+      unboosted = Zlib.gunzip(get("/rooms/#{room}?n=4", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)
+      expect(unboosted).not_to include("id=\"boost_#{boost_id}\"")
+
+      # Room renamed
+      patch("/rooms/closeds/#{room}", fields("Renamed Room", 1, 2), as: ada)
+      expect(Zlib.gunzip(get("/rooms/#{room}?n=5", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)).to include("Renamed Room")
+
+      # Message edited and deleted
+      patch("/messages/#{msg}", {"message[body]" => "<p>edited ping</p>"}, as: ada)
+      expect(Zlib.gunzip(get("/rooms/#{room}?n=5b", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)).to include("edited ping")
+
+      # Mentioned user renamed (post fresh mention)
+      msg2 = say(room, %(<p>hi <action-text-attachment sgid="#{sgid}" content-type="application/vnd.campfire.mention"></action-text-attachment></p>), as: ada)
+      expect(Zlib.gunzip(get("/rooms/#{room}?n=6a", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)).to include("Eve")
+      Server.db[:users].where(id: 2).update(name: "Evelyn", updated_at: "2026-06-01 00:00:00.000000")
+      expect(Zlib.gunzip(get("/rooms/#{room}?n=6", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)).to include("Evelyn")
+
+      # Author renamed
+      Server.db[:users].where(id: 1).update(name: "Ada Lovelace", updated_at: "2026-06-01 00:00:00.000000")
+      expect(Zlib.gunzip(get("/rooms/#{room}?n=7", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)).to include("Ada Lovelace")
+
+      # Different Host / base_url stays isolated in copy-link URL
+      other_host = Zlib.gunzip(get("/rooms/#{room}?n=8", as: ada, accept_encoding: "gzip", host: "chat.example.test").body).force_encoding(Encoding::UTF_8)
+      expect(other_host).to include("http://chat.example.test/rooms/#{room}/@#{msg2}")
+
+      # Deletion removes the message on the next view
+      delete("/messages/#{msg}", as: ada)
+      after_delete = Zlib.gunzip(get("/rooms/#{room}?n=9", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)
+      expect(after_delete).not_to include(%(id="message_#{msg}"))
+      expect(after_delete).to include(%(id="message_#{msg2}"))
+    ensure
+      Server.db[:users].where(id: 1).update(name: "Ada", updated_at: "2026-01-01 00:00:00.000000")
+      Server.db[:users].where(id: 2).update(name: "Eve", updated_at: "2026-01-01 00:00:00.000000")
+      delete("/rooms/#{room}", as: ada) if room
+    end
   end
 
   context "managing" do
