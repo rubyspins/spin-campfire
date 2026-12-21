@@ -44,7 +44,8 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: e020b6d8af007d6ca0281c5574ac70342921c7ec
+  revision: 3d8016aa76f4399689a061d53468f0c7454bf2e3
+  branch: feat/file-write-lock
   specs:
     spin-off (0.11.0)
       sqlite3 (>= 2.0)
