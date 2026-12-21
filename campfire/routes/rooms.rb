@@ -72,7 +72,7 @@ module Campfire
     def update_room(id, type)
       user = new_page("").user
       room = shared_room(id)
-      halt 403, "" unless user.can_administer?(room.creator_id)
+      user.can_administer?(room.creator_id) or halt 403, ""
 
       change = Store::Rooms.update(id, type, room_name, user.id, user_ids)
       Cable::Live.room_changed(id)
@@ -89,7 +89,7 @@ module Campfire
 
     def room_name
       name = form["room[name]"].to_s
-      halt 422, {error: "encoding"} unless name.valid_encoding?
+      name.valid_encoding? or halt 422, {error: "encoding"}
 
       name = name.strip
       halt 422, {error: "name"} if name.empty? || name.length > NAME_LENGTH
@@ -97,12 +97,7 @@ module Campfire
       name
     end
 
-    def user_ids
-      "#{body}&#{req.query_string}".split("&").filter_map do |pair|
-        key, value = pair.split("=", 2)
-        value.to_i if Road.unescape(key.to_s) == "user_ids[]" && value.to_s.match?(/\A\d{1,18}\z/)
-      end.uniq
-    end
+    def user_ids = param_values("user_ids[]").filter_map { |value| value.to_i if value.match?(/\A\d{1,18}\z/) }.uniq
   end
 
   class App < Road
@@ -135,7 +130,7 @@ module Campfire
     put "/rooms/:id(int)/involvement" do |id|
       member_room(id)
       value = (query["involvement"] || form["involvement"]).to_s
-      halt 422, {error: "involvement"} unless UI::Room::INVOLVEMENTS.include?(value)
+      UI::Room::INVOLVEMENTS.include?(value) or halt 422, {error: "involvement"}
 
       Store::Rooms.set_involvement(current_user_id, id, value)
       Cable::Live.sidebar_changed(current_user_id, id)
@@ -180,10 +175,8 @@ module Campfire
       show page, Views.rooms_directs_edit(page: page, room: room)
     end
 
-    patch("/rooms/opens/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::OPEN) }
-    put("/rooms/opens/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::OPEN) }
-    patch("/rooms/closeds/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::CLOSED) }
-    put("/rooms/closeds/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::CLOSED) }
+    update("/rooms/opens/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::OPEN) }
+    update("/rooms/closeds/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::CLOSED) }
     delete "/rooms/directs/:id(int)" do |id|
       room = member_room(id)
       not_found! unless room.direct?

@@ -38,7 +38,7 @@ module Campfire
 
     def webhook_url
       url = stripped(form["user[webhook_url]"].to_s)
-      halt 422, {error: "encoding"} unless url.valid_encoding?
+      url.valid_encoding? or halt 422, {error: "encoding"}
       halt 422, {error: "webhook_url"} unless url.empty? || (url.bytesize <= MAX_WEBHOOK_URL && url.match?(%r{\Ahttps?://[^\s]+\z}i))
 
       url
@@ -68,7 +68,7 @@ module Campfire
     def own_bot_message(room_id, key, id)
       bot_id = bot_in_room(room_id, key)
       message = bot_message(room_id, id)
-      halt 403, {error: "forbidden"} unless message.creator.id == bot_id
+      message.creator.id == bot_id or halt 403, {error: "forbidden"}
 
       message
     end
@@ -76,7 +76,7 @@ module Campfire
     def bot_content
       sent = body.dup.force_encoding(Encoding::UTF_8)
       halt 422, {error: "too_large"} if sent.bytesize > Content::MAX_BYTES
-      halt 400, {error: "encoding"} unless sent.valid_encoding?
+      sent.valid_encoding? or halt 400, {error: "encoding"}
 
       content = Content.new(sent) { |sgid| Store::Users.mentioned_name(sgid) }
       halt 422, {error: "empty"} if content.empty?
@@ -122,7 +122,7 @@ module Campfire
       bot_id = bot_in_room(room_id, key)
       message = bot_message(room_id, id)
       sent = body.dup.force_encoding(Encoding::UTF_8)
-      halt 400, {error: "encoding"} unless sent.valid_encoding?
+      sent.valid_encoding? or halt 400, {error: "encoding"}
 
       content = sent.strip
       halt 422, {error: "content"} if content.empty? || content.length > App::MAX_BOOST
@@ -186,10 +186,8 @@ module Campfire
       show back_page("Edit bot", "/account/bots"), Views.accounts_bots_edit(bot: find_bot(id))
     end
 
-    patch("/account/bots/:id(int)", max_body: MAX_AVATAR_BODY) { |id| update_bot(id) }
-    put("/account/bots/:id(int)", max_body: MAX_AVATAR_BODY) { |id| update_bot(id) }
-    patch("/account/bots/:id(int)/key") { |id| new_bot_key(id) }
-    put("/account/bots/:id(int)/key") { |id| new_bot_key(id) }
+    update("/account/bots/:id(int)", max_body: MAX_AVATAR_BODY) { |id| update_bot(id) }
+    update("/account/bots/:id(int)/key") { |id| new_bot_key(id) }
 
     delete "/account/bots/:id(int)" do |id|
       administrator!
@@ -212,8 +210,7 @@ module Campfire
       text ""
     end
 
-    patch("/rooms/:room(int)/:bot_key/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, key, id| bot_update(room, key, id) }
-    put("/rooms/:room(int)/:bot_key/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, key, id| bot_update(room, key, id) }
+    update("/rooms/:room(int)/:bot_key/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, key, id| bot_update(room, key, id) }
     delete("/rooms/:room(int)/:bot_key/messages/:id(int)") { |room, key, id| bot_delete(room, key, id) }
     post("/rooms/:room(int)/:bot_key/messages/:id(int)/boosts") { |room, key, id| bot_boost(room, key, id) }
     delete("/rooms/:room(int)/:bot_key/messages/:id(int)/boosts/:boost(int)") { |room, key, id, boost| bot_unboost(room, key, id, boost) }

@@ -1,8 +1,6 @@
 module Campfire
   module Store
-    # Campfire's own database at upstream b48ff19 (Rails schema version 2026_12_05_120000), so a
-    # Rails database opens as is. upstream.rb brings an older one up to it. From
-    # tobi/campfire-once-ruby-ractor, db/schema.sql and db/triggers.sql.
+    # Campfire's upstream b48ff19 schema (Rails 2026_12_05_120000); upstream.rb upgrades older DBs.
     module Schema
       TABLES = <<~'SQL'
         CREATE TABLE IF NOT EXISTS "accounts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "created_at" datetime(6) NOT NULL, "custom_styles" text, "join_code" varchar NOT NULL, "name" varchar NOT NULL, "settings" json, "singleton_guard" integer DEFAULT 0 NOT NULL, "updated_at" datetime(6) NOT NULL);
@@ -59,18 +57,13 @@ module Campfire
         CREATE TABLE IF NOT EXISTS "ar_internal_metadata" ("key" varchar NOT NULL PRIMARY KEY, "value" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL);
       SQL
 
-      # What Rails records after loading this schema into an empty database: every migration up to
-      # its version, and the environment. Written only when this app made the tables, so Rails can
-      # start on a database that began here (without them it reruns its first migration and fails).
+      # Written only for fresh databases so Rails won't rerun migrations against them.
       MIGRATED = <<~'SQL'
         INSERT OR IGNORE INTO "schema_migrations" ("version") VALUES ('20231215043540'), ('20231220143106'), ('20240110071740'), ('20240115124901'), ('20240130003150'), ('20240130213001'), ('20240131105830'), ('20240209110503'), ('20250825100957'), ('20250825100958'), ('20250825100959'), ('20251126092013'), ('20251126115722'), ('20251126130131'), ('20251212154340');
         INSERT OR IGNORE INTO "ar_internal_metadata" ("key", "value", "created_at", "updated_at") VALUES ('environment', 'production', strftime('%Y-%m-%d %H:%M:%f', 'now'), strftime('%Y-%m-%d %H:%M:%f', 'now'));
       SQL
 
-      # Not in Rails' schema. The first index finds a page of a room's messages without sorting the
-      # room; the second finds a retried post without reading the room. Not unique, so a database
-      # that already has repeats still opens. The table counts sign-in attempts per address, where
-      # every worker sees them; Rails keeps them in its cache.
+      # Extra indexes and cross-worker sign-in rate-limit table.
       INDEXES = <<~'SQL'
         CREATE INDEX IF NOT EXISTS "campfire_messages_by_time" ON "messages" ("room_id", "created_at", "id");
         CREATE INDEX IF NOT EXISTS "campfire_messages_by_client_id" ON "messages" ("room_id", "creator_id", "client_message_id");
@@ -78,8 +71,7 @@ module Campfire
         CREATE INDEX IF NOT EXISTS "campfire_sign_in_attempts_by_period" ON "campfire_sign_in_attempts" ("period");
       SQL
 
-      # Triggers mirroring Rails callbacks (touch, unread_memberships, dependent deletes, trim searches).
-      # Recreated at every boot (Store.prepare!), so edits here reach existing databases.
+      # Triggers mirroring Rails callbacks; recreated at boot.
       TRIGGERS = <<~'SQL'
         DROP TRIGGER IF EXISTS campfire_message_created; DROP TRIGGER IF EXISTS campfire_message_updated; DROP TRIGGER IF EXISTS campfire_message_deleted; DROP TRIGGER IF EXISTS campfire_boost_created; DROP TRIGGER IF EXISTS campfire_boost_deleted; DROP TRIGGER IF EXISTS campfire_message_deleting; DROP TRIGGER IF EXISTS campfire_room_deleting; DROP TRIGGER IF EXISTS campfire_search_created;
         CREATE TRIGGER campfire_message_created AFTER INSERT ON messages BEGIN

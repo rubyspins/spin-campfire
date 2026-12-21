@@ -31,8 +31,7 @@ module Campfire
       role = form["user[role]"].to_s
       halt 422, {error: "role"} unless role == "member" || role == "administrator"
 
-      done = Store::Settings.set_role(id, role == "administrator" ? Store::Settings::ADMINISTRATOR : Store::Settings::MEMBER)
-      halt 422, {error: "last_administrator"} unless done
+      Store::Settings.set_role(id, role == "administrator" ? UI::Person::ADMINISTRATOR : UI::Person::MEMBER) or halt 422, {error: "last_administrator"}
 
       redirect "/account/edit", 303
     end
@@ -75,8 +74,7 @@ module Campfire
       turbo_streams Views.turbo_stream("replace", "next_page_container", rows)
     end
 
-    patch("/account", max_body: MAX_AVATAR_BODY) { update_account }
-    put("/account", max_body: MAX_AVATAR_BODY) { update_account }
+    update("/account", max_body: MAX_AVATAR_BODY) { update_account }
 
     delete "/account/logo" do
       administrator!
@@ -91,14 +89,13 @@ module Campfire
       redirect "/account/edit", 303
     end
 
-    patch("/account/users/:id(int)") { |id| change_role(id) }
-    put("/account/users/:id(int)") { |id| change_role(id) }
+    update("/account/users/:id(int)") { |id| change_role(id) }
 
     delete "/account/users/:id(int)" do |id|
       administrator!
       person = Store::Users.find(id)
       not_found! if person.nil? || person.bot?
-      halt 422, {error: "last_administrator"} unless Store::Settings.deactivate(id)
+      Store::Settings.deactivate(id) or halt 422, {error: "last_administrator"}
 
       Cable::Live.sessions_ended(id)
       redirect "/account/edit", 303
@@ -110,8 +107,7 @@ module Campfire
       show page, Views.accounts_custom_styles_edit(account: page.account)
     end
 
-    patch("/account/custom_styles", max_body: MAX_CUSTOM_STYLES * 2) { update_custom_styles }
-    put("/account/custom_styles", max_body: MAX_CUSTOM_STYLES * 2) { update_custom_styles }
+    update("/account/custom_styles", max_body: MAX_CUSTOM_STYLES * 2) { update_custom_styles }
 
     get "/account/custom_styles.css" do
       content_type "text/css; charset=utf-8"

@@ -15,20 +15,14 @@ module Campfire
       @worker_pid = 0
 
       # Runs what is due, at most ten jobs, so the jobs process can stop between passes.
-      def work
-        current = worker
-        10.times do
-          outcome = current.work_once
-          break if outcome == :idle || outcome == :busy
-        end
-      end
+      def work = worker.drain(10)
 
       def worker
         return @worker if @worker && @worker_pid == Process.pid
 
         registry = SpinJobs::Registry.new.register(WebhookQueue::HANDLER, WebhookDelivery.new)
         registry.register(PushQueue::HANDLER, PushDelivery.new)
-        registry.register(PreviewQueue::HANDLER, Previews::Still.new)
+        registry.register(Previews::HANDLER, Previews::Still.new)
         @worker_pid = Process.pid
         @worker = SpinJobs::Worker.new(SpinJobs::Queue.new(Store.db), registry, lease_ms: 30_000, poll_ms: 0)
       end

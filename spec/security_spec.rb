@@ -1,7 +1,7 @@
 require "json"
 require "openssl"
+require "road"
 require "spec_helper"
-require_relative "../campfire/addresses"
 
 # What a hostile person, bot or site tried, each kept as the test that closed it.
 module SecurityHelpers
@@ -43,12 +43,16 @@ describe "Security" do
   # A client on the internet names any address it likes in X-Forwarded-For. Only a proxy's
   # word counts, so a wrong password can't be guessed from a new address each time.
   it "counts sign-ins and bans by the peer unless a proxy forwarded the request" do
-    expect(Campfire::Addresses.client("192.0.2.2", "203.0.113.7")).to eq("192.0.2.2")
-    expect(Campfire::Addresses.client("2001:db8::5", "203.0.113.7")).to eq("2001:db8::5")
-    %w[127.0.0.1 ::1 10.0.0.2 172.17.0.1 192.168.1.1 fd00::1].each do |proxy|
-      expect(Campfire::Addresses.client(proxy, "203.0.113.7")).to(eq("203.0.113.7"), proxy)
+    probe = Class.new(Road) { get("/ip") { text client_ip } }
+    ip_for = lambda do |peer, forwarded|
+      probe.serve("GET", "/ip", "", "x-forwarded-for: #{forwarded}\r\n", "", +"", nil, "HTTP/1.1", peer).split("\r\n\r\n", 2).last
     end
-    expect(Campfire::Addresses.client("", "203.0.113.7")).to eq("203.0.113.7")
+    expect(ip_for.call("192.0.2.2", "203.0.113.7")).to eq("192.0.2.2")
+    expect(ip_for.call("2001:db8::5", "203.0.113.7")).to eq("2001:db8::5")
+    %w[127.0.0.1 ::1 10.0.0.2 172.17.0.1 192.168.1.1 fd00::1].each do |proxy|
+      expect(ip_for.call(proxy, "203.0.113.7")).to(eq("203.0.113.7"), proxy)
+    end
+    expect(ip_for.call("", "203.0.113.7")).to eq("203.0.113.7")
     # The server hands requests their peer only with request ids on.
     expect(get("/up")["x-request-id"]).not_to be_nil
   end

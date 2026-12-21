@@ -38,7 +38,7 @@ module Campfire
       raise Error, "Message is too large" if body.to_s.bytesize > MAX_BYTES
 
       body = body.to_s.dup.force_encoding(Encoding::UTF_8)
-      raise Error, "Message must use valid UTF-8" unless body.valid_encoding?
+      body.valid_encoding? or raise Error, "Message must use valid UTF-8"
 
       body
     end

@@ -8,6 +8,10 @@ files=$(git ls-files 'campfire/*.rb' 'bin/*.rb' | grep -v -e '^campfire/views.rb
 status=0
 # Our gems' commits, as "repository commit" lines: CRuby and native builds must run the same code.
 pins() { grep -A1 github.com/rubyspins/ "$1" | grep -oE 'rubyspins/[a-z-]+|[0-9a-f]{40}' | paste - - | grep -v spin-spec | sort; }
+echo "== generated"
+tracked=$(git ls-files campfire/views.rb campfire/ui/assets.rb)
+if [ -n "$tracked" ]; then echo "Generated files must not be tracked in Git: $tracked"; status=1; fi
+if [ -f campfire/views.rb ]; then bundle exec road views --check --module Views views campfire/views.rb || status=1; fi
 echo "== pins"; diff <(pins Gemfile.lock) <(pins spin.lock) || { echo "Gemfile.lock and spin.lock differ"; status=1; }
 echo "== rubocop"; bundle exec rubocop ${1:+"$1"} || status=1
 echo "== reek"; bundle exec reek $files || status=1

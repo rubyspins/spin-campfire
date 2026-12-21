@@ -2,8 +2,7 @@ require "spin_memo"
 
 module Campfire
   module UI
-    # Reuse a message across page-cache invalidations. A page still loads its authorized
-    # rows. Compare the actual render inputs, since imports can preserve timestamps.
+    # Reuse a message across page-cache invalidations, keyed by render inputs.
     module MessageFragments
       extend self
 
@@ -11,7 +10,6 @@ module Campfire
       MAX_BYTES = 8 * 1024
       KEPT = SpinMemo::Slots.new(COUNT, bytes: MAX_BYTES)
 
-      # The messages' HTML in order, from the block for those not kept.
       def render(messages, base_url)
         KEPT.batch do |batch|
           messages.map do |message|
@@ -24,7 +22,6 @@ module Campfire
 
       private
 
-      # The others also depend on other people, file variants or embedded records.
       def reusable?(message)
         !message.room.direct? && !message.attachment && message.boosts.empty? && !message.body.include?("<action-text-attachment")
       end

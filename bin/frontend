@@ -61,6 +61,8 @@ RUBY
 {OUTPUT => source, MANIFEST => "#{JSON.pretty_generate(manifest.sort.to_h)}\n"}.each do |file, text|
   next if File.exist?(file) && File.read(file) == text
 
+  File.chmod(0o644, file) if File.exist?(file)
   File.write(file, text)
+  File.chmod(0o444, file) if file == OUTPUT
   puts "wrote #{file}"
 end

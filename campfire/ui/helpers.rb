@@ -6,8 +6,7 @@ require_relative "message_fragments"
 require_relative "translations"
 require_relative "../sizes"
 
-# Helpers for views/. They return finished HTML, so insert them with <%==. Adapted from
-# Campfire's helpers, copyright 37signals, LLC. MIT.
+# Helpers for views/. Adapted from Campfire, copyright 37signals, LLC. MIT.
 module Views
   extend self
 
@@ -52,7 +51,6 @@ module Views
       %(<img src="#{user.avatar_url}" aria-hidden="true" width="48" height="48"#{loading}></a>)
   end
 
-  # Zlib.crc32, without compiling all of zlib into the native binary for it.
   def crc32(text)
     crc = 0xffffffff
     text.each_byte do |byte|

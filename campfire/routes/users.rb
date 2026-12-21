@@ -120,8 +120,7 @@ module Campfire
     extend UserHelpers
 
     get("/users/me/profile") { show_profile(new_page("My profile")) }
-    patch("/users/me/profile", max_body: MAX_AVATAR_BODY) { update_profile }
-    put("/users/me/profile", max_body: MAX_AVATAR_BODY) { update_profile }
+    update("/users/me/profile", max_body: MAX_AVATAR_BODY) { update_profile }
 
     delete "/users/me/avatar" do
       user_id = current_user_id
@@ -143,7 +142,7 @@ module Campfire
       halt 422, {error: "self"} if id == administrator.id
 
       recent = Store::Settings.recent_messages(id)
-      halt 422, {error: "last_administrator"} unless Store::Settings.ban(id)
+      Store::Settings.ban(id) or halt 422, {error: "last_administrator"}
 
       Cable::Live.sessions_ended(id)
       recent.each { |row| announce(row["room_id"].to_i, "delete", row["id"].to_i) }

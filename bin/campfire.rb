@@ -1,7 +1,4 @@
-# campfire          prepare the database, then serve (PORT, BIND, WORKERS, THREADS)
-# campfire migrate  prepare the database and exit
-
-# String literals are frozen, as they always are in Spinel. bin/campfire-cruby passes the flag.
+# campfire [migrate]
 if (RUBY_ENGINE == "ruby") && !"".frozen?
   abort "campfire: run CRuby with --enable-frozen-string-literal"
 end
@@ -28,7 +25,5 @@ exit if ARGV.first == "migrate"
 Campfire::Store::Presence.reset
 Campfire::Store.close
 server = Road::Server.from_env(Campfire::App.handler)
-# Chat bots' webhooks and push notifications, in the server's jobs process: a slow bot or
-# push service never holds up a request.
 server.every(0.5) { Campfire::Jobs::Webhooks.work }
 server.run

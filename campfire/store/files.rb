@@ -1,7 +1,7 @@
-require "digest"
 require "json"
 require "road"
 require "securerandom"
+require "spin_storage"
 require_relative "database"
 require_relative "../sizes"
 
@@ -17,22 +17,11 @@ module Campfire
 
       MAX_FILE_BYTES = Sizes::MAX_ATTACHMENT_BYTES
       MAX_BODY_BYTES = MAX_FILE_BYTES + 1_048_576
-      CHUNK = 65_536
       VALID_KEY = /\A[A-Za-z0-9]{16,64}\z/
 
       Staged = Struct.new(:key, :filename, :byte_size, :checksum, :content_type, :path)
       Blob = Struct.new(:id, :key, :filename, :content_type, :byte_size, :checksum, :metadata, :path)
       Attachment = Struct.new(:id, :record_id, :room_id, :blob)
-
-      # SVG, HTML and anything else unrecognized is application/octet-stream.
-      SIGNATURES = {
-        /\A\x89PNG\r\n\x1A\n/n => "image/png", /\A\xFF\xD8\xFF/n => "image/jpeg",
-        /\AGIF8[79]a/n => "image/gif", /\ARIFF.{4}WEBP/mn => "image/webp",
-        /\A%PDF-/n => "application/pdf", /\A.{4}ftypM4[AB] /mn => "audio/mp4",
-        /\A.{4}ftypqt  /mn => "video/quicktime", /\A.{4}ftyp/mn => "video/mp4",
-        /\A\x1A\x45\xDF\xA3.*webm/mn => "video/webm", /\AOggS/n => "audio/ogg",
-        /\ARIFF.{4}WAVE/mn => "audio/wav", /\AfLaC/n => "audio/flac", /\A(?:ID3|\xFF[\xE0-\xFF])/n => "audio/mpeg"
-      }.freeze
 
       def root
         configured = ENV["STORAGE_PATH"].to_s
@@ -43,39 +32,23 @@ module Campfire
       end
 
       def new_key = SecureRandom.hex(14)
+      def sanitize_filename(name) = SpinStorage.sanitize_filename(name)
+      def sniff(path) = SpinStorage.sniff(path)
+      def discard(staged) = staged && delete_file(staged.path)
+      def on_disk?(blob) = !blob.nil? && !blob.path.empty? && File.file?(blob.path)
+      def delete_file(path) = SpinStorage.remove_file(path, root: root)
 
       def path_for(key)
-        raise ArgumentError, "invalid blob key" unless key.match?(VALID_KEY)
+        key.match?(VALID_KEY) or raise ArgumentError, "invalid blob key"
 
         File.join(root, key[0, 2], key[2, 2], key)
       end
 
-      def sanitize_filename(name)
-        base = name.to_s.dup.force_encoding(Encoding::UTF_8)
-        base = base.scrub("") unless base.valid_encoding?
-        base = base.tr("\\", "/").split("/").last.to_s.gsub(/[\x00-\x1F\x7F]/, "").strip.sub(/\A\.+/, "")[0, 200].to_s.strip
-        base.empty? ? "upload" : base
-      end
-
-      def sniff(path)
-        bytes = File.open(path, "rb") { |io| io.read(512) } || ""
-        SIGNATURES.find { |signature, _type| bytes.match?(signature) }&.last || "application/octet-stream"
-      end
-
-      # Streams the file in fixed chunks so large uploads keep memory flat.
       def checksum_md5(path)
-        digest = Digest::MD5.new
         moved = 0
-        File.open(path, "rb") do |io|
-          while (chunk = io.read(CHUNK))
-            digest.update(chunk)
-            moved = Road.collect_every(moved + chunk.bytesize)
-          end
-        end
-        digest.base64digest
+        SpinStorage.checksum_md5(path) { |bytes| moved = Road.collect_every(moved + bytes) }
       end
 
-      # Moves a Road::Upload into the Active Storage tree and returns its Staged record.
       def stage(upload)
         raise TooLargeError, "file exceeds #{MAX_FILE_BYTES} bytes" if upload.size > MAX_FILE_BYTES
 
@@ -85,7 +58,6 @@ module Campfire
         end
       end
 
-      # Moves a generated local file (such as a thumbnail) into the Active Storage tree.
       def stage_path(source_path, filename:, content_type:)
         stage_into(filename, content_type) do |dest|
           begin
@@ -107,22 +79,6 @@ module Campfire
       rescue StandardError
         delete_file(dest) unless dest.nil?
         raise
-      end
-
-      def discard(staged) = staged && delete_file(staged.path)
-      def on_disk?(blob) = !blob.nil? && !blob.path.empty? && File.file?(blob.path)
-
-      def delete_file(path)
-        return if path.nil? || path.empty?
-
-        File.delete(path) if File.exist?(path)
-        dir = File.dirname(path)
-        while dir.start_with?("#{root}/")
-          Dir.rmdir(dir)
-          dir = File.dirname(dir)
-        end
-      rescue SystemCallError
-        nil
       end
 
       def insert_blob(staged, metadata)

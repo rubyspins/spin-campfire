@@ -14,12 +14,6 @@ module Campfire
     module Settings
       extend self
 
-      MEMBER = 0
-      ADMINISTRATOR = 1
-      BOT = 2
-      ACTIVE = 0
-      DEACTIVATED = 1
-      BANNED = 2
       PAGE = 500
       RECENT = 100
       SETTING = "restrict_room_creation_to_administrators"
@@ -32,8 +26,8 @@ module Campfire
       def touch_user(id) = person(id).update(updated_at: Store.now)
       def person(id) = Store[:users].where(id: id)
       def avatar?(user_id) = !Files.find_attached_blob("User", user_id, "avatar").nil?
-      def administrators(include_banned) = people(ADMINISTRATOR, include_banned, 0)
-      def members(include_banned, page) = people(MEMBER, include_banned, (page - 1) * PAGE)
+      def administrators(include_banned) = people(UI::Person::ADMINISTRATOR, include_banned, 0)
+      def members(include_banned, page) = people(UI::Person::MEMBER, include_banned, (page - 1) * PAGE)
       def rooms(user_id, direct) = Rooms.all_for(user_id, direct)
       def email_taken?(email, user_id) = Store[:users].where(email_address: email).exclude(id: user_id).any?
       def email(user_id) = person(user_id).get(:email_address).to_s
@@ -56,7 +50,7 @@ module Campfire
       end
 
       def people(role, include_banned, offset)
-        Store[:users].where(role: role, status: include_banned ? [ACTIVE, BANNED] : [ACTIVE])
+        Store[:users].where(role: role, status: include_banned ? [UI::Person::ACTIVE, UI::Person::BANNED] : [UI::Person::ACTIVE])
           .order(Spinoff.function(:lower, :name), :id).limit(PAGE + 1, offset).all.map { |row| UI::Person.from(row) }
       end
 
@@ -74,15 +68,15 @@ module Campfire
       end
 
       def last_administrator?(user_id)
-        administrators = Store[:users].where(role: ADMINISTRATOR, status: ACTIVE)
+        administrators = Store[:users].where(role: UI::Person::ADMINISTRATOR, status: UI::Person::ACTIVE)
         administrators.where(id: user_id).any? && administrators.exclude(id: user_id).empty?
       end
 
       def set_role(user_id, role)
         Store.write do
-          next false if role == MEMBER && last_administrator?(user_id)
+          next false if role == UI::Person::MEMBER && last_administrator?(user_id)
 
-          person(user_id).exclude(role: BOT).update(role: role, updated_at: Store.now)
+          person(user_id).exclude(role: UI::Person::BOT).update(role: role, updated_at: Store.now)
           true
         end
       end
@@ -94,7 +88,7 @@ module Campfire
           Store[:memberships].where(user_id: user_id, room_id: Store[:rooms].exclude(type: Rooms::DIRECT).select(:id)).delete
           %i[push_subscriptions searches sessions].each { |table| Store[table].where(user_id: user_id).delete }
           freed = Spinoff.lit("REPLACE(email_address, '@', ?)", "-deactivated-#{SecureRandom.uuid}@")
-          person(user_id).update(status: DEACTIVATED, email_address: freed, updated_at: Store.now)
+          person(user_id).update(status: UI::Person::DEACTIVATED, email_address: freed, updated_at: Store.now)
           true
         end
       end
@@ -106,7 +100,7 @@ module Campfire
           sessions = Store[:sessions].where(user_id: user_id)
           ban_addresses(user_id, sessions.distinct.select_map(:ip_address))
           sessions.delete
-          person(user_id).update(status: BANNED, updated_at: Store.now)
+          person(user_id).update(status: UI::Person::BANNED, updated_at: Store.now)
           true
         end
         remove_messages(user_id) if banned
@@ -137,12 +131,12 @@ module Campfire
       def unban(user_id)
         Store.write do
           Store[:bans].where(user_id: user_id).delete
-          person(user_id).where(status: BANNED).update(status: ACTIVE, updated_at: Store.now)
+          person(user_id).where(status: UI::Person::BANNED).update(status: UI::Person::ACTIVE, updated_at: Store.now)
         end
       end
 
       def transferable(user_id, tail)
-        row = person(user_id).where(status: ACTIVE).exclude(role: BOT).select(:id, :password_digest).first
+        row = person(user_id).where(status: UI::Person::ACTIVE).exclude(role: UI::Person::BOT).select(:id, :password_digest).first
         row.nil? || Tokens.password_tail(row["password_digest"].to_s) != tail ? 0 : row["id"].to_i
       end
     end

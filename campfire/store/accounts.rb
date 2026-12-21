@@ -10,7 +10,6 @@ module Campfire
     module Accounts
       extend self
 
-      ADMINISTRATOR = 1
       CODE_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
       def exists? = Store[:accounts].any?
@@ -21,7 +20,7 @@ module Campfire
 
           now = Store.now
           Store[:accounts].insert(name: "Campfire", join_code: new_join_code, created_at: now, updated_at: now)
-          user_id = Users.create(name, email, digest, ADMINISTRATOR)
+          user_id = Users.create(name, email, digest, UI::Person::ADMINISTRATOR)
           Rooms.create(Rooms::OPEN, "All Talk", user_id, [])
           user_id
         end
@@ -42,8 +41,7 @@ module Campfire
       end
 
       def current
-        row = Store[:accounts].first
-        return UI::Account.new if row.nil?
+        row = Store[:accounts].first or return UI::Account.new
 
         account = UI::Account.new(name: row["name"].to_s, join_code: row["join_code"].to_s,
           custom_styles: row["custom_styles"].to_s, updated_at: row["updated_at"].to_s)
@@ -55,8 +53,7 @@ module Campfire
       private
 
       def add_owner(account)
-        owner = Store[:users].where(role: ADMINISTRATOR).order(:id).select(:name, :email_address).first
-        return account if owner.nil?
+        owner = Store[:users].where(role: UI::Person::ADMINISTRATOR).order(:id).select(:name, :email_address).first or return account
 
         account.owner_name = owner["name"].to_s
         account.owner_email = owner["email_address"].to_s

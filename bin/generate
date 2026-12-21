@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Writes the Ruby that isn't in Git: campfire/views.rb from views/ and campfire/ui/assets.rb
-# from the asset manifest. Leaves current files alone, so nothing compiles again for them.
+# from the asset manifest. Leaves current files alone and marks them read-only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 views() { bundle exec road views "$@" --module Views views campfire/views.rb; }
-views --check >/dev/null 2>&1 || views
+if ! views --check >/dev/null 2>&1; then
+  [ -e campfire/views.rb ] && chmod u+w campfire/views.rb
+  views
+fi
 bin/frontend --check
+chmod 444 campfire/views.rb campfire/ui/assets.rb

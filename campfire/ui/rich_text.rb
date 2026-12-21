@@ -80,8 +80,7 @@ module Campfire
       def stripped_text(node) = node.nil? ? "" : node.text.strip
 
       def web_url(value)
-        match = value.match(%r{\Ahttps?://([^/?#]+)}i)
-        return "" if match.nil?
+        match = value.match(%r{\Ahttps?://([^/?#]+)}i) or return ""
 
         host = match[1].to_s.downcase
         return "" if host.include?("@") || host.include?("%")

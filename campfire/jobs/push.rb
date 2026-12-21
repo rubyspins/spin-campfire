@@ -30,8 +30,7 @@ module Campfire
       end
 
       def message_notification(message_id, subscription)
-        message = MESSAGE.first(Store.db, message_id)
-        return "" if message.nil?
+        message = MESSAGE.first(Store.db, message_id) or return ""
 
         excerpt = Campfire::Push.excerpt(message["plain_text"].to_s)
         creator = message["creator_name"].to_s

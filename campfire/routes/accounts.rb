@@ -8,8 +8,7 @@ module Campfire
     def save_avatar(user_id) = save_picture("user[avatar]", "User", user_id, "avatar")
 
     def save_picture(field, record_type, record_id, name)
-      file = upload(field)
-      return false if file.nil?
+      file = upload(field) or return false
 
       staged = Store::Files.stage(file)
       if Media.image_type?(staged.content_type)

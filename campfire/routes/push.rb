@@ -26,11 +26,11 @@ module Campfire
     def posted_subscription
       params = json_body
       fields = params.is_a?(Hash) ? params["push_subscription"] : nil
-      halt 422, {error: "push_subscription"} unless fields.is_a?(Hash)
+      fields.is_a?(Hash) or halt 422, {error: "push_subscription"}
 
       posted = SpinWebPush::Subscription.new(endpoint: fields["endpoint"].to_s, p256dh: fields["p256dh_key"].to_s, auth: fields["auth_key"].to_s)
-      halt 422, {error: "endpoint"} unless SpinWebPush.permitted_endpoint?(posted.endpoint)
-      halt 422, {error: "keys"} unless SpinWebPush.valid_keys?(posted.p256dh, posted.auth)
+      SpinWebPush.permitted_endpoint?(posted.endpoint) or halt 422, {error: "endpoint"}
+      SpinWebPush.valid_keys?(posted.p256dh, posted.auth) or halt 422, {error: "keys"}
 
       posted
     end

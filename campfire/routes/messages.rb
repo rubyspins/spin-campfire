@@ -21,7 +21,7 @@ module Campfire
     end
 
     def allow_change!(message)
-      halt 403, "" unless Store::Users.find(current_user_id).can_administer?(message.creator.id)
+      Store::Users.find(current_user_id).can_administer?(message.creator.id) or halt 403, ""
     end
 
     def show_message(message) = show_frame(Views.messages_message(message: message, base_url: base_url))
@@ -87,7 +87,7 @@ module Campfire
     def submitted_content
       body = form["message[body]"].to_s
       halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
-      halt 422, {error: "encoding"} unless body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+      body.dup.force_encoding(Encoding::UTF_8).valid_encoding? or halt 422, {error: "encoding"}
 
       content = Content.new(body) { |sgid| Store::Users.mentioned_name(sgid) }
       halt 422, {error: "empty"} if content.empty?
@@ -128,14 +128,12 @@ module Campfire
 
     get("/rooms/:room(int)/messages/:id(int)") { |room, id| show_message(room_message(room, id)) }
     get("/rooms/:room(int)/messages/:id(int)/edit") { |room, id| edit_message(room_message(room, id)) }
-    patch("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
-    put("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
+    update("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
     delete("/rooms/:room(int)/messages/:id(int)") { |room, id| delete_message(room_message(room, id)) }
 
     get("/messages/:id(int)") { |id| show_message(reachable_message(id)) }
     get("/messages/:id(int)/edit") { |id| edit_message(reachable_message(id)) }
-    patch("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
-    put("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
+    update("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
     delete("/messages/:id(int)") { |id| delete_message(reachable_message(id)) }
 
     get("/messages/:id(int)/boosts") { |id| show_frame Views.messages_boosts_boosts(message: reachable_message(id)) }
@@ -144,7 +142,7 @@ module Campfire
     post "/messages/:id(int)/boosts" do |id|
       message = reachable_message(id)
       content = form["boost[content]"].to_s
-      halt 422, {error: "encoding"} unless content.valid_encoding?
+      content.valid_encoding? or halt 422, {error: "encoding"}
 
       content = content.strip
       halt 422, {error: "content"} if content.empty? || content.length > MAX_BOOST
@@ -157,7 +155,7 @@ module Campfire
       message = reachable_message(id)
       boost = message.boosts.find { |item| item.id == boost_id }
       not_found! if boost.nil?
-      halt 403, "" unless boost.booster.id == current_user_id
+      boost.booster.id == current_user_id or halt 403, ""
 
       Store::Messages.unboost(id, boost_id)
       announce(message.room.id, "unboost", id, boost_id)

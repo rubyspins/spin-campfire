@@ -1,9 +1,10 @@
+require "road/user_agent"
 require_relative "../tokens"
-require_relative "platform"
 require_relative "sounds"
 
 module Campfire
   module UI
+    Platform = Road::UserAgent
     # What templates read. Routes build these from database rows; nothing here queries.
 
     # Database timestamps ("2026-01-02 03:04:05.678901", UTC) in the forms pages use.

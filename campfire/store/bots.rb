@@ -11,8 +11,6 @@ module Campfire
     module Bots
       extend self
 
-      BOT = 2
-      ACTIVE = 0
       TOKEN_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
       ROOM = Spinoff.from(:messages).where(room_id: ARG)
       BEFORE = ROOM.where("(created_at, id) < (?, ?)", ARG, ARG).query
@@ -25,7 +23,7 @@ module Campfire
       end
 
       def all
-        Users.by_name.where(role: BOT).all.map do |row|
+        Users.by_name.where(role: UI::Person::BOT).all.map do |row|
           bot = UI::Person.from(row)
           bot.webhook_url = webhook_url(bot.id)
           bot.rooms = Rooms.all_for(bot.id, false)
@@ -34,8 +32,7 @@ module Campfire
       end
 
       def find(id)
-        row = Store[:users].where(id: id, role: BOT, status: ACTIVE).first
-        return nil if row.nil?
+        row = Store[:users].where(id: id, role: UI::Person::BOT, status: UI::Person::ACTIVE).first or return nil
 
         bot = UI::Person.from(row)
         bot.webhook_url = webhook_url(id)
@@ -47,7 +44,8 @@ module Campfire
       def create(name, url)
         Store.write do
           now = Store.now
-          id = Store[:users].insert(name: name, role: BOT, status: ACTIVE, bot_token: new_token, created_at: now, updated_at: now)
+          id = Store[:users].insert(name: name, role: UI::Person::BOT, status: UI::Person::ACTIVE, bot_token: new_token,
+            created_at: now, updated_at: now)
           save_webhook(id, url, now)
           Rooms.join_open(id)
           id
@@ -81,7 +79,7 @@ module Campfire
         id, token = key.split("-", 2)
         return 0 if token.to_s.empty? || key.bytesize > 200 || !id.match?(/\A\d{1,18}\z/)
 
-        expected = Store[:users].where(id: id.to_i, role: BOT, status: ACTIVE).get(:bot_token).to_s
+        expected = Store[:users].where(id: id.to_i, role: UI::Person::BOT, status: UI::Person::ACTIVE).get(:bot_token).to_s
         !expected.empty? && Tokens.same?(expected, token) ? id.to_i : 0
       end
 

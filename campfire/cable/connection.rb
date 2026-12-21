@@ -130,8 +130,7 @@ module Campfire
 
         channel = params["channel"].to_s
         stream = Tokens.verify(params["signed_stream_name"].to_s, "stream")
-        room_id = requested_room(channel, params["room_id"].to_s, stream)
-        return nil if room_id.nil?
+        room_id = requested_room(channel, params["room_id"].to_s, stream) or return nil
 
         in_room = ROOM_CHANNELS.include?(channel) || channel == "RoomMessagesChannel"
         return nil if in_room && !Store::Rooms.member?(@user_id, room_id)
@@ -200,8 +199,7 @@ module Campfire
       end
 
       def unsubscribe(socket, identifier)
-        subscription = @subscriptions.delete(identifier)
-        return if subscription.nil?
+        subscription = @subscriptions.delete(identifier) or return
 
         socket.unsubscribe(subscription.handle) unless subscription.handle.nil?
         leave(subscription)
@@ -209,8 +207,7 @@ module Campfire
 
       # Something the page did: a tab shown or hidden, or someone typing.
       def perform(identifier, data)
-        subscription = @subscriptions[identifier]
-        return if subscription.nil?
+        subscription = @subscriptions[identifier] or return
 
         params = JSON.parse(data)
         action = params.is_a?(Hash) ? params["action"].to_s : ""
