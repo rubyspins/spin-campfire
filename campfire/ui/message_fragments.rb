@@ -10,7 +10,7 @@ module Campfire
     module MessageFragments
       extend self
 
-      COUNT = 2048
+      COUNT = 1024
       MAX_BYTES = 64 * 1024
       EMPTY_PERSON = Person.new.freeze
       EMPTY_LIST = [].freeze

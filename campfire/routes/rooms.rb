@@ -23,10 +23,11 @@ module Campfire
       room_not_found unless Store::Rooms.member?(user_id, id)
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
       cached_page(etag: true, vary: PAGE_VARY) do
-        version = Store::ReadCache.version
-        room = Store::Rooms.find_for(user_id, id)
-        room_not_found if room.nil?
-        room_page(room, Store::Messages.around_ids(id, message_id), version)
+        Store::ReadCache.pinned do |version|
+          room = Store::Rooms.find_for(user_id, id)
+          room_not_found if room.nil?
+          room_page(room, Store::Messages.around_ids(id, message_id), version)
+        end
       end
     end
 
@@ -193,10 +194,12 @@ module Campfire
 
     get "/users/me/sidebar" do
       cached_page(vary: PAGE_VARY) do
-        page = new_page("Campfire")
-        id = page.user.id
-        sidebar = Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
-        header("turbo-frame").to_s.empty? ? show(page, sidebar) : html(sidebar)
+        Store::ReadCache.pinned do
+          page = new_page("Campfire")
+          id = page.user.id
+          sidebar = Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
+          header("turbo-frame").to_s.empty? ? show(page, sidebar) : html(sidebar)
+        end
       end
     end
   end

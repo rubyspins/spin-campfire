@@ -20,30 +20,29 @@ module Campfire
       def version
         current = Store.path
         source = @lock.synchronize do
-          if @pid != Process.pid || @path != current
-            reset(current)
-          end
+          reset(current) if @pid != Process.pid || @path != current
           @source ||= Road::SQLiteVersion.new(current)
         end
         source.version
       end
 
+      def pinned
+        current = version
+        previous = Thread.current[:campfire_read_version]
+        Thread.current[:campfire_read_version] = current
+        yield current
+      ensure
+        Thread.current[:campfire_read_version] = previous
+      end
+
       def fetch(key)
-        before = version
+        before = Thread.current[:campfire_read_version] || version
         found = read(key, before)
         return found unless found.equal?(MISS)
 
         value = yield
         write(key, before, version, value)
         value
-      end
-
-      def clear
-        @lock.synchronize do
-          @entries = {}
-          @seen = -1
-        end
-        self
       end
 
       private
@@ -68,8 +67,7 @@ module Campfire
       end
 
       def settle(current)
-        path = Store.path
-        reset(path) if @pid != Process.pid || @path != path
+        reset(Store.path) if @pid != Process.pid
         return if @seen == current
 
         @entries = {}

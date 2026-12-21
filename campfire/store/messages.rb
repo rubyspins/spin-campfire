@@ -80,13 +80,6 @@ module Campfire
         end
       end
 
-      def around(room_id, id)
-        message = id > 0 ? find(id) : nil
-        return last_page(room_id) if message.nil? || message.room.id != room_id
-
-        MessageRows.present(rows_before(message) + BY_ID.all(Store.db, id) + rows_after(message))
-      end
-
       def create(room_id, creator_id, client_message_id, html, text, direct = nil)
         once(room_id, creator_id, client_message_id) do |now|
           id = insert(room_id, creator_id, client_message_id, html, text, now)

@@ -134,12 +134,13 @@ module Campfire
     get "/rooms/:id(int)/messages" do |id|
       not_found! unless Store::Rooms.member?(current_user_id, id)
       cached_page(etag: true, vary: PAGE_VARY) do
-        version = Store::ReadCache.version
-        ids = messages_page_ids(id)
-        halt 204 if ids.empty?
+        Store::ReadCache.pinned do |version|
+          ids = messages_page_ids(id)
+          halt 204 if ids.empty?
 
-        revalidated
-        html render_message_ids(ids, base_url, version)
+          revalidated
+          html render_message_ids(ids, base_url, version)
+        end
       end
     end
 
@@ -210,16 +211,17 @@ module Campfire
       cached_page(vary: PAGE_VARY) do
         q = search_text(query["q"].to_s)
         user_id = current_user_id
-        version = Store::ReadCache.version
-        ids = Store::Searches.search_ids(user_id, q)
-        recent = Store::Searches.recent(user_id)
-        room_id = landing_id
-        page = new_page("Search")
-        page.body_class = "sidebar searches"
-        page.nav = Views.searches_index_nav(query: q, count: ids.length, searches: recent)
-        page.sidebar = Views.searches_index_sidebar(searches: recent)
-        page.footer = Views.searches_index_footer(query: q, back: room_id > 0 ? "/rooms/#{room_id}" : "/")
-        show page, Views.searches_index(messages: [], base_url: page.base_url, rendered: render_message_ids(ids, page.base_url, version))
+        Store::ReadCache.pinned do |version|
+          ids = Store::Searches.search_ids(user_id, q)
+          recent = Store::Searches.recent(user_id)
+          room_id = landing_id
+          page = new_page("Search")
+          page.body_class = "sidebar searches"
+          page.nav = Views.searches_index_nav(query: q, count: ids.length, searches: recent)
+          page.sidebar = Views.searches_index_sidebar(searches: recent)
+          page.footer = Views.searches_index_footer(query: q, back: room_id > 0 ? "/rooms/#{room_id}" : "/")
+          show page, Views.searches_index(messages: [], base_url: page.base_url, rendered: render_message_ids(ids, page.base_url, version))
+        end
       end
     end
 
