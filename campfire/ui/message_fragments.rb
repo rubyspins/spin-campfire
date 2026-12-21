@@ -34,13 +34,13 @@ module Campfire
       def render_ids(ids, base_url, version, loader, check_version)
         return "" if ids.empty?
 
-        batch = Batch.new(read_slots(ids), [], base_url, version, -1)
+        batch = Batch.new(read_slots(ids), [], base_url, version, version)
         missing = missing_ids(batch, ids)
         return fast_join(batch.snap, ids) if missing.empty?
 
         loaded = loader.call(missing)
-        batch.stamp = check_version.call == version ? version : -1
         out = ids.map { |id| emit_id(batch, id, loaded) { |msg| yield msg } }.join
+        batch.writes.each { |entry| entry.version = -1 } unless check_version.call == version
         commit(batch.writes)
         out
       end
