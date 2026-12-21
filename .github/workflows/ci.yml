@@ -16,7 +16,7 @@ jobs:
     env:
       LANG: en_US.UTF-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
@@ -29,7 +29,7 @@ jobs:
       LANG: en_US.UTF-8
       SPINEL_ROOT: /home/runner/spinel # actions/cache refuses paths with ..
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev libvips-dev ffmpeg poppler-utils
       - uses: ruby/setup-ruby@v1
         with:
@@ -37,7 +37,7 @@ jobs:
           bundler-cache: true
       - run: grep '^SPINEL_REV=' deps.env >> "$GITHUB_ENV"
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.SPINEL_ROOT }}
           key: spinel-ubuntu-24.04-${{ env.SPINEL_REV }}
@@ -51,7 +51,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: sudo ln -sf "$(command -v clang)" /usr/local/bin/cc
       # The packages in spin.lock and their compiled C.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/spin
           key: spin-ubuntu-24.04-${{ hashFiles('deps.env', 'spin.lock') }}
