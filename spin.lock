@@ -3,7 +3,7 @@
 [lock.spin-road]
 version = "0.11.0"
 git = "https://github.com/rubyspins/spin-road.git"
-ref = "a2644e50209a1480b826300fcb0a66591cdb15e9"
+ref = "94a59e63df1c0d20fdea22d7db8c70932d6a80cb"
 requested = "feat/page-parts-gzip"
 
 [lock.spin-off]
