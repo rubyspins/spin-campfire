@@ -12,11 +12,7 @@ module Campfire
   module MessageHelpers
     MAX_QUERY = 500
 
-    def reachable_message(id)
-      message = Store::Messages.find_for(current_user_id, id)
-      not_found! if message.nil?
-      message
-    end
+    def reachable_message(id) = Store::Messages.find_for(current_user_id, id) || not_found!
 
     def room_message(room_id, id)
       message = reachable_message(id)
@@ -24,14 +20,11 @@ module Campfire
       message
     end
 
-    # The author's, or an administrator's.
     def allow_change!(message)
-      halt 403, "" unless Store::Users.find(current_user_id).can_administer?(message.creator.id)
+      Store::Users.find(current_user_id).can_administer?(message.creator.id) or halt 403, ""
     end
 
-    def show_message(message)
-      show_frame Views.messages_message(message: message, base_url: base_url)
-    end
+    def show_message(message) = show_frame(Views.messages_message(message: message, base_url: base_url))
 
     def edit_message(message)
       allow_change!(message)
@@ -53,23 +46,18 @@ module Campfire
       turbo_streams Views.turbo_stream("remove", "message_#{message.id}", "")
     end
 
-    # Answers with the message to append, also when the post is a retry.
     def post_message(room_id)
       user_id = current_user_id
       room = Store::Rooms.find_for(user_id, room_id)
-      return no_such_room if room.nil?
-
+      if room.nil?
+        status 404
+        return html Views.messages_room_not_found
+      end
       file = upload("message[attachment]") || upload("attachment")
       message = file ? post_file(room, user_id, posted_id, file) : post_text(room, user_id, posted_id)
       turbo_streams Views.turbo_stream("append", "messages_room_#{room_id}", Views.messages_message(message: message, base_url: base_url))
     end
 
-    def no_such_room
-      status 404
-      html Views.messages_room_not_found
-    end
-
-    # The id the composer gave the message, so a retry is found.
     def posted_id
       id = form["message[client_message_id]"].to_s
       halt 422, {error: "client_message_id"} if id.bytesize > 128 || !id.valid_encoding?
@@ -80,32 +68,26 @@ module Campfire
     def post_file(room, user_id, client_id, file)
       posted = Store::Messages.create_attachment(room.id, user_id, client_id, Store::Files.stage(file))
       Media.prepare_thumbnail(posted.blob) if posted.created
-      announce_new(room, posted)
+      Cable::Live.message_created(room.id, posted.id, posted.created_at) if posted.created
       Store::Messages.find(posted.id)
     rescue Store::Files::TooLargeError
       halt 413, {error: "too_large"}
     end
 
-    # A new one is shown from what was saved, without reading it back.
     def post_text(room, user_id, client_id)
       content = submitted_content
       posted = Store::Messages.create(room.id, user_id, client_id, content.html, content.text, room.direct?)
       return Store::Messages.find(posted.id) unless posted.created
 
-      announce_new(room, posted)
+      Cable::Live.message_created(room.id, posted.id, posted.created_at)
       UI::Message.new(id: posted.id, client_message_id: client_id, body: content.html, plain_text: content.text,
         created_at: posted.created_at, updated_at: posted.created_at, creator: Store::Users.find(user_id), room: room)
     end
 
-    def announce_new(room, posted)
-      Cable::Live.message_created(room.id, posted.id, posted.created_at) if posted.created
-    end
-
-    # The cleaned message[body], with mentions by name in its plain text.
     def submitted_content
       body = form["message[body]"].to_s
       halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
-      halt 422, {error: "encoding"} unless body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+      body.dup.force_encoding(Encoding::UTF_8).valid_encoding? or halt 422, {error: "encoding"}
 
       content = Content.new(body) { |sgid| Store::Users.mentioned_name(sgid) }
       halt 422, {error: "empty"} if content.empty?
@@ -113,68 +95,59 @@ module Campfire
       content
     end
 
-    def search_text(value) = value.valid_encoding? ? value[0, MAX_QUERY].to_s : ""
+    def messages_page(room_id)
+      before = query["before"].to_s
+      return Store::Messages.before(yield(before.to_i)) unless before.empty?
 
-    # Tells open pages what happened to a message.
-    def announce(room_id, kind, message_id, boost_id = 0)
-      Cable::Live.message_changed(room_id, kind, message_id, boost_id)
+      after = query["after"].to_s
+      after.empty? ? Store::Messages.last_page(room_id) : Store::Messages.after(yield(after.to_i))
     end
+
+    def search_text(value) = value.valid_encoding? ? value[0, MAX_QUERY].to_s : ""
+    def announce(room_id, kind, message_id, boost_id = 0) = Cable::Live.message_changed(room_id, kind, message_id, boost_id)
   end
 
   class App < Road
     extend MessageHelpers
 
-    # Above Content's limit after form encoding. Road's default is 64 KiB.
     MAX_MESSAGE_BODY = 320 * 1024
     MAX_BOOST = 16
 
     post("/rooms/:id(int)/messages", max_body: Store::Files::MAX_BODY_BYTES) { |id| post_message(id) }
 
-    # The page of messages beside one, for scrolling. 204 when there are no more.
     get "/rooms/:id(int)/messages" do |id|
       not_found! unless Store::Rooms.member?(current_user_id, id)
       cached_page(etag: true, vary: PAGE_VARY) do
-        before = query["before"].to_s
-        after = query["after"].to_s
-        messages = if !before.empty? then Store::Messages.before(room_message(id, before.to_i))
-                   elsif !after.empty? then Store::Messages.after(room_message(id, after.to_i))
-                   else Store::Messages.last_page(id)
-                   end
+        messages = messages_page(id) { |msg_id| room_message(id, msg_id) }
         halt 204 if messages.empty?
 
         revalidated
-        html(Views.messages_list(messages, base_url))
+        html Views.messages_list(messages, base_url)
       end
     end
 
     get("/rooms/:room(int)/messages/:id(int)") { |room, id| show_message(room_message(room, id)) }
     get("/rooms/:room(int)/messages/:id(int)/edit") { |room, id| edit_message(room_message(room, id)) }
-    patch("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
-    put("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
+    update("/rooms/:room(int)/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |room, id| update_message(room_message(room, id)) }
     delete("/rooms/:room(int)/messages/:id(int)") { |room, id| delete_message(room_message(room, id)) }
 
     get("/messages/:id(int)") { |id| show_message(reachable_message(id)) }
     get("/messages/:id(int)/edit") { |id| edit_message(reachable_message(id)) }
-    patch("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
-    put("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
+    update("/messages/:id(int)", max_body: MAX_MESSAGE_BODY) { |id| update_message(reachable_message(id)) }
     delete("/messages/:id(int)") { |id| delete_message(reachable_message(id)) }
 
     get("/messages/:id(int)/boosts") { |id| show_frame Views.messages_boosts_boosts(message: reachable_message(id)) }
-
-    get "/messages/:id(int)/boosts/new" do |id|
-      show_frame Views.messages_boosts_new(message: reachable_message(id), user: Store::Users.find(current_user_id))
-    end
+    get("/messages/:id(int)/boosts/new") { |id| show_frame Views.messages_boosts_new(message: reachable_message(id), user: Store::Users.find(current_user_id)) }
 
     post "/messages/:id(int)/boosts" do |id|
       message = reachable_message(id)
       content = form["boost[content]"].to_s
-      halt 422, {error: "encoding"} unless content.valid_encoding?
+      content.valid_encoding? or halt 422, {error: "encoding"}
 
       content = content.strip
       halt 422, {error: "content"} if content.empty? || content.length > MAX_BOOST
 
-      boost_id = Store::Messages.boost(id, current_user_id, content)
-      announce(message.room.id, "boost", id, boost_id)
+      announce(message.room.id, "boost", id, Store::Messages.boost(id, current_user_id, content))
       redirect "/messages/#{id}/boosts", 303
     end
 
@@ -182,14 +155,13 @@ module Campfire
       message = reachable_message(id)
       boost = message.boosts.find { |item| item.id == boost_id }
       not_found! if boost.nil?
-      halt 403, "" unless boost.booster.id == current_user_id
+      boost.booster.id == current_user_id or halt 403, ""
 
       Store::Messages.unboost(id, boost_id)
       announce(message.room.id, "unboost", id, boost_id)
       turbo_streams Views.turbo_stream("remove", "boost_#{boost_id}", "")
     end
 
-    # The page asks on every (re)connection. since: milliseconds since the epoch.
     get "/rooms/:id(int)/refresh" do |id|
       refuse_page_visit
       not_found! unless Store::Rooms.member?(current_user_id, id)
@@ -204,18 +176,14 @@ module Campfire
       turbo_streams streams
     end
 
-    # People to start a direct room with (the picker sends query and wants JSON) or to
-    # mention (the editor sends filter and wants HTML).
     get "/autocompletable/users" do
       params = query
       text = search_text((params["query"] || params["filter"]).to_s)
-      room_id = query["room_id"].to_s.to_i
+      room_id = params["room_id"].to_s.to_i
       not_found! if room_id > 0 && !Store::Rooms.member?(current_user_id, room_id)
       people = Store::Users.matching(text, room_id)
       if header("accept").to_s.include?("application/json")
-        json people.map { |person|
-          {"name" => Road.h(person.name), "value" => person.id, "avatar_url" => person.avatar_url, "sgid" => person.mention_sgid}
-        }
+        json people.map { |p| {"name" => Road.h(p.name), "value" => p.id, "avatar_url" => p.avatar_url, "sgid" => p.mention_sgid} }
       else
         html Views.autocompletable_users_index(users: people)
       end

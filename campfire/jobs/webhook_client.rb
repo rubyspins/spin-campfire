@@ -12,21 +12,16 @@ module Campfire
       MAX_REPLY_BYTES = 1024 * 1024
 
       class TooLarge < StandardError; end
-
       Reply = Struct.new(:code, :content_type, :body)
 
-      # The whole answer has TIMEOUT seconds, not each read.
       def post(url, json)
         uri = URI(url)
-        request = Net::HTTP::Post.new(uri.request_uri)
-        request["content-type"] = "application/json"
+        request = Net::HTTP::Post.new(uri.request_uri, {"content-type" => "application/json"})
         request.body = json
         deadline = clock + TIMEOUT
         reply = nil
         connection(uri).start do |http|
-          http.request(request) do |response|
-            reply = Reply.new(response.code.to_s, response.content_type.to_s.downcase, read(response, deadline))
-          end
+          http.request(request) { |res| reply = Reply.new(res.code.to_s, res.content_type.to_s.downcase, read(res, deadline)) }
         end
         reply
       end
@@ -36,9 +31,7 @@ module Campfire
       def connection(uri)
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = uri.scheme == "https"
-        http.open_timeout = TIMEOUT
-        http.read_timeout = TIMEOUT
-        http.write_timeout = TIMEOUT
+        http.open_timeout = http.read_timeout = http.write_timeout = TIMEOUT
         http
       end
 

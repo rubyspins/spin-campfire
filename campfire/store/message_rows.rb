@@ -17,7 +17,6 @@ module Campfire
       ).query
       ROOMS = Spinoff.from(:rooms).where(id: THESE.select(:room_id)).query
 
-      # Rows as messages, with their people, rooms and boosts loaded in a few queries.
       def present(rows)
         return [] if rows.empty?
 
@@ -33,13 +32,11 @@ module Campfire
 
       private
 
-      # The authors and boosters, by id.
       def people_of(ids) = PEOPLE.all(Store.db, ids, ids).to_h { |row| [row["id"].to_i, UI::Person.from(row)] }
 
       def message(row, people, rooms)
-        UI::Message.new(id: row["id"].to_i, client_message_id: row["client_message_id"].to_s,
-          body: row["body"].to_s, plain_text: row["plain_text"].to_s,
-          created_at: row["created_at"].to_s, updated_at: row["updated_at"].to_s,
+        UI::Message.new(id: row["id"].to_i, client_message_id: row["client_message_id"].to_s, body: row["body"].to_s,
+          plain_text: row["plain_text"].to_s, created_at: row["created_at"].to_s, updated_at: row["updated_at"].to_s,
           creator: people[row["creator_id"].to_i] || UI::Person.new, room: rooms.fetch(row["room_id"].to_i))
       end
 
@@ -52,9 +49,7 @@ module Campfire
       def add_attachments(by_id, ids)
         rows = Files.attachments_for_messages(ids)
         with_thumb = Files.with_variant(rows.map { |row| row["id"] }, Media.thumb_digest)
-        rows.each do |row|
-          by_id.fetch(row["message_id"].to_i).attachment = attachment(row, with_thumb.include?(row["id"].to_i))
-        end
+        rows.each { |row| by_id.fetch(row["message_id"].to_i).attachment = attachment(row, with_thumb.include?(row["id"].to_i)) }
       end
 
       def attachment(row, thumb)
@@ -63,10 +58,8 @@ module Campfire
         width = meta["width"].to_i
         height = meta["height"].to_i
         UI::Attachment.new(id: row["attachment_id"].to_i, filename: row["filename"].to_s, content_type: type, width: width, height: height,
-          preview: thumb || (meta["preview"] != false && Media.image_type?(type) && measured?(width, height)))
+          preview: thumb || (meta["preview"] != false && Media.image_type?(type) && Media.dimensions_allowed?(width, height)))
       end
-
-      def measured?(width, height) = width > 0 && height > 0 && Media.dimensions_allowed?(width, height)
     end
   end
 end

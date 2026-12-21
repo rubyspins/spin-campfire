@@ -1,7 +1,4 @@
-# campfire          prepare the database, then serve (PORT, BIND, WORKERS, THREADS)
-# campfire migrate  prepare the database and exit
-
-# String literals are frozen, as they always are in Spinel. bin/campfire-cruby passes the flag.
+# campfire [migrate]
 if (RUBY_ENGINE == "ruby") && !"".frozen?
   abort "campfire: run CRuby with --enable-frozen-string-literal"
 end
@@ -33,7 +30,5 @@ server.cached_get("/assets/") do |request, response|
   !file.include?("%") && Campfire::App::ASSETS.serve_cached(file, request, response)
 end
 server.cached_get("/users/") { |request, response| Campfire::App.cached_avatar(request, response) }
-# Chat bots' webhooks and push notifications, in the server's jobs process: a slow bot or
-# push service never holds up a request.
 server.every(0.5) { Campfire::Jobs::Webhooks.work }
 server.run

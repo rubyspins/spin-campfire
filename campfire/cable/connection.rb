@@ -79,8 +79,7 @@ module Campfire
       def subscribed(identifier, params)
         channel = params["channel"].to_s
         stream = Tokens.verify(params["signed_stream_name"].to_s, "stream")
-        room_id = requested_room(channel, params["room_id"].to_s, stream)
-        return nil if room_id.nil?
+        room_id = requested_room(channel, params["room_id"].to_s, stream) or return nil
 
         in_room = ROOM_CHANNELS.include?(channel) || channel == "RoomMessagesChannel"
         return nil if in_room && !Store::Rooms.member?(@user_id, room_id)

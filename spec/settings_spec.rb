@@ -272,6 +272,8 @@ describe "Settings" do
       let!(:rogue_id) { person("rogue#{SecureRandom.hex(4)}").tap { |id| Server.insert(:memberships, room_id: LOBBY, user_id: id) } }
       let!(:rogue) { sign_in_id(rogue_id, x_forwarded_for: address) }
       let(:rogue_user) { Server.db[:users].where(id: rogue_id) }
+      # A ban outlives its example; a later one that draws the same address would be refused.
+      after { Server.db[:bans].where(user_id: rogue_id).delete }
 
       def ban(as: admin) = post("/users/#{rogue_id}/ban", as: as)
 

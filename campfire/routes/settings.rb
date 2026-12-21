@@ -9,7 +9,6 @@ require_relative "users"
 
 module Campfire
   module SettingsHelpers
-    # The logo, the name and the room setting each come from a form of their own.
     def update_account
       administrator!
       values = form
@@ -21,15 +20,10 @@ module Campfire
       end
       setting = values["account[settings][restrict_room_creation_to_administrators]"].to_s
       Store::Settings.restrict_room_creation(setting == "true" || setting == "1") unless setting.empty?
-      save_logo
+      Store::Settings.touch_account if save_picture("account[logo]", "Account", Store::Settings.account_id, "logo")
       redirect "/account/edit", 303
     end
 
-    def save_logo
-      Store::Settings.touch_account if save_picture("account[logo]", "Account", Store::Settings.account_id, "logo")
-    end
-
-    # The form sends "member", then "administrator" when the box is ticked.
     def change_role(id)
       administrator!
       person = Store::Users.find(id)
@@ -37,8 +31,7 @@ module Campfire
       role = form["user[role]"].to_s
       halt 422, {error: "role"} unless role == "member" || role == "administrator"
 
-      done = Store::Settings.set_role(id, role == "administrator" ? Store::Settings::ADMINISTRATOR : Store::Settings::MEMBER)
-      halt 422, {error: "last_administrator"} unless done
+      Store::Settings.set_role(id, role == "administrator" ? UI::Person::ADMINISTRATOR : UI::Person::MEMBER) or halt 422, {error: "last_administrator"}
 
       redirect "/account/edit", 303
     end
@@ -60,23 +53,19 @@ module Campfire
 
     get("/account") { redirect "/account/edit" }
 
-    # Everyone sees the account and its people. Only administrators change them.
     get "/account/edit" do
       page = new_page("Account settings")
       page.nav = Views.accounts_edit_nav(page: page)
       page.footer = Views.accounts_edit_footer
       include_banned = page.user.administrator?
-      administrators = Store::Settings.administrators(include_banned)
       members = Store::Settings.members(include_banned, 1)
-      next_page = members.length > Store::Settings::PAGE ? 2 : 0
-      show page, Views.accounts_edit(page: page, administrators: administrators, members: members.first(Store::Settings::PAGE), next_page: next_page)
+      show page, Views.accounts_edit(page: page, administrators: Store::Settings.administrators(include_banned),
+        members: members.first(Store::Settings::PAGE), next_page: members.length > Store::Settings::PAGE ? 2 : 0)
     end
 
-    # The next page of members, for the frame at the end of the list.
     get "/account/users" do
       refuse_page_visit
-      number = query["page"].to_s.to_i
-      number = 1 if number < 1
+      number = [query["page"].to_s.to_i, 1].max
       viewer = Store::Users.find(current_user_id)
       members = Store::Settings.members(viewer.administrator?, number)
       rows = +""
@@ -85,8 +74,7 @@ module Campfire
       turbo_streams Views.turbo_stream("replace", "next_page_container", rows)
     end
 
-    patch("/account", max_body: MAX_AVATAR_BODY) { update_account }
-    put("/account", max_body: MAX_AVATAR_BODY) { update_account }
+    update("/account", max_body: MAX_AVATAR_BODY) { update_account }
 
     delete "/account/logo" do
       administrator!
@@ -101,14 +89,13 @@ module Campfire
       redirect "/account/edit", 303
     end
 
-    patch("/account/users/:id(int)") { |id| change_role(id) }
-    put("/account/users/:id(int)") { |id| change_role(id) }
+    update("/account/users/:id(int)") { |id| change_role(id) }
 
     delete "/account/users/:id(int)" do |id|
       administrator!
       person = Store::Users.find(id)
       not_found! if person.nil? || person.bot?
-      halt 422, {error: "last_administrator"} unless Store::Settings.deactivate(id)
+      Store::Settings.deactivate(id) or halt 422, {error: "last_administrator"}
 
       Cable::Live.sessions_ended(id)
       redirect "/account/edit", 303
@@ -116,14 +103,11 @@ module Campfire
 
     get "/account/custom_styles/edit" do
       administrator!
-      page = new_page("Custom styles")
-      page.back = "/account/edit"
-      page.nav = Views.link_back(page.back)
+      page = back_page("Custom styles", "/account/edit")
       show page, Views.accounts_custom_styles_edit(account: page.account)
     end
 
-    patch("/account/custom_styles", max_body: MAX_CUSTOM_STYLES * 2) { update_custom_styles }
-    put("/account/custom_styles", max_body: MAX_CUSTOM_STYLES * 2) { update_custom_styles }
+    update("/account/custom_styles", max_body: MAX_CUSTOM_STYLES * 2) { update_custom_styles }
 
     get "/account/custom_styles.css" do
       content_type "text/css; charset=utf-8"

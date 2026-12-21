@@ -8,7 +8,6 @@ module Campfire
 
     EXCERPT = 200
 
-    # Keys that are wrong are said once at start, and push stays off.
     def read_keys
       SpinWebPush::Vapid.from_env
     rescue ArgumentError
@@ -16,23 +15,17 @@ module Campfire
       nil
     end
 
-    # nil when push is off. Read once: the keys don't change while the server runs.
     VAPID = read_keys
 
     def enabled? = !VAPID.nil?
     def public_key = VAPID.nil? ? "" : VAPID.public_key
+    def excerpt(text) = text.length > EXCERPT ? "#{text[0, EXCERPT - 1]}…" : text
 
-    # The JSON the service worker shows: Rails' WebPush::Notification.
     def notification(title, body, path, badge, room_id, sent_at)
       data = {"path" => path, "badge" => badge}
       data["room_id"] = room_id if room_id > 0
       data["at"] = sent_at if sent_at > 0
       JSON.generate({"title" => title, "options" => {"body" => body, "icon" => "/account/logo", "data" => data}})
-    end
-
-    # Rails' truncate(200, omission: "…").
-    def excerpt(text)
-      text.length > EXCERPT ? "#{text[0, EXCERPT - 1]}…" : text
     end
   end
 end

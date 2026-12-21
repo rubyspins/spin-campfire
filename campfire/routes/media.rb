@@ -21,7 +21,6 @@ module Campfire
 
     def new_avatar(type, etag, body) = Avatar.new(type, etag, %("#{etag}"), body)
 
-    # Rendered avatars by link, kept until the database changes.
     AVATARS = SpinMemo::Cache.new(entries: 64, bytes: 4 * 1024 * 1024) { App::DATA_VERSION.version }
 
     # The event loop skips filters. Only reuse a session the normal GET filter
@@ -54,7 +53,6 @@ module Campfire
       nil
     end
 
-    # The person's picture, else the bot's default or their initials.
     def avatar_for(person)
       return nil if person.nil?
 
@@ -77,18 +75,17 @@ module Campfire
       thumb = Media.variant(attached_blob(id), :thumb)
       not_found! unless Store::Files.on_disk?(thumb)
 
-      set_header "content-disposition", disposition_header("inline", thumb.filename)
+      set_header "content-disposition", SpinStorage.content_disposition("inline", thumb.filename)
       send_blob(thumb, "thumb", ATTACHMENT_CACHING)
     end
 
-    # The original: a type that is safe to show, when asked for, else a download.
     def show_original(id, inline)
       blob = attached_blob(id)
       not_found! unless Store::Files.on_disk?(blob)
 
       safe = Media.inline_allowed?(blob.content_type)
       inline &&= safe
-      set_header "content-disposition", disposition_header(inline ? "inline" : "attachment", blob.filename)
+      set_header "content-disposition", SpinStorage.content_disposition(inline ? "inline" : "attachment", blob.filename)
       send_blob(blob, inline ? "inline" : "download", ATTACHMENT_CACHING, safe ? blob.content_type : "application/octet-stream")
     end
 
@@ -101,7 +98,6 @@ module Campfire
       token.include?("/") || token.include?("%") ? "" : token
     end
 
-    # The file of an attachment in one of the reader's rooms.
     def attached_blob(id)
       attachment = Store::Files.find_attachment(id)
       not_found! if attachment.nil? || !Store::Rooms.member?(current_user_id, attachment.room_id)
@@ -120,12 +116,6 @@ module Campfire
       etag blob_etag(blob, variant)
       res.send_path(type, blob.path)
       nil
-    end
-
-    def disposition_header(kind, filename)
-      clean = Store::Files.sanitize_filename(filename)
-      ascii = clean.gsub(/[^\x20-\x7E]/, "_").gsub(/["\\;]/, "_")
-      "#{kind}; filename=\"#{ascii}\"; filename*=UTF-8''#{Road.query_component(clean)}"
     end
 
     def blob_etag(blob, variant) = Tokens.signature("#{blob.key}:#{blob.checksum}:#{variant}", "etag")
