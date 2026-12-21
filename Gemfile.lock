@@ -13,9 +13,10 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 4d7dcc06a4c71148dd8309837af1f7e06f098598
+  revision: a2644e50209a1480b826300fcb0a66591cdb15e9
+  branch: feat/page-parts-gzip
   specs:
-    spin-road (0.10.0)
+    spin-road (0.11.0)
 
 GIT
   remote: https://github.com/rubyspins/spin-spec.git
@@ -296,7 +297,7 @@ CHECKSUMS
   spin-jobs (0.2.0)
   spin-memo (0.1.0)
   spin-off (0.11.0)
-  spin-road (0.10.0)
+  spin-road (0.11.0)
   spin-spec (0.1.0)
   spin-storage (0.3.0)
   spin-unfurl (0.1.0)
