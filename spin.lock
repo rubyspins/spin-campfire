@@ -9,7 +9,7 @@ requested = "perf/cached-pages-on-loop"
 [lock.spin-off]
 version = "0.11.0"
 git = "https://github.com/rubyspins/spinoff.git"
-ref = "1546e02a80d59e13a2f0e6c654eebd255a12e32b"
+ref = "48a864b367c1abe6d3d3e8ba1cfb3320d8d503df"
 requested = ""
 
 [lock.spin-jobs]
