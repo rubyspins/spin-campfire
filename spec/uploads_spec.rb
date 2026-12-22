@@ -135,9 +135,10 @@ describe "Uploads" do
 
     it "show an avatar as a small WebP, or the person's initials" do
       link = get("/rooms/1", as: ada).body[%r{/users/[^"/]+--\h+/avatar}]
-      with_picture("User", 1, "avatar") { expect(size_of(get_binary(link, as: ada))).to eq(["200", "image/webp", 512, 384]) }
+      # A new picture gets a new address (?v=). The old one may be answered for a second more.
+      with_picture("User", 1, "avatar") { expect(size_of(get_binary("#{link}?v=1", as: ada))).to eq(["200", "image/webp", 512, 384]) }
 
-      initials = get(link, as: ada)
+      initials = get("#{link}?v=2", as: ada)
       expect([initials.code, initials["content-type"]]).to eq(["200", "image/svg+xml"])
       expect(initials.body).to include(">A</text>")
     end

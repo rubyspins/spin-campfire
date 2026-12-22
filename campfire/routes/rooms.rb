@@ -125,9 +125,9 @@ module Campfire
     end
 
     get("/rooms") { redirect "/" }
-    # The pages people open most run on the event loop: a kept page takes less time than the
-    # trip to a pool thread, and building one is a few indexed reads.
-    get("/rooms/:id(int)", on: :loop) { |id| show_room(id, 0) }
+    # On SQLite the pages people open most run on the event loop: a kept page takes less time
+    # than the trip to a pool thread, and building one is a few indexed reads.
+    get("/rooms/:id(int)", on: Store.backend.pages_on) { |id| show_room(id, 0) }
 
     get "/rooms/:id(int)/:at" do |id, at|
       not_found! unless at.match?(/\A@\d{1,18}\z/)
@@ -194,7 +194,7 @@ module Campfire
       delete_room(room)
     end
 
-    get "/users/me/sidebar", on: :loop do
+    get "/users/me/sidebar", on: Store.backend.pages_on do
       cached_page(vary: PAGE_VARY) do
         Store::ReadCache.pinned do
           page = new_page("Campfire")

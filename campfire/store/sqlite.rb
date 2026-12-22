@@ -40,6 +40,9 @@ module Campfire
         Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: write_lock)
       end
 
+      # Reading a local file takes microseconds, so the pages people open most need no thread.
+      def pages_on = :loop
+
       # One writer at a time, so a process has one connection for it, and posts that are waiting
       # anyway share a commit.
       def write(path, _name)

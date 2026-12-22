@@ -72,6 +72,9 @@ module Campfire
       def connect(path) = Spinoff.postgres(path)
       def close = nil
 
+      # A page waits for the server, which must not hold up everyone else.
+      def pages_on = :pool
+
       # Writers work side by side, except those that give the same name.
       def write(_path, name)
         db = Store.db

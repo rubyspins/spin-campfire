@@ -34,13 +34,18 @@ module Campfire
     # The code looks and then writes, so writers that give the same name take turns.
     def write(name = "campfire") = backend.write(path, name) { yield }
 
-    # Makes db this connection while the block runs.
+    # Makes connection this thread's db while the block runs.
     def on(connection)
-      outer = Thread.current[:campfire_db]
-      Thread.current[:campfire_db] = connection
-      yield
-    ensure
-      Thread.current[:campfire_db] = outer
+      id = Road.thread_id
+      own = db
+      return yield if own.equal?(connection)
+
+      @lock.synchronize { @dbs[id] = connection }
+      begin
+        yield
+      ensure
+        @lock.synchronize { @dbs[id] = own }
+      end
     end
 
     def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
@@ -48,9 +53,6 @@ module Campfire
     def ids(dataset, column = :id) = dataset.select_map(column).map(&:to_i)
 
     def db
-      given = Thread.current[:campfire_db]
-      return given if given
-
       id = Road.thread_id
       @lock.synchronize do
         if @pid != Process.pid
