@@ -83,6 +83,7 @@ module Campfire
           yield
         end
       end
+
       def data_version(path) = Spinoff::DataVersion.new { Spinoff.postgres(path) }
       def files_root(_path) = "storage/files"
 
