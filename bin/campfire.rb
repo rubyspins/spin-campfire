@@ -30,5 +30,11 @@ server.cached_get("/assets/") do |request, response|
   !file.include?("%") && Campfire::App::ASSETS.serve_cached(file, request, response)
 end
 server.cached_get("/users/") { |request, response| Campfire::App.cached_avatar(request, response) }
+# Pages kept by cached_page, answered from the event loop. Each lookup repeats its
+# route's access check against one version read; a commit empties the page cache, so a
+# dropped membership or an expired session is refused on the next request.
+server.cached_get("/users/me/sidebar") { |request, response| Campfire::App.cached_reader_page(request, response) }
+server.cached_get("/searches") { |request, response| Campfire::App.cached_reader_page(request, response) }
+server.cached_get("/rooms/") { |request, response| Campfire::App.cached_room_page(request, response) }
 server.every(0.5) { Campfire::Jobs::Webhooks.work }
 server.run

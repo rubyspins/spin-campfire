@@ -15,7 +15,7 @@ All are environment variables. `SECRET_KEY_BASE` is the only one that must be se
 | `DISABLE_SSL` | | `true` when nothing in front handles HTTPS: cookies are `Secure` otherwise |
 | `MAX_ATTACHMENT_SIZE` | `25MB` | As Rails reads it. `0` keeps the default. `MAX_UPLOAD_BYTES`, in bytes, wins over it |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Turn on push notifications |
-| `CAMPFIRE_RESPONSE_CACHE_MB` | `64` | Rendered pages kept by each process. `0` keeps none |
+| `CAMPFIRE_RESPONSE_CACHE_MB` | `64` | Rendered pages kept by each process, and answered from the event loop. `0` keeps none |
 | `DATABASE_PATH` | `storage/db/production.sqlite3` | Outside the container |
 | `STORAGE_PATH` | `files` beside `db` | Outside the container |
 | `PUBLIC_DIR` | `public` | Outside the container |

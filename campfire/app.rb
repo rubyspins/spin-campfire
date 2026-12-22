@@ -17,10 +17,30 @@ module Campfire
     # Reuse a verified GET cookie until the next commit; recheck every second for hourly last_active_at.
     READERS = SpinMemo::Cache.new(entries: 256, bytes: 4096) { App::DATA_VERSION.version }
 
+    # Rooms a verified reader is in, for the event loop. Keyed with the session and the
+    # second, as READERS is, so a dropped membership or an expired session is refused on
+    # the next request: a commit changes the version and empties both.
+    MEMBERSHIPS = SpinMemo::Cache.new(entries: 1024, bytes: 32 * 1024) { App::DATA_VERSION.version }
+
     def reader_key(signed) = "#{Time.now.to_i}:#{signed}"
+    def membership_key(signed, room_id) = "#{Time.now.to_i}:#{room_id}:#{signed}"
 
     def verified_reader?(signed, version)
       !signed.empty? && !READERS.read(reader_key(signed), version).nil?
+    end
+
+    # True only for a reader this second's cache has already seen in this room. The loop
+    # never asks the database: an unseen pair is a miss, and the route answers it.
+    def verified_member?(signed, room_id, version)
+      verified_reader?(signed, version) && MEMBERSHIPS.read(membership_key(signed, room_id), version) == "1"
+    end
+
+    # Called by a route that has just checked membership itself, so the loop can serve
+    # that room's next request without a query.
+    def remember_member(room_id)
+      signed = cookie(SESSION_COOKIE).to_s
+      MEMBERSHIPS.fetch(membership_key(signed, room_id)) { "1" } unless signed.empty?
+      nil
     end
 
     def current_user_id
@@ -41,6 +61,47 @@ module Campfire
     def session_user_id
       token = session["token"].to_s
       token.empty? ? 0 : memo(token) { Store::Users.id_for_session(token) }
+    end
+
+    # The event loop skips filters and the router, so each lookup below checks access
+    # itself against one database-version read and never queries: an unseen reader or
+    # room is a miss, and the route answers it. They pass PAGE_VARY because the key
+    # cached_page built includes those headers.
+
+    # A page any verified reader may see: the sidebar and the search page.
+    def cached_reader_page(request, response)
+      signed = request.cookie(SESSION_COOKIE).to_s
+      return false unless verified_reader?(signed, DATA_VERSION.version)
+
+      router.page_cache.serve_cached(request, response, vary: PAGE_VARY)
+    end
+
+    # A room page or its messages, for a reader a route has already found in that room.
+    def cached_room_page(request, response)
+      room_id = room_page_id(request.path)
+      return false if room_id.zero?
+
+      signed = request.cookie(SESSION_COOKIE).to_s
+      return false unless verified_member?(signed, room_id, DATA_VERSION.version)
+
+      router.page_cache.serve_cached(request, response, vary: PAGE_VARY)
+    end
+
+    # The room id in /rooms/<id> or /rooms/<id>/messages, or 0 for any other path. Only
+    # those two routes keep a page per room; the rest must reach the router.
+    def room_page_id(path)
+      rest = path.delete_prefix("/rooms/")
+      return 0 if rest.equal?(path)
+
+      slash = rest.index("/")
+      unless slash.nil?
+        return 0 unless rest.byteslice(slash, rest.bytesize - slash) == "/messages"
+
+        rest = rest.byteslice(0, slash)
+      end
+      return 0 if rest.empty? || rest.bytesize > 18 || !rest.match?(/\A[1-9][0-9]*\z/)
+
+      rest.to_i
     end
 
     def new_page(title)

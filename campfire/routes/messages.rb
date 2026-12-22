@@ -133,6 +133,7 @@ module Campfire
 
     get "/rooms/:id(int)/messages" do |id|
       not_found! unless Store::Rooms.member?(current_user_id, id)
+      remember_member(id)
       cached_page(etag: true, vary: PAGE_VARY) do
         Store::ReadCache.pinned do |version|
           ids = messages_page_ids(id)

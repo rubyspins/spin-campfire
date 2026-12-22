@@ -21,7 +21,10 @@ module Campfire
     def show_room(id, message_id)
       user_id = current_user_id
       room_not_found unless Store::Rooms.member?(user_id, id)
-      set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
+      remember_member(id)
+      # Only when it changes: an unchanged cookie is one the client already holds, and
+      # a reply with no set-cookie is one the event loop can serve from the page cache.
+      set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000 if cookie(LAST_ROOM).to_s != id.to_s
       cached_page(etag: true, vary: PAGE_VARY) do
         Store::ReadCache.pinned do |version|
           room = Store::Rooms.find_for(user_id, id)
