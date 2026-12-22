@@ -71,6 +71,7 @@ describe "Frontend" do
       eve = sign_in("eve")
       link = get("/rooms/1", as: ada).body[%r{/users/[^"/]+--\h+/avatar}]
       3.times { expect(get(link, as: ada).code).to eq("200") }
+      expect(Server.log).not_to include("cached_get lookup") # the event loop's own lookup failed
       expect(get(link, as: "#{ada}x")["location"]).to eq("/session/new")
       expect(get(link)["location"]).to eq("/session/new")
       delete("/session", as: ada)
