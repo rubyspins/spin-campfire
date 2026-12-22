@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/rubyspins/spin-jobs.git
-  revision: fbb4f3258244bd2e23439481de8a952552a799a4
+  revision: 43e69c23a6085747f8076ef675de16dffad54109
   specs:
     spin-jobs (0.2.0)
       spin-off (>= 0.9.0, < 1)
