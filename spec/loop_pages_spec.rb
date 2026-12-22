@@ -8,6 +8,8 @@ module LoopPages
   EVE = 2
   LOBBY = 1
   PRIVATE = 2
+  ROOM_PAGES = ["/rooms/#{LOBBY}", "/rooms/#{LOBBY}/messages"].freeze
+  READER_PAGES = ["/users/me/sidebar", "/searches"].freeze
 
   class << self
     def app(threads)
@@ -76,7 +78,7 @@ end
     it "serves a warm room page and its messages byte for byte" do
       ada = sign_in_as("ada")
       say(ada, "a line to read")
-      ["/rooms/#{LoopPages::LOBBY}", "/rooms/#{LoopPages::LOBBY}/messages"].each do |path|
+      LoopPages::ROOM_PAGES.each do |path|
         first = request(:Get, path, as: ada)
         expect(first.code).to(eq("200"), first.body)
         again = request(:Get, path, as: ada)
@@ -137,7 +139,7 @@ end
 
     it "serves the sidebar and the search page to a verified reader only" do
       ada = sign_in_as("ada")
-      ["/users/me/sidebar", "/searches"].each do |path|
+      LoopPages::READER_PAGES.each do |path|
         first = request(:Get, path, as: ada)
         expect(first.code).to(eq("200"), first.body)
         again = request(:Get, path, as: ada)
