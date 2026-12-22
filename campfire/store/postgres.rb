@@ -69,20 +69,10 @@ module Campfire
         CREATE OR REPLACE TRIGGER campfire_boost_created AFTER INSERT ON boosts FOR EACH ROW EXECUTE FUNCTION campfire_boost_created();
       SQL
 
-      def connect(path) = Spinoff.postgres(path)
-      def close = nil
+      def connect(path, _write_lock = nil) = Spinoff.postgres(path)
 
       # A page waits for the server, which must not hold up everyone else.
       def pages_on = :pool
-
-      # Writers work side by side, except those that give the same name.
-      def write(_path, name)
-        db = Store.db
-        db.transaction do
-          db.advisory_lock(name)
-          yield
-        end
-      end
 
       def data_version(path) = Spinoff::DataVersion.new { Spinoff.postgres(path) }
       def files_root(_path) = "storage/files"

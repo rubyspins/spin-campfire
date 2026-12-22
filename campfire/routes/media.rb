@@ -21,15 +21,11 @@ module Campfire
 
     def new_avatar(type, etag, body) = Avatar.new(type, etag, %("#{etag}"), body)
 
-    # Avatars are public for 30 minutes (AVATAR_CACHING), and Rails' own image serves them from
-    # its proxy's memory meanwhile. Here the database is asked for changes once a second, not
-    # for each avatar. A new picture has a new address (?v=), so it shows at once.
-    AVATAR_VERSION = SpinMemo::PerSecond.new { |_now| Store::ReadCache.version }
-    AVATARS = SpinMemo::Cache.new(entries: 256, bytes: 4 * 1024 * 1024) { AVATAR_VERSION.value }
-    AVATAR_READERS = SpinMemo::Cache.new(entries: 256, bytes: 256 * 1024) { AVATAR_VERSION.value }
+    AVATARS = SpinMemo::Cache.new(entries: 64, bytes: 4 * 1024 * 1024) { Store::ReadCache.version }
 
-    # The event loop skips filters. Only reuse a session the normal GET filter verified and an
-    # avatar the signed-link route already rendered. Neither lookup populates its cache here.
+    # The event loop skips filters. Only reuse a session the normal GET filter
+    # verified and an avatar the signed-link route already rendered, both checked
+    # against one database-version read. Neither lookup populates its cache here.
     def cached_avatar(request, response)
       token = avatar_token_in(request.path)
       return false if token.empty?
@@ -37,10 +33,10 @@ module Campfire
       signed = request.cookie(Helpers::SESSION_COOKIE).to_s
       return false if signed.empty?
 
-      version = AVATAR_VERSION.value
-      return false if AVATAR_READERS.read(signed, version).nil?
+      version = Store::ReadCache.version
+      return false if READERS.read(reader_key(signed), version).nil?
 
-      avatar = AVATARS.read(avatar_key(token, request.query_string), version)
+      avatar = AVATARS.read(token, version)
       return false unless avatar
 
       avatar.write_avatar(response)
@@ -48,12 +44,8 @@ module Campfire
       true
     end
 
-    def avatar_key(token, query) = "#{token}?#{query}"
-
     def show_avatar(token)
-      signed = cookie(Helpers::SESSION_COOKIE).to_s
-      AVATAR_READERS.fetch(signed) { "1" } unless signed.empty?
-      avatar = AVATARS.fetch(avatar_key(token, req.query_string)) { avatar_for(Store::Users.find(Tokens.avatar_user(token))) }
+      avatar = AVATARS.fetch(token) { avatar_for(Store::Users.find(Tokens.avatar_user(token))) }
       not_found! if avatar.nil?
 
       avatar.write_avatar(res)

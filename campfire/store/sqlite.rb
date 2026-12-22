@@ -31,34 +31,12 @@ module Campfire
         CREATE TRIGGER campfire_boost_created AFTER INSERT ON boosts BEGIN UPDATE messages SET updated_at = NEW.updated_at WHERE id = NEW.message_id; END;
       SQL
 
-      def initialize
-        @lock = Mutex.new
-        @writer = nil
-      end
-
-      def connect(path, write_lock: :file)
+      def connect(path, write_lock = :file)
         Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: write_lock)
       end
 
       # Reading a local file takes microseconds, so the pages people open most need no thread.
       def pages_on = :loop
-
-      # One writer at a time, so a process has one connection for it, and posts that are waiting
-      # anyway share a commit.
-      def write(path, _name)
-        writer(path).transaction { |db| Store.on(db) { yield } }
-      end
-
-      def close = @writer&.close
-
-      def writer(path)
-        @lock.synchronize do
-          current = @writer
-          return current if current && current.path == path
-
-          @writer = Spinoff::SharedWriter.new(path) { connect(path, write_lock: nil) }
-        end
-      end
 
       def data_version(path) = Spinoff::DataVersion.new { Spinoff.sqlite(path, readonly: true) }
 
