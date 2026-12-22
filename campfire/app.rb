@@ -71,9 +71,10 @@ module Campfire
     # A page any verified reader may see: the sidebar and the search page.
     def cached_reader_page(request, response)
       signed = request.cookie(SESSION_COOKIE).to_s
-      return false unless verified_reader?(signed, DATA_VERSION.version)
+      version = DATA_VERSION.version
+      return false unless verified_reader?(signed, version)
 
-      router.page_cache.serve_cached(request, response, vary: PAGE_VARY)
+      router.page_cache.serve_cached(request, response, vary: PAGE_VARY, version: version)
     end
 
     # A room page or its messages, for a reader a route has already found in that room.
@@ -82,9 +83,10 @@ module Campfire
       return false if room_id.zero?
 
       signed = request.cookie(SESSION_COOKIE).to_s
-      return false unless verified_member?(signed, room_id, DATA_VERSION.version)
+      version = DATA_VERSION.version
+      return false unless verified_member?(signed, room_id, version)
 
-      router.page_cache.serve_cached(request, response, vary: PAGE_VARY)
+      router.page_cache.serve_cached(request, response, vary: PAGE_VARY, version: version)
     end
 
     # The room id in /rooms/<id> or /rooms/<id>/messages, or 0 for any other path. Only

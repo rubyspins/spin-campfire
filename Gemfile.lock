@@ -13,7 +13,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 336f5f5d1ab8e252decb6b7ea080696765bded29
+  revision: 016e9280f13d00cf1676f562f8621dca35519b87
   branch: perf/cached-pages-on-loop
   specs:
     spin-road (0.11.0)

@@ -3,13 +3,13 @@
 [lock.spin-road]
 version = "0.11.0"
 git = "https://github.com/rubyspins/spin-road.git"
-ref = "336f5f5d1ab8e252decb6b7ea080696765bded29"
+ref = "016e9280f13d00cf1676f562f8621dca35519b87"
 requested = "perf/cached-pages-on-loop"
 
 [lock.spin-off]
 version = "0.11.0"
 git = "https://github.com/rubyspins/spinoff.git"
-ref = "48a864b367c1abe6d3d3e8ba1cfb3320d8d503df"
+ref = "1546e02a80d59e13a2f0e6c654eebd255a12e32b"
 requested = ""
 
 [lock.spin-jobs]
