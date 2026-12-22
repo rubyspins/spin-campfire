@@ -13,7 +13,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: bcbb42e8c30810019fdfd5452b6f6e7cbb40454a
+  revision: 70969204352ac7cf075b584da5d470ca6376bb8e
   specs:
     spin-road (0.11.0)
 

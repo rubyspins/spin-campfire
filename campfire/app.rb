@@ -133,6 +133,6 @@ module Campfire
       end
     end
 
-    get("/up") { html %(<!DOCTYPE html><html><body style="background-color: green"></body></html>) }
+    get("/up", on: :loop) { html %(<!DOCTYPE html><html><body style="background-color: green"></body></html>) }
   end
 end
