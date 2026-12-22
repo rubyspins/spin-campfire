@@ -34,7 +34,7 @@ module Campfire
       return false if signed.empty?
 
       version = Store::ReadCache.version
-      return false if READERS.read(reader_key(signed), version).nil?
+      return false if Helpers::READERS.read(reader_key(signed), version).nil?
 
       avatar = AVATARS.read(token, version)
       return false unless avatar
