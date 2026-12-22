@@ -1,6 +1,7 @@
 module Campfire
   module Store
-    # Campfire's upstream b48ff19 schema (Rails 2026_12_05_120000); upstream.rb upgrades older DBs.
+    # Campfire's upstream b48ff19 schema (Rails 2026_12_05_120000), as SQLite has it. sqlite.rb and
+    # postgres.rb add what differs: search, triggers and PostgreSQL's names for the types.
     module Schema
       TABLES = <<~'SQL'
         CREATE TABLE IF NOT EXISTS "accounts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "created_at" datetime(6) NOT NULL, "custom_styles" text, "join_code" varchar NOT NULL, "name" varchar NOT NULL, "settings" json, "singleton_guard" integer DEFAULT 0 NOT NULL, "updated_at" datetime(6) NOT NULL);
@@ -26,14 +27,14 @@ module Campfire
         CREATE TABLE IF NOT EXISTS "bans" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "created_at" datetime(6) NOT NULL, "ip_address" varchar NOT NULL, "updated_at" datetime(6) NOT NULL, "user_id" integer NOT NULL, CONSTRAINT "fk_rails_070022cd76" FOREIGN KEY ("user_id") REFERENCES "users" ("id"));
         CREATE INDEX IF NOT EXISTS "index_bans_on_ip_address" ON "bans" ("ip_address");
         CREATE INDEX IF NOT EXISTS "index_bans_on_user_id" ON "bans" ("user_id");
-        CREATE TABLE IF NOT EXISTS "boosts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "booster_id" integer NOT NULL, "content" varchar(16) NOT NULL, "created_at" datetime(6) NOT NULL, "message_id" integer NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_3539c52d73" FOREIGN KEY ("message_id") REFERENCES "messages" ("id"));
-        CREATE INDEX IF NOT EXISTS "index_boosts_on_booster_id" ON "boosts" ("booster_id");
-        CREATE INDEX IF NOT EXISTS "index_boosts_on_message_id" ON "boosts" ("message_id");
         CREATE TABLE IF NOT EXISTS "messages" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "client_message_id" varchar NOT NULL, "created_at" datetime(6) NOT NULL, "creator_id" integer NOT NULL, "room_id" integer NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_a8db0fb63a" FOREIGN KEY ("room_id") REFERENCES "rooms" ("id"), CONSTRAINT "fk_rails_761a2f12b3" FOREIGN KEY ("creator_id") REFERENCES "users" ("id"));
         CREATE INDEX IF NOT EXISTS "index_messages_on_creator_id" ON "messages" ("creator_id");
         CREATE INDEX IF NOT EXISTS "index_messages_on_room_id" ON "messages" ("room_id");
         CREATE INDEX IF NOT EXISTS "index_messages_on_room_id_and_created_at" ON "messages" ("room_id", "created_at");
         CREATE INDEX IF NOT EXISTS "index_messages_on_room_id_and_updated_at" ON "messages" ("room_id", "updated_at");
+        CREATE TABLE IF NOT EXISTS "boosts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "booster_id" integer NOT NULL, "content" varchar(16) NOT NULL, "created_at" datetime(6) NOT NULL, "message_id" integer NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_3539c52d73" FOREIGN KEY ("message_id") REFERENCES "messages" ("id"));
+        CREATE INDEX IF NOT EXISTS "index_boosts_on_booster_id" ON "boosts" ("booster_id");
+        CREATE INDEX IF NOT EXISTS "index_boosts_on_message_id" ON "boosts" ("message_id");
         CREATE TABLE IF NOT EXISTS "custom_emojis" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar NOT NULL, "creator_id" integer, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_3c3cea74ab" FOREIGN KEY ("creator_id") REFERENCES "users" ("id"));
         CREATE INDEX IF NOT EXISTS "index_custom_emojis_on_creator_id" ON "custom_emojis" ("creator_id");
         CREATE UNIQUE INDEX IF NOT EXISTS "index_custom_emojis_on_name" ON "custom_emojis" ("name");
@@ -52,15 +53,8 @@ module Campfire
         CREATE INDEX IF NOT EXISTS "index_sessions_on_user_id" ON "sessions" ("user_id");
         CREATE TABLE IF NOT EXISTS "webhooks" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "url" varchar, "user_id" integer NOT NULL, CONSTRAINT "fk_rails_51bf96d3bc" FOREIGN KEY ("user_id") REFERENCES "users" ("id"));
         CREATE INDEX IF NOT EXISTS "index_webhooks_on_user_id" ON "webhooks" ("user_id");
-        CREATE VIRTUAL TABLE IF NOT EXISTS message_search_index USING fts5 (body, tokenize=porter);
         CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" varchar NOT NULL PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS "ar_internal_metadata" ("key" varchar NOT NULL PRIMARY KEY, "value" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL);
-      SQL
-
-      # Written only for fresh databases so Rails won't rerun migrations against them.
-      MIGRATED = <<~'SQL'
-        INSERT OR IGNORE INTO "schema_migrations" ("version") VALUES ('20231215043540'), ('20231220143106'), ('20240110071740'), ('20240115124901'), ('20240130003150'), ('20240130213001'), ('20240131105830'), ('20240209110503'), ('20250825100957'), ('20250825100958'), ('20250825100959'), ('20251126092013'), ('20251126115722'), ('20251126130131'), ('20251212154340');
-        INSERT OR IGNORE INTO "ar_internal_metadata" ("key", "value", "created_at", "updated_at") VALUES ('environment', 'production', strftime('%Y-%m-%d %H:%M:%f', 'now'), strftime('%Y-%m-%d %H:%M:%f', 'now'));
       SQL
 
       # Extra indexes and cross-worker sign-in rate-limit table.
@@ -69,21 +63,6 @@ module Campfire
         CREATE INDEX IF NOT EXISTS "campfire_messages_by_client_id" ON "messages" ("room_id", "creator_id", "client_message_id");
         CREATE TABLE IF NOT EXISTS "campfire_sign_in_attempts" ("ip_address" varchar PRIMARY KEY NOT NULL, "period" integer NOT NULL, "attempts" integer NOT NULL);
         CREATE INDEX IF NOT EXISTS "campfire_sign_in_attempts_by_period" ON "campfire_sign_in_attempts" ("period");
-      SQL
-
-      # Triggers mirroring Rails callbacks; recreated at boot.
-      TRIGGERS = <<~'SQL'
-        DROP TRIGGER IF EXISTS campfire_message_created; DROP TRIGGER IF EXISTS campfire_message_updated; DROP TRIGGER IF EXISTS campfire_message_deleted; DROP TRIGGER IF EXISTS campfire_boost_created; DROP TRIGGER IF EXISTS campfire_boost_deleted; DROP TRIGGER IF EXISTS campfire_message_deleting; DROP TRIGGER IF EXISTS campfire_room_deleting; DROP TRIGGER IF EXISTS campfire_search_created;
-        CREATE TRIGGER campfire_message_created AFTER INSERT ON messages BEGIN
-          UPDATE rooms SET updated_at = NEW.updated_at WHERE id = NEW.room_id;
-          UPDATE memberships SET unread_at = NEW.created_at, updated_at = NEW.created_at WHERE room_id = NEW.room_id AND involvement != 'invisible' AND user_id != NEW.creator_id AND (connected_at IS NULL OR connected_at < strftime('%Y-%m-%d %H:%M:%f000', NEW.created_at, '-60 seconds'));
-        END;
-        CREATE TRIGGER campfire_message_updated AFTER UPDATE ON messages BEGIN UPDATE rooms SET updated_at = NEW.updated_at WHERE id = NEW.room_id; END;
-        CREATE TRIGGER campfire_message_deleting BEFORE DELETE ON messages BEGIN DELETE FROM boosts WHERE message_id = OLD.id; DELETE FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = OLD.id; DELETE FROM active_storage_attachments WHERE record_type = 'Message' AND record_id = OLD.id; END;
-        CREATE TRIGGER campfire_message_deleted AFTER DELETE ON messages BEGIN DELETE FROM message_search_index WHERE rowid = OLD.id; END;
-        CREATE TRIGGER campfire_room_deleting BEFORE DELETE ON rooms BEGIN DELETE FROM memberships WHERE room_id = OLD.id; DELETE FROM messages WHERE room_id = OLD.id; END;
-        CREATE TRIGGER campfire_search_created AFTER INSERT ON searches BEGIN DELETE FROM searches WHERE user_id = NEW.user_id AND id NOT IN (SELECT id FROM searches WHERE user_id = NEW.user_id ORDER BY updated_at DESC LIMIT 10); END;
-        CREATE TRIGGER campfire_boost_created AFTER INSERT ON boosts BEGIN UPDATE messages SET updated_at = NEW.updated_at WHERE id = NEW.message_id; END;
       SQL
     end
   end

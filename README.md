@@ -26,9 +26,12 @@ Then open http://localhost:3000. The first visit creates the account and its adm
 same `SECRET_KEY_BASE` afterwards: a new one signs everyone out. [docs/running.md](docs/running.md) has
 the settings, HTTPS, push notifications and bots.
 
+It keeps everything in one SQLite file, as Rails Campfire does, or on a PostgreSQL server: set `DATABASE_PATH`
+to its URL ([PostgreSQL](docs/running.md#postgresql)).
+
 ## Build and test
 
-Needs Ruby 4.0, the SQLite, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm`, and for native builds a
+Needs Ruby 4.0, the SQLite, libpq, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm`, and for native builds a
 Spinel checkout at the commit in `deps.env`.
 
 ```sh
@@ -47,7 +50,7 @@ builds from `spin.lock`, which `bin/build` fetches.
 | Path | Holds |
 | --- | --- |
 | `campfire/routes/` | One file per area |
-| `campfire/store/` | Queries, schema and triggers |
+| `campfire/store/` | Queries and the schema. `sqlite.rb` and `postgres.rb` hold what differs: search, triggers and opening |
 | `campfire/jobs/` | Bot webhooks, push and previews, run by the server's jobs process |
 | `campfire/cable/` | Action Cable protocol and channels. Routes tell open pages what changed through `Live` |
 | `campfire/ui/` | What templates read (`models.rb`) and call (`helpers.rb`). No queries |

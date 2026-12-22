@@ -28,9 +28,18 @@ jobs:
     env:
       LANG: en_US.UTF-8
       SPINEL_ROOT: /home/runner/spinel # actions/cache refuses paths with ..
+      POSTGRES: postgres://campfire:campfire@127.0.0.1:5432/campfire
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: campfire
+          POSTGRES_PASSWORD: campfire
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@v6
-      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev libvips-dev ffmpeg poppler-utils
+      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libpq-dev libssl-dev libvips-dev ffmpeg poppler-utils
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
@@ -56,5 +65,7 @@ jobs:
           path: ~/.cache/spin
           key: spin-ubuntu-24.04-${{ hashFiles('deps.env', 'spin.lock') }}
       - run: bin/test cruby
+      - run: CAMPFIRE_TEST_POSTGRES=$POSTGRES JOBS=2 bin/test cruby
       - run: bin/build
       - run: bin/test native
+      - run: CAMPFIRE_TEST_POSTGRES=$POSTGRES JOBS=2 bin/test native

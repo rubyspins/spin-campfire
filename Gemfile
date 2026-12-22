@@ -15,6 +15,7 @@ end
 
 gem "bcrypt", "~> 3.1"
 gem "nokogiri", "~> 1.19"
+gem "pg", "~> 1.5"
 gem "rack", "~> 3.2"
 gem "rqrcode", "~> 3.2"
 gem "ruby-vips", "~> 2.2"

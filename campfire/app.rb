@@ -2,7 +2,6 @@ require "spin_memo"
 require "road/server"
 require "road/session"
 require "road/page_cache"
-require "road/sqlite"
 require_relative "push"
 require_relative "store/accounts"
 require_relative "store/users"
@@ -103,7 +102,7 @@ module Campfire
              "base-uri 'none'; form-action 'self'"
 
     method_override
-    DATA_VERSION = Road::SQLiteVersion.new(Store.path)
+    DATA_VERSION = Store.data_version
     page_cache(megabytes: [ENV.fetch("CAMPFIRE_RESPONSE_CACHE_MB", "64").to_i, 0].max) { DATA_VERSION.version }
     request_ids trust_proxy: :private
     sessions secret: ENV.fetch("SECRET_KEY_BASE"), cookie: Helpers::SESSION_COOKIE, secure: ENV["DISABLE_SSL"] != "true"

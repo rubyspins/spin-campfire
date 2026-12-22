@@ -1,11 +1,11 @@
 require "road"
 require "spin-off"
 require "spin_storage"
-require_relative "schema"
-require_relative "upstream"
+require_relative "postgres"
+require_relative "sqlite"
 
 module Campfire
-  # One SQLite connection per process and thread.
+  # One connection per process and thread, to the SQLite file or PostgreSQL URL in DATABASE_PATH.
   module Store
     extend self
 
@@ -13,16 +13,30 @@ module Campfire
     @dbs = {}
     @lock = Road::Lock.new
     ARG = Spinoff::ARG
+    LIST = Spinoff::LIST
+    SQLITE = SQLite.new
+    POSTGRES = Postgres.new
 
     def path = ENV.fetch("DATABASE_PATH", "storage/db/production.sqlite3")
+    def backend = path.start_with?("postgres://", "postgresql://") ? POSTGRES : SQLITE
+    def prepare = backend.prepare(path)
+
+    # What the caches check: it changes when anyone commits.
+    def data_version = backend.data_version(path)
     def close = @lock.synchronize { @dbs.delete(Road.thread_id)&.close }
     def make_directory(dir) = SpinStorage.make_dir(dir)
-    def write = db.transaction(immediate: true) { yield }
+
+    # The code looks and then writes, so writers that give the same name take turns.
+    def write(name = "campfire")
+      db.transaction(immediate: true) do
+        db.advisory_lock(name)
+        yield
+      end
+    end
+
     def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
     def [](table) = db[table]
     def ids(dataset, column = :id) = dataset.select_map(column).map(&:to_i)
-    def among(column) = Spinoff.lit("#{column} IN (SELECT value FROM json_each(?))", ARG)
-    def id_list(ids) = "[#{ids.map(&:to_i).join(",")}]"
 
     def db
       id = Road.thread_id
@@ -34,19 +48,8 @@ module Campfire
         return @dbs[id] if @dbs.key?(id)
 
         Road.finished_threads(@dbs.keys).each { |gone| @dbs.delete(gone)&.close }
-        @dbs[id] = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: :file)
+        @dbs[id] = backend.connect(path)
       end
-    end
-
-    def prepare
-      make_directory(File.dirname(path))
-      fresh = db[:sqlite_master].where(type: "table", name: "accounts").empty?
-      db.run(Schema::TABLES)
-      db.run(Schema::MIGRATED) if fresh
-      Upstream.upgrade(db)
-      db.run(Schema::INDEXES)
-      db.run(Schema::TRIGGERS)
-      close
     end
   end
 end

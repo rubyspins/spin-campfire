@@ -6,7 +6,7 @@ ARG RUBY_VERSION=4.0.10
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential ca-certificates curl git pkg-config \
-      libsqlite3-dev libssl-dev libvips-dev libyaml-dev libffi-dev zlib1g-dev libgmp-dev \
+      libsqlite3-dev libpq-dev libssl-dev libvips-dev libyaml-dev libffi-dev zlib1g-dev libgmp-dev \
     && rm -rf /var/lib/apt/lists/*
 # The Ruby that ruby/setup-ruby installs on GitHub's Ubuntu 24.04 runners.
 RUN case "$(uname -m)" in x86_64) arch=x64 ;; aarch64) arch=arm64 ;; *) exit 1 ;; esac \
@@ -65,7 +65,7 @@ RUN git init -q /src && git -C /src fetch -q --depth 1 https://github.com/FFmpeg
 FROM docker.io/library/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates libsqlite3-0 libssl3t64 libvips42t64 poppler-utils \
+      ca-certificates libsqlite3-0 libpq5 libssl3t64 libvips42t64 poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /rails
 COPY --from=build /app/build/bin/campfire /rails/bin/campfire

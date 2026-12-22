@@ -16,7 +16,7 @@ All are environment variables. `SECRET_KEY_BASE` is the only one that must be se
 | `MAX_ATTACHMENT_SIZE` | `25MB` | As Rails reads it. `0` keeps the default. `MAX_UPLOAD_BYTES`, in bytes, wins over it |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Turn on push notifications |
 | `CAMPFIRE_RESPONSE_CACHE_MB` | `64` | Rendered pages kept by each process. `0` keeps none |
-| `DATABASE_PATH` | `storage/db/production.sqlite3` | Outside the container |
+| `DATABASE_PATH` | `storage/db/production.sqlite3` | A SQLite file, or a PostgreSQL URL. In the container, the file is always in the volume |
 | `STORAGE_PATH` | `files` beside `db` | Outside the container |
 | `PUBLIC_DIR` | `public` | Outside the container |
 
@@ -29,6 +29,12 @@ SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 THREADS=4 SPINEL_FIBER_STACK=1
 One more process runs jobs: bots' webhooks, push notifications, and stills for videos (with `ffmpeg`) and
 PDFs (with `pdftoppm`). Jobs wait in the database, so they survive a restart. Without those two programs a
 video has no still and a PDF is a link.
+
+## PostgreSQL
+
+Set `DATABASE_PATH` to `postgres://user:password@host/campfire`. The first start makes the tables. Each process
+keeps a connection per thread and one more for its caches. Uploads stay in `STORAGE_PATH`.
+A Rails Campfire's SQLite database can't be moved over yet, and Rails can't open this one.
 
 ## HTTPS
 

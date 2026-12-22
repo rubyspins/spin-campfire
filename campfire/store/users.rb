@@ -104,7 +104,7 @@ module Campfire
       end
 
       def matching(text, room_id)
-        people = by_name.where("INSTR(LOWER(name), LOWER(?)) > 0", text).limit(SUGGESTED)
+        people = by_name.where(Spinoff.ilike(:name, "%#{Spinoff.escape_like(text)}%")).limit(SUGGESTED)
         people = people.where(id: Store[:memberships].where(room_id: room_id).select(:user_id)) if room_id > 0
         people.all.map { |row| UI::Person.from(row) }
       end
