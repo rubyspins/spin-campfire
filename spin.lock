@@ -9,13 +9,13 @@ requested = ""
 [lock.spin-off]
 version = "0.11.0"
 git = "https://github.com/rubyspins/spinoff.git"
-ref = "76d569c0523c6796fca358452aced129a4abd56d"
+ref = "39014ad38a4d02a26394eb6d0bc5a6726a0303a7"
 requested = ""
 
 [lock.spin-jobs]
 version = "0.0.0"
 git = "https://github.com/rubyspins/spin-jobs.git"
-ref = "fbb4f3258244bd2e23439481de8a952552a799a4"
+ref = "43e69c23a6085747f8076ef675de16dffad54109"
 requested = ""
 
 [lock.spin-storage]

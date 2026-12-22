@@ -6,7 +6,7 @@ source "https://rubygems.org"
 group :spin do
   gem "spin-jobs", github: "rubyspins/spin-jobs"
   gem "spin-memo", github: "rubyspins/spin-memo"
-  gem "spin-off", github: "rubyspins/spinoff", branch: "feat/connections"
+  gem "spin-off", github: "rubyspins/spinoff"
   gem "spin-road", github: "rubyspins/spin-road"
   gem "spin-storage", github: "rubyspins/spin-storage"
   gem "spin-unfurl", github: "rubyspins/spin-unfurl"
