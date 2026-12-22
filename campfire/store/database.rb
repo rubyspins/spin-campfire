@@ -23,15 +23,24 @@ module Campfire
 
     # What the caches check: it changes when anyone commits.
     def data_version = backend.data_version(path)
-    def close = @lock.synchronize { @dbs.delete(Road.thread_id)&.close }
+
+    def close
+      @lock.synchronize { @dbs.delete(Road.thread_id)&.close }
+      backend.close
+    end
+
     def make_directory(dir) = SpinStorage.make_dir(dir)
 
     # The code looks and then writes, so writers that give the same name take turns.
-    def write(name = "campfire")
-      db.transaction(immediate: true) do
-        db.advisory_lock(name)
-        yield
-      end
+    def write(name = "campfire") = backend.write(path, name) { yield }
+
+    # Makes db this connection while the block runs.
+    def on(connection)
+      outer = Thread.current[:campfire_db]
+      Thread.current[:campfire_db] = connection
+      yield
+    ensure
+      Thread.current[:campfire_db] = outer
     end
 
     def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
@@ -39,6 +48,9 @@ module Campfire
     def ids(dataset, column = :id) = dataset.select_map(column).map(&:to_i)
 
     def db
+      given = Thread.current[:campfire_db]
+      return given if given
+
       id = Road.thread_id
       @lock.synchronize do
         if @pid != Process.pid

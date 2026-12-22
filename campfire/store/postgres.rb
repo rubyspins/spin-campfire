@@ -70,6 +70,16 @@ module Campfire
       SQL
 
       def connect(path) = Spinoff.postgres(path)
+      def close = nil
+
+      # Writers work side by side, except those that give the same name.
+      def write(_path, name)
+        db = Store.db
+        db.transaction do
+          db.advisory_lock(name)
+          yield
+        end
+      end
       def data_version(path) = Spinoff::DataVersion.new { Spinoff.postgres(path) }
       def files_root(_path) = "storage/files"
 
