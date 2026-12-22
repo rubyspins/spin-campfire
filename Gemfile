@@ -4,9 +4,9 @@ source "https://rubygems.org"
 
 # Pinned to the same commits in spin.lock: bin/lint compares them.
 group :spin do
-  gem "spin-jobs", github: "rubyspins/spin-jobs", branch: "experiment/postgres"
+  gem "spin-jobs", github: "rubyspins/spin-jobs"
   gem "spin-memo", github: "rubyspins/spin-memo"
-  gem "spin-off", github: "rubyspins/spinoff", branch: "docs/datasets-over-raw-sql"
+  gem "spin-off", github: "rubyspins/spinoff"
   gem "spin-road", github: "rubyspins/spin-road"
   gem "spin-storage", github: "rubyspins/spin-storage"
   gem "spin-unfurl", github: "rubyspins/spin-unfurl"

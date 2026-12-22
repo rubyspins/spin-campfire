@@ -1,10 +1,9 @@
 GIT
   remote: https://github.com/rubyspins/spin-jobs.git
-  revision: 8bb866143b0cb5ef5eed1043eeaede9c390838b2
-  branch: experiment/postgres
+  revision: fbb4f3258244bd2e23439481de8a952552a799a4
   specs:
     spin-jobs (0.2.0)
-      spin-off (>= 0.8.1, < 1)
+      spin-off (>= 0.9.0, < 1)
 
 GIT
   remote: https://github.com/rubyspins/spin-memo.git
@@ -45,8 +44,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 693e159e1b453c15fbc7962339e37028ceccba80
-  branch: docs/datasets-over-raw-sql
+  revision: 16867c4d5ccaa4df4c87e36688089da14eadec05
   specs:
     spin-off (0.11.0)
       sqlite3 (>= 2.0)
