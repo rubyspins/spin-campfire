@@ -24,7 +24,7 @@ module Campfire
     # Avatars are public for 30 minutes (AVATAR_CACHING), and Rails' own image serves them from
     # its proxy's memory meanwhile. Here the database is asked for changes once a second, not
     # for each avatar. A new picture has a new address (?v=), so it shows at once.
-    AVATAR_VERSION = SpinMemo::PerSecond.new { |_now| App::DATA_VERSION.version }
+    AVATAR_VERSION = SpinMemo::PerSecond.new { |_now| Store::ReadCache.version }
     AVATARS = SpinMemo::Cache.new(entries: 256, bytes: 4 * 1024 * 1024) { AVATAR_VERSION.value }
     AVATAR_READERS = SpinMemo::Cache.new(entries: 256, bytes: 256 * 1024) { AVATAR_VERSION.value }
 

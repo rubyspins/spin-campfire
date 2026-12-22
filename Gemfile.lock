@@ -13,8 +13,8 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: e072f216db8c854bbf55767d9ae935c200475122
-  branch: fix/even-workers
+  revision: f63f3db1204fa5c63205e7f078b88384ec65c1f4
+  branch: feat/cached-page-version
   specs:
     spin-road (0.11.0)
 

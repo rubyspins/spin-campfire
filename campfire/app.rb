@@ -14,13 +14,13 @@ module Campfire
   module Helpers
     SESSION_COOKIE = "session_token"
     # Reuse a verified GET cookie until the next commit; recheck every second for hourly last_active_at.
-    READERS = SpinMemo::Cache.new(entries: 256, bytes: 4096) { App::DATA_VERSION.version }
+    READERS = SpinMemo::Cache.new(entries: 256, bytes: 4096) { Store::ReadCache.version }
 
     def reader_key(signed) = "#{Time.now.to_i}:#{signed}"
 
-    def verified_reader?(signed, version)
-      !signed.empty? && !READERS.read(reader_key(signed), version).nil?
-    end
+    # The database's version when this request first asked. Its checks and its page all go by
+    # that one, so a page that is kept costs one look at the database.
+    def seen_version = memo(:seen_version) { Store::ReadCache.version }
 
     def current_user_id
       return session_user_id unless request_method == "GET"
@@ -29,12 +29,18 @@ module Campfire
         signed = cookie(SESSION_COOKIE).to_s
         next 0 if signed.empty?
 
-        reader = READERS.fetch(reader_key(signed)) do
+        key = reader_key(signed)
+        reader = READERS.read(key, seen_version) || READERS.fetch(key) do
           id = session_user_id
           id.to_s if id.positive?
         end
         reader.to_i
       end
+    end
+
+    def member?(room_id)
+      user_id = current_user_id
+      Store::ReadCache.fetch("m:#{user_id}:#{room_id}", seen_version) { Store::Rooms.member?(user_id, room_id) }
     end
 
     def session_user_id
@@ -102,8 +108,7 @@ module Campfire
              "base-uri 'none'; form-action 'self'"
 
     method_override
-    DATA_VERSION = Store.data_version
-    page_cache(megabytes: [ENV.fetch("CAMPFIRE_RESPONSE_CACHE_MB", "64").to_i, 0].max) { DATA_VERSION.version }
+    page_cache(megabytes: [ENV.fetch("CAMPFIRE_RESPONSE_CACHE_MB", "64").to_i, 0].max) { Store::ReadCache.version }
     request_ids trust_proxy: :private
     sessions secret: ENV.fetch("SECRET_KEY_BASE"), cookie: Helpers::SESSION_COOKIE, secure: ENV["DISABLE_SSL"] != "true"
     default_headers "x-content-type-options" => "nosniff", "x-frame-options" => "DENY", "referrer-policy" => "same-origin",

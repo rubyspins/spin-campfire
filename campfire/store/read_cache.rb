@@ -34,8 +34,8 @@ module Campfire
         Thread.current[:campfire_read_version] = previous
       end
 
-      def fetch(key)
-        before = Thread.current[:campfire_read_version] || version
+      # before: the version the caller has read, when it is not in pinned.
+      def fetch(key, before = Thread.current[:campfire_read_version] || version)
         found = read(key, before)
         return found unless found.equal?(MISS)
 

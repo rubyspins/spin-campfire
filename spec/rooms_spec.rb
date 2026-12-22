@@ -193,6 +193,22 @@ describe "Rooms" do
       expect(get("/rooms/#{alone}", as: eve).code).to eq("302")
     end
 
+    # Checks and pages are kept until someone commits, in each worker, so ask often enough to reach
+    # them all while they are warm, then again after the change.
+    it "refuses a warm page on the next request after leaving, and after signing out" do
+      id = create("closeds", "Warm", 1, 2)
+      paths = ["/rooms/#{id}", "/rooms/#{id}/messages"]
+      say(id, "<p>hello</p>", as: ada)
+      paths.each { |path| 12.times { expect(get(path, as: eve).code).to(eq("200"), path) } }
+      Server.db[:memberships].where(room_id: id, user_id: 2).delete
+      expect(Array.new(6) { get(paths[0], as: eve).code }.uniq).to eq(["302"])
+      expect(Array.new(6) { get(paths[1], as: eve).code }.uniq).to eq(["404"])
+
+      paths.each { |path| 12.times { expect(get(path, as: ada).code).to(eq("200"), path) } }
+      Server.db[:sessions].where(user_id: 1).delete
+      paths.each { |path| expect(Array.new(6) { URI(get(path, as: ada)["location"].to_s).path }.uniq).to(eq(["/session/new"]), path) }
+    end
+
     it "takes the room from a removed member at once" do
       room = create("closeds", "Shrinking", 2)
       expect(get("/rooms/#{room}", as: eve).code).to eq("200")
