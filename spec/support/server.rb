@@ -2,7 +2,9 @@ require "bcrypt"
 require "fileutils"
 require "net/http"
 require "socket"
+require "securerandom"
 require "spin-off"
+require "spinoff/postgres"
 require "tmpdir"
 
 # One app process with two workers and a seeded database, shared by every test file.
@@ -13,21 +15,33 @@ module Server
   NOW = "2026-01-01 00:00:00.000000"
   JOIN_CODE = "join-test-code"
 
+  # A PostgreSQL server the tests may create databases on, one for each app.
+  POSTGRES = ENV.fetch("CAMPFIRE_PG_URL", "postgres://campfire:campfire@127.0.0.1:55440/campfire")
+
+  def self.admin(sql)
+    db = Spinoff.postgres(POSTGRES)
+    db.run(sql)
+  ensure
+    db&.close
+  end
+
   # Another app process on an empty database, for the first run.
   class Fresh
     attr_reader :port, :pid, :db, :db_path, :storage_dir
 
     def initialize(**env)
       @dir = Dir.mktmpdir("campfire")
+      @name = "campfire_test_#{SecureRandom.hex(6)}"
+      Server.admin("CREATE DATABASE #{@name}")
       @storage_dir = "#{@dir}/files"
       @port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
-      env = {"DATABASE_PATH" => "#{@dir}/campfire.sqlite3", "STORAGE_PATH" => @storage_dir, "SECRET_KEY_BASE" => "s" * 64,
+      env = {"DATABASE_PATH" => POSTGRES.sub(%r{/[^/]*\z}, "/#{@name}"), "STORAGE_PATH" => @storage_dir, "SECRET_KEY_BASE" => "s" * 64,
              "PORT" => @port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "2", "THREADS" => "4",
              "SPINEL_FIBER_STACK" => "1M"}.merge(env)
       @log = {out: ["#{@dir}/log", "a"], err: %i[child out], chdir: ROOT}
       system(env, "#{ROOT}/#{COMMAND}", "migrate", **@log) or abort "migrate failed:\n#{log}"
       @db_path = env["DATABASE_PATH"]
-      @db = Spinoff.sqlite(@db_path, busy_timeout: 5000)
+      @db = Spinoff.postgres(@db_path)
       @env = env
     end
 
@@ -41,6 +55,7 @@ module Server
       Process.kill("TERM", @pid)
       Process.wait(@pid)
       @db.close
+      Server.admin("DROP DATABASE #{@name} WITH (FORCE)")
       FileUtils.rm_rf(@dir)
     end
 
@@ -82,6 +97,7 @@ module Server
       [[1, "Private", "Rooms::Closed"], [2, "Lobby", "Rooms::Open"]].each do |id, name, type|
         insert(:rooms, id: id, name: name, type: type, creator_id: 1)
       end
+      %i[users rooms].each { |table| db.reset_primary_key_sequence(table) }
       [[1, 1], [2, 1], [2, 2]].each { |room, user| insert(:memberships, room_id: room, user_id: user) }
       insert(:accounts, name: "Campfire", join_code: JOIN_CODE)
     end

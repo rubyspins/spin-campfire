@@ -34,10 +34,10 @@ module Campfire
       )
       ACQUAINTANCES = ACQUAINTED.query
       STRANGERS = Spinoff.from(:users).where(status: 0).exclude(id: ARG).exclude(id: ACQUAINTED).order(:created_at, :id).limit(FACES).query
-      PEOPLE = Spinoff.from(:users).join(:memberships, user_id: :id).where(Store.among("memberships.room_id"))
+      PEOPLE = Spinoff.from(:users).join(:memberships, user_id: :id).where(memberships: {room_id: LIST})
         .order(memberships: %i[room_id user_id]).select(memberships: :room_id, users: :*).query
       DIRECT_OF = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(rooms: {type: DIRECT}).group(rooms: :id)
-        .having("COUNT(*) = ?", ARG).having("SUM(memberships.user_id IN (SELECT value FROM json_each(?))) = ?", ARG, ARG)
+        .having("COUNT(*) = ?", ARG).having("COUNT(*) FILTER (WHERE memberships.user_id = ANY(?)) = ?", ARG, ARG)
         .order(rooms: :id).select(rooms: :id).query
 
       def find_for(user_id, room_id) = ReadCache.fetch("rf:#{user_id}:#{room_id}") { load_all(MY_ROOM.all(Store.db, user_id, room_id)).first }
@@ -50,7 +50,7 @@ module Campfire
       def directs(user_id) = ReadCache.fetch("rd:#{user_id}") { load_all(DIRECTS.all(Store.db, user_id)) }
       def member_ids(room_id) = Store.ids(Store[:memberships].where(room_id: room_id).order(:user_id), :user_id)
       def active_ids = Store.ids(Store[:users].where(status: 0).order(:id))
-      def direct_id(user_ids) = DIRECT_OF.get(Store.db, user_ids.length, Store.id_list(user_ids), user_ids.length).to_i
+      def direct_id(user_ids) = DIRECT_OF.get(Store.db, user_ids.length, user_ids, user_ids.length).to_i
 
       def involvement(token, room_id)
         row = INVOLVEMENT.first(Store.db, token, room_id)
@@ -71,7 +71,7 @@ module Campfire
 
       def users_by_room(room_ids)
         users = {}
-        PEOPLE.each(Store.db, Store.id_list(room_ids)) { |row| (users[row["room_id"].to_i] ||= []) << person_from(row) } unless room_ids.empty?
+        PEOPLE.each(Store.db, room_ids) { |row| (users[row["room_id"].to_i] ||= []) << person_from(row) } unless room_ids.empty?
         users
       end
 

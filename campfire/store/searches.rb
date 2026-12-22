@@ -11,11 +11,11 @@ module Campfire
 
       MAX_WORDS = 32
       FOUND_IDS = Spinoff.from(:message_search_index).join(:messages, id: :rowid).join(:memberships, room_id: :room_id)
-        .where(memberships: {user_id: ARG}).where("message_search_index.body MATCH ?", ARG)
+        .where(memberships: {user_id: ARG}).where("message_search_index.terms @@ plainto_tsquery('campfire', ?)", ARG)
         .reverse_order(message_search_index: :rowid).limit(100).select(message_search_index: :rowid).query
 
       def words(query) = query.scan(/[[:word:]]+/).first(MAX_WORDS)
-      def match_terms(query) = words(query).map { |word| %("#{word}") }.join(" ")
+      def match_terms(query) = words(query).join(" ")
       def clear(user_id) = Store[:searches].where(user_id: user_id).delete
 
       def recent(user_id)

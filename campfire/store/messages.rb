@@ -28,7 +28,7 @@ module Campfire
       CREATED = FORWARD.where("messages.created_at > ?", ARG).query
       UPDATED = BACK.where("messages.updated_at > ? AND messages.created_at <= ?", ARG, ARG).query
       RETRY = Spinoff.from(:messages).where(room_id: ARG, creator_id: ARG, client_message_id: ARG).select(:id).query
-      BY_IDS = FULL.where(Store.among("messages.id")).query
+      BY_IDS = FULL.where(messages: {id: LIST}).query
       ROOM_IDS = Spinoff.from(:messages).where(room_id: ARG).select(:id)
       LAST_IDS = ROOM_IDS.reverse_order(:created_at, :id).limit(PAGE).query
       BEFORE_IDS = ROOM_IDS.where("(created_at, id) < (?, ?)", ARG, ARG).reverse_order(:created_at, :id).limit(PAGE).query
@@ -39,7 +39,7 @@ module Campfire
 
       def find(id) = MessageRows.present(BY_ID.all(Store.db, id)).first
       def find_for(user_id, id) = MessageRows.present(READABLE.all(Store.db, id, user_id)).first
-      def by_ids(ids) = ids.empty? ? {} : MessageRows.present(BY_IDS.all(Store.db, Store.id_list(ids))).to_h { |msg| [msg.id, msg] }
+      def by_ids(ids) = ids.empty? ? {} : MessageRows.present(BY_IDS.all(Store.db, ids)).to_h { |msg| [msg.id, msg] }
       def last_page(room_id) = MessageRows.present(LAST.all(Store.db, room_id).reverse)
       def before(message) = MessageRows.present(rows_before(message))
       def after(message) = MessageRows.present(rows_after(message))
@@ -138,7 +138,7 @@ module Campfire
       private
 
       def once(room_id, creator_id, client_message_id)
-        Store.write do
+        Store.write("#{room_id}:#{creator_id}:#{client_message_id}") do
           existing_id = RETRY.get(Store.db, room_id, creator_id, client_message_id)
           existing_id.nil? ? yield(Store.now) : Posted.new(existing_id.to_i, false, "", nil)
         end

@@ -10,17 +10,17 @@ module Campfire
     module MessageRows
       extend self
 
-      BOOSTS = Spinoff.from(:boosts).where(Store.among("message_id")).order(:created_at, :id).select(:id, :message_id, :booster_id, :content).query
-      THESE = Spinoff.from(:messages).where(Store.among("id"))
+      BOOSTS = Spinoff.from(:boosts).where(message_id: LIST).order(:created_at, :id).select(:id, :message_id, :booster_id, :content).query
+      THESE = Spinoff.from(:messages).where(id: LIST)
       PEOPLE = Spinoff.from(:users).where(
-        id: THESE.select(:creator_id).union(Spinoff.from(:boosts).where(Store.among("message_id")).select(:booster_id))
+        id: THESE.select(:creator_id).union(Spinoff.from(:boosts).where(message_id: LIST).select(:booster_id))
       ).query
       ROOMS = Spinoff.from(:rooms).where(id: THESE.select(:room_id)).query
 
       def present(rows)
         return [] if rows.empty?
 
-        ids = Store.id_list(rows.map { |row| row["id"] })
+        ids = rows.map { |row| row["id"].to_i }
         people = people_of(ids)
         rooms = Rooms.load_all(ROOMS.all(Store.db, ids)).to_h { |room| [room.id, room] }
         messages = rows.map { |row| message(row, people, rooms) }

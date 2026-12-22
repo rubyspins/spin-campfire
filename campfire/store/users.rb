@@ -23,6 +23,7 @@ module Campfire
       HASHING = Mutex.new
       SIGN_IN_LIMIT = 10
       SIGN_IN_PERIOD = 180
+      TRIED = Spinoff[Spinoff.qualify(:campfire_sign_in_attempts, :attempts)]
       SUGGESTED = 20
       BANS = Spinoff.from(:bans).where(ip_address: ARG).query
       BY_ID = Spinoff.from(:users).where(id: ARG).query
@@ -67,7 +68,7 @@ module Campfire
         attempts = Store.write do
           tries = Store[:campfire_sign_in_attempts]
           tries.where(Spinoff[:period] < period).delete
-          tries.insert_conflict(target: [:ip_address], update: {attempts: Spinoff[:attempts] + 1}).insert(ip_address: ip, period: period, attempts: 1)
+          tries.insert_conflict(target: [:ip_address], update: {attempts: TRIED + 1}).insert(ip_address: ip, period: period, attempts: 1)
           tries.where(ip_address: ip).get(:attempts).to_i
         end
         attempts > SIGN_IN_LIMIT
@@ -104,7 +105,7 @@ module Campfire
       end
 
       def matching(text, room_id)
-        people = by_name.where("INSTR(LOWER(name), LOWER(?)) > 0", text).limit(SUGGESTED)
+        people = by_name.where("strpos(LOWER(name), LOWER(?)) > 0", text).limit(SUGGESTED)
         people = people.where(id: Store[:memberships].where(room_id: room_id).select(:user_id)) if room_id > 0
         people.all.map { |row| UI::Person.from(row) }
       end

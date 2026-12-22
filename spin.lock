@@ -9,14 +9,14 @@ requested = ""
 [lock.spin-off]
 version = "0.11.0"
 git = "https://github.com/rubyspins/spinoff.git"
-ref = "48a864b367c1abe6d3d3e8ba1cfb3320d8d503df"
-requested = ""
+ref = "ffdec259d32c1cca7bd2f4339d4b522c6ef20514"
+requested = "docs/datasets-over-raw-sql"
 
 [lock.spin-jobs]
 version = "0.0.0"
 git = "https://github.com/rubyspins/spin-jobs.git"
-ref = "94e8c89c042e89c8f228ecb77b0d691e46ef86ec"
-requested = ""
+ref = "8bb866143b0cb5ef5eed1043eeaede9c390838b2"
+requested = "experiment/postgres"
 
 [lock.spin-storage]
 version = "0.3.0"

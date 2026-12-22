@@ -1,11 +1,11 @@
 require "road"
 require "spin-off"
+require "spinoff/postgres"
 require "spin_storage"
 require_relative "schema"
-require_relative "upstream"
 
 module Campfire
-  # One SQLite connection per process and thread.
+  # One PostgreSQL connection per process and thread.
   module Store
     extend self
 
@@ -13,16 +13,24 @@ module Campfire
     @dbs = {}
     @lock = Road::Lock.new
     ARG = Spinoff::ARG
+    LIST = Spinoff::LIST
 
-    def path = ENV.fetch("DATABASE_PATH", "storage/db/production.sqlite3")
+    def path = ENV.fetch("DATABASE_PATH", "postgres://localhost/campfire")
     def close = @lock.synchronize { @dbs.delete(Road.thread_id)&.close }
     def make_directory(dir) = SpinStorage.make_dir(dir)
-    def write = db.transaction(immediate: true) { yield }
+
+    # SQLite lets one writer in at a time and the code relies on it: it looks, then writes. Here
+    # writers that give the same name take turns.
+    def write(name = "campfire")
+      db.transaction do
+        db.single_value("SELECT pg_advisory_xact_lock(hashtext(?))", [name])
+        yield
+      end
+    end
+
     def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
     def [](table) = db[table]
     def ids(dataset, column = :id) = dataset.select_map(column).map(&:to_i)
-    def among(column) = Spinoff.lit("#{column} IN (SELECT value FROM json_each(?))", ARG)
-    def id_list(ids) = "[#{ids.map(&:to_i).join(",")}]"
 
     def db
       id = Road.thread_id
@@ -34,19 +42,39 @@ module Campfire
         return @dbs[id] if @dbs.key?(id)
 
         Road.finished_threads(@dbs.keys).each { |gone| @dbs.delete(gone)&.close }
-        @dbs[id] = Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: :file)
+        @dbs[id] = Spinoff.postgres(path)
       end
     end
 
+    # The migrator and the app may start together, so they take turns.
     def prepare
-      make_directory(File.dirname(path))
-      fresh = db[:sqlite_master].where(type: "table", name: "accounts").empty?
-      db.run(Schema::TABLES)
-      db.run(Schema::MIGRATED) if fresh
-      Upstream.upgrade(db)
-      db.run(Schema::INDEXES)
-      db.run(Schema::TRIGGERS)
+      write do
+        db.run(Schema::SEARCH)
+        db.run(Schema::TABLES)
+        db.run(Schema::INDEXES)
+        db.run(Schema::TRIGGERS)
+      end
       close
+    end
+  end
+
+  # An Integer that changes with every commit, for the caches. PostgreSQL's snapshot names the
+  # transactions a new query would see, so two equal ones see the same rows.
+  class DataVersion
+    def initialize
+      @lock = Road::Lock.new
+      @db = nil
+      @pid = 0
+    end
+
+    def version
+      @lock.synchronize do
+        if @pid != Process.pid
+          @db = Spinoff.postgres(Store.path)
+          @pid = Process.pid
+        end
+        @db.single_value("SELECT pg_current_snapshot()::text", []).hash
+      end
     end
   end
 end

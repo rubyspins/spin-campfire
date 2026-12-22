@@ -27,8 +27,7 @@ module Campfire
         configured = ENV["STORAGE_PATH"].to_s
         return configured unless configured.empty?
 
-        db_dir = File.dirname(Store.path)
-        File.join(File.basename(db_dir) == "db" ? File.dirname(db_dir) : db_dir, "files")
+        "storage/files"
       end
 
       def new_key = SecureRandom.hex(14)
@@ -118,8 +117,8 @@ module Campfire
         .join(:active_storage_attachments, record_id: :id, record_type: Spinoff.lit("'ActiveStorage::VariantRecord'"), name: Spinoff.lit("'image'"))
         .where(active_storage_variant_records: {variation_digest: ARG})
       VARIANT = VARIANTS.join(:active_storage_blobs, id: :blob_id).where(active_storage_variant_records: {blob_id: ARG}).select(BLOB).query
-      HAVE_VARIANT = VARIANTS.where(Store.among("active_storage_variant_records.blob_id")).select(active_storage_variant_records: :blob_id).query
-      OF_MESSAGES = IN_MESSAGES.where(Store.among("active_storage_attachments.record_id"))
+      HAVE_VARIANT = VARIANTS.where(active_storage_variant_records: {blob_id: LIST}).select(active_storage_variant_records: :blob_id).query
+      OF_MESSAGES = IN_MESSAGES.where(active_storage_attachments: {record_id: LIST})
         .select({active_storage_attachments: {id: :attachment_id, record_id: :message_id}}, BLOB).query
 
       def find_attachment(id)
@@ -150,7 +149,7 @@ module Campfire
       def attachments_for_messages(id_list) = OF_MESSAGES.all(Store.db, id_list)
 
       def with_variant(blob_ids, digest)
-        blob_ids.empty? ? [] : HAVE_VARIANT.select_map(Store.db, digest, Store.id_list(blob_ids)).map(&:to_i)
+        blob_ids.empty? ? [] : HAVE_VARIANT.select_map(Store.db, digest, blob_ids.map(&:to_i)).map(&:to_i)
       end
 
       def blob_ids_for_messages(ids)

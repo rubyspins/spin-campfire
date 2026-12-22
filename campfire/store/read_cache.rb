@@ -1,9 +1,8 @@
-require "road/sqlite"
 require_relative "database"
 
 module Campfire
   module Store
-    # Process-local bounded read cache emptied whenever SQLite's data_version moves.
+    # Process-local bounded read cache emptied whenever anyone commits.
     module ReadCache
       extend self
 
@@ -21,7 +20,7 @@ module Campfire
         current = Store.path
         source = @lock.synchronize do
           reset(current) if @pid != Process.pid || @path != current
-          @source ||= Road::SQLiteVersion.new(current)
+          @source ||= DataVersion.new
         end
         source.version
       end

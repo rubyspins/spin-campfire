@@ -26,7 +26,7 @@ module Campfire
 
       def reset = Store[:memberships].exclude(connections: 0, connected_at: nil).update(connections: 0, connected_at: nil)
       def seat(user_id, room_id) = Store[:memberships].where(user_id: user_id, room_id: room_id)
-      def counted(count, least) = Spinoff.case({(Spinoff[:connected_at] >= cutoff) => Spinoff.function(:max, count, least)}, least)
+      def counted(count, least) = Spinoff.case({(Spinoff[:connected_at] >= cutoff) => Spinoff.function(:greatest, count, least)}, least)
       def cutoff = (Time.now.utc - SECONDS).strftime("%Y-%m-%d %H:%M:%S.%6N")
     end
   end
