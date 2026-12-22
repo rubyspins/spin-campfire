@@ -21,7 +21,7 @@ module Campfire
 
     def new_avatar(type, etag, body) = Avatar.new(type, etag, %("#{etag}"), body)
 
-    AVATARS = SpinMemo::Cache.new(entries: 64, bytes: 4 * 1024 * 1024) { App::DATA_VERSION.version }
+    AVATARS = SpinMemo::Cache.new(entries: 64, bytes: 4 * 1024 * 1024) { Store::ReadCache.version }
 
     # The event loop skips filters. Only reuse a session the normal GET filter
     # verified and an avatar the signed-link route already rendered, both checked
@@ -33,8 +33,8 @@ module Campfire
       signed = request.cookie(Helpers::SESSION_COOKIE).to_s
       return false if signed.empty?
 
-      version = App::DATA_VERSION.version
-      return false unless verified_reader?(signed, version)
+      version = Store::ReadCache.version
+      return false if READERS.read(reader_key(signed), version).nil?
 
       avatar = AVATARS.read(token, version)
       return false unless avatar

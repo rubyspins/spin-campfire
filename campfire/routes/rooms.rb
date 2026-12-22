@@ -20,9 +20,9 @@ module Campfire
 
     def show_room(id, message_id)
       user_id = current_user_id
-      room_not_found unless Store::Rooms.member?(user_id, id)
+      room_not_found unless member?(id)
       set_cookie LAST_ROOM, id.to_s, max_age: 31_536_000
-      cached_page(etag: true, vary: PAGE_VARY) do
+      cached_page(etag: true, vary: PAGE_VARY, version: seen_version) do
         Store::ReadCache.pinned do |version|
           room = Store::Rooms.find_for(user_id, id)
           room_not_found if room.nil?
@@ -125,7 +125,9 @@ module Campfire
     end
 
     get("/rooms") { redirect "/" }
-    get("/rooms/:id(int)") { |id| show_room(id, 0) }
+    # On SQLite the pages people open most run on the event loop: a kept page takes less time
+    # than the trip to a pool thread, and building one is a few indexed reads.
+    get("/rooms/:id(int)", on: Store.backend.pages_on) { |id| show_room(id, 0) }
 
     get "/rooms/:id(int)/:at" do |id, at|
       not_found! unless at.match?(/\A@\d{1,18}\z/)
@@ -192,8 +194,8 @@ module Campfire
       delete_room(room)
     end
 
-    get "/users/me/sidebar" do
-      cached_page(vary: PAGE_VARY) do
+    get "/users/me/sidebar", on: Store.backend.pages_on do
+      cached_page(vary: PAGE_VARY, version: seen_version) do
         Store::ReadCache.pinned do
           page = new_page("Campfire")
           id = page.user.id

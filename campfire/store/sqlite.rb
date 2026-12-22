@@ -31,9 +31,12 @@ module Campfire
         CREATE TRIGGER campfire_boost_created AFTER INSERT ON boosts BEGIN UPDATE messages SET updated_at = NEW.updated_at WHERE id = NEW.message_id; END;
       SQL
 
-      def connect(path)
-        Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: :file)
+      def connect(path, write_lock = :file)
+        Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: write_lock)
       end
+
+      # Reading a local file takes microseconds, so the pages people open most need no thread.
+      def pages_on = :loop
 
       def data_version(path) = Spinoff::DataVersion.new { Spinoff.sqlite(path, readonly: true) }
 

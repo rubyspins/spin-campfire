@@ -47,7 +47,8 @@ module Server
 
     def start
       @pid = spawn(@env, "#{ROOT}/#{COMMAND}", **@log)
-      200.times { up? ? return : sleep(0.05) }
+      # The first worker may answer before the others have started.
+      200.times { up? && workers.size == @env["WORKERS"].to_i ? return : sleep(0.05) }
       abort "server did not start:\n#{log}"
     end
 

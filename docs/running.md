@@ -12,6 +12,7 @@ All are environment variables. `SECRET_KEY_BASE` is the only one that must be se
 | `WORKERS` | `1` | Processes that serve requests. `WEB_CONCURRENCY`, as Rails reads it, works in the container |
 | `THREADS` | `4`, or `0` without the container | Requests each process serves at once |
 | `SPINEL_FIBER_STACK` | `1M` in the container | A native thread's stack. Set `1M` yourself outside it: 256 KB runs out under load |
+| `SPINEL_WORKERS` | `3` in the container | System threads each native process runs Ruby on. More takes memory and answers no faster here |
 | `DISABLE_SSL` | | `true` when nothing in front handles HTTPS: cookies are `Secure` otherwise |
 | `MAX_ATTACHMENT_SIZE` | `25MB` | As Rails reads it. `0` keeps the default. `MAX_UPLOAD_BYTES`, in bytes, wins over it |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Turn on push notifications |

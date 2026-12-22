@@ -162,7 +162,7 @@ module PushHelpers
 
   # The first job for subscription, or the first whose key is like key.
   def job_state(subscription, key = "%")
-    app.db[:spin_jobs].where(handler: "push").where("payload LIKE ?", "%:#{subscription}").where("key LIKE ?", key).order(:id).get(:state)
+    app.db[:spin_jobs].where(handler: "push").where("payload LIKE ?", "%:%:#{subscription}").where("key LIKE ?", key).order(:id).get(:state)
   end
 
   # The Authorization header is RFC 8292's, signed with the app's key for this service.
@@ -307,7 +307,7 @@ describe "Push notifications" do
       paths = Array.new(4) { service.request(10)[:path] }
       expect(paths.sort).to eq(%w[/broken/bob /broken/bob /busy/eve /busy/eve])
       wait_until { [job_state(busy), job_state(broken)] == %w[done done] }
-      expect([busy, broken].map { |id| app.db[:spin_jobs].where("payload LIKE ?", "%:#{id}").select_rows(:max_attempts, :attempts).first }).to eq([[4, 2], [4, 2]])
+      expect([busy, broken].map { |id| app.db[:spin_jobs].where("payload LIKE ?", "%:%:#{id}").select_rows(:max_attempts, :attempts).first }).to eq([[4, 2], [4, 2]])
     end
 
     it "does not let a slow service hold up chat" do

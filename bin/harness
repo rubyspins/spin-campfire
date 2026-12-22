@@ -9,6 +9,9 @@ set -eu
 case "${WEB_CONCURRENCY:-}" in ''|0|*[!0-9]*) ;; *) export WORKERS="${WORKERS:-$WEB_CONCURRENCY}" ;; esac
 [ -z "${TLS_DOMAIN:-}" ] || echo "TLS_DOMAIN is ignored: this image serves plain HTTP, so put a proxy that handles HTTPS in front of it" >&2
 export PORT="${HTTP_PORT:-80}" BIND=0.0.0.0 THREADS="${THREADS:-4}" SPINEL_FIBER_STACK="${SPINEL_FIBER_STACK:-1M}"
+# Enough for the event loop and what a request waits for. One for each CPU, the default, takes more memory
+# and answers no faster.
+export SPINEL_WORKERS="${SPINEL_WORKERS:-3}"
 export DATABASE_PATH="${DATABASE_PATH:-/rails/storage/db/production.sqlite3}" STORAGE_PATH=/rails/storage/files
 export PUBLIC_DIR=/rails/public
 mkdir -p /rails/storage/db /rails/storage/files

@@ -153,7 +153,7 @@ module Campfire
 
       def enqueue(id, room_id, creator_id, html, direct = nil)
         Jobs::WebhookQueue.enqueue(id, room_id, creator_id, html, direct)
-        Jobs::PushQueue.enqueue(id, room_id, creator_id, html)
+        Jobs::PushQueue.enqueue(id)
       end
     end
   end

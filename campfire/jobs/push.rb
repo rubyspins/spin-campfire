@@ -14,12 +14,24 @@ module Campfire
         .select(messages: %i[room_id created_at], rooms: %i[name type], users: {name: :creator_name}, message_search_index: {body: :plain_text}).query
 
       def perform(job)
-        parts = job.payload.split(":")
-        subscription = Store[:push_subscriptions].where(id: parts[2].to_i).first
+        kind, id, subscription_id = job.payload.split(":")
+        return notify_listeners(id.to_i) if subscription_id.nil?
+
+        notify_browser(kind, id.to_i, subscription_id.to_i)
+      end
+
+      def notify_browser(kind, message_id, subscription_id)
+        subscription = Store[:push_subscriptions].where(id: subscription_id).first
         return if subscription.nil? || !Campfire::Push.enabled?
 
-        json = parts[0] == "test" ? test_notification(subscription) : message_notification(parts[1].to_i, subscription)
-        answered(post(subscription, json), subscription["id"].to_i) unless json.empty?
+        json = kind == "test" ? test_notification(subscription) : message_notification(message_id, subscription)
+        answered(post(subscription, json), subscription_id) unless json.empty?
+      end
+
+      def notify_listeners(message_id)
+        message = Store[:messages].where(id: message_id).first or return
+        html = Store[:action_text_rich_texts].where(record_type: "Message", record_id: message_id, name: "body").get(:body).to_s
+        PushQueue.notify(message_id, message["room_id"].to_i, message["creator_id"].to_i, html)
       end
 
       def answered(result, subscription_id)

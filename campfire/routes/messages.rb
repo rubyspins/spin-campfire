@@ -131,9 +131,9 @@ module Campfire
 
     post("/rooms/:id(int)/messages", max_body: Store::Files::MAX_BODY_BYTES) { |id| post_message(id) }
 
-    get "/rooms/:id(int)/messages" do |id|
-      not_found! unless Store::Rooms.member?(current_user_id, id)
-      cached_page(etag: true, vary: PAGE_VARY) do
+    get "/rooms/:id(int)/messages", on: Store.backend.pages_on do |id|
+      not_found! unless member?(id)
+      cached_page(etag: true, vary: PAGE_VARY, version: seen_version) do
         Store::ReadCache.pinned do |version|
           ids = messages_page_ids(id)
           halt 204 if ids.empty?
@@ -208,7 +208,7 @@ module Campfire
     end
 
     get "/searches" do
-      cached_page(vary: PAGE_VARY) do
+      cached_page(vary: PAGE_VARY, version: seen_version) do
         q = search_text(query["q"].to_s)
         user_id = current_user_id
         Store::ReadCache.pinned do |version|
