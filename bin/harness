@@ -12,6 +12,8 @@ export PORT="${HTTP_PORT:-80}" BIND=0.0.0.0 THREADS="${THREADS:-4}" SPINEL_FIBER
 # Enough for the event loop and what a request waits for. One for each CPU, the default, takes more memory
 # and answers no faster.
 export SPINEL_WORKERS="${SPINEL_WORKERS:-3}"
+# Collect after this much new garbage for each of those threads, not after as much as is in use.
+export SPINEL_GC_HEADROOM_KB="${SPINEL_GC_HEADROOM_KB:-512}"
 export DATABASE_PATH="${DATABASE_PATH:-/rails/storage/db/production.sqlite3}" STORAGE_PATH=/rails/storage/files
 export PUBLIC_DIR=/rails/public
 mkdir -p /rails/storage/db /rails/storage/files
