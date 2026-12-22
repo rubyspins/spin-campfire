@@ -15,11 +15,19 @@ module Campfire
 
       def perform(job)
         parts = job.payload.split(":")
+        return notify_listeners(parts[1].to_i) if parts.length == 2
+
         subscription = Store[:push_subscriptions].where(id: parts[2].to_i).first
         return if subscription.nil? || !Campfire::Push.enabled?
 
         json = parts[0] == "test" ? test_notification(subscription) : message_notification(parts[1].to_i, subscription)
         answered(post(subscription, json), subscription["id"].to_i) unless json.empty?
+      end
+
+      def notify_listeners(message_id)
+        message = Store[:messages].where(id: message_id).first or return
+        html = Store[:action_text_rich_texts].where(record_type: "Message", record_id: message_id, name: "body").get(:body).to_s
+        PushQueue.notify(message_id, message["room_id"].to_i, message["creator_id"].to_i, html)
       end
 
       def answered(result, subscription_id)
