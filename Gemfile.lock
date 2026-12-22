@@ -45,7 +45,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: ffdec259d32c1cca7bd2f4339d4b522c6ef20514
+  revision: 693e159e1b453c15fbc7962339e37028ceccba80
   branch: docs/datasets-over-raw-sql
   specs:
     spin-off (0.11.0)

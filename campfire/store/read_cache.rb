@@ -20,7 +20,7 @@ module Campfire
         current = Store.path
         source = @lock.synchronize do
           reset(current) if @pid != Process.pid || @path != current
-          @source ||= DataVersion.new
+          @source ||= Store.data_version
         end
         source.version
       end

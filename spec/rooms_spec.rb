@@ -51,9 +51,9 @@ describe "Rooms" do
 
     it "shows a message whose author is gone" do
       room = create("opens", "Orphans")
-      Server.db.run("SET session_replication_role = replica") # past the foreign key
+      Server.db.run("SET session_replication_role = replica") if Server.postgres? # past the foreign key
       Server.insert(:messages, room_id: room, creator_id: 999_999, client_message_id: "orphan")
-      Server.db.run("RESET session_replication_role")
+      Server.db.run("RESET session_replication_role") if Server.postgres?
       res = get("/rooms/#{room}", as: eve)
       expect(res.code).to eq("200")
       expect(res.body).to include("Failed to load message content")
@@ -246,6 +246,7 @@ describe "Rooms" do
       say(room, "<p>last</p>", as: ada)
       expect(delete("/rooms/#{room}", as: ada).code).to eq("303")
       %w[messages memberships].each { |table| expect(Server.db[table].where(room_id: room).count).to eq(0) }
+      expect(Server.db.fetch_all("PRAGMA foreign_key_check", [])).to be_empty unless Server.postgres? # which checks each write
     end
 
     it "lets only administrators create rooms when the account says so" do

@@ -1,11 +1,11 @@
 require "road"
 require "spin-off"
-require "spinoff/postgres"
 require "spin_storage"
-require_relative "schema"
+require_relative "postgres"
+require_relative "sqlite"
 
 module Campfire
-  # One PostgreSQL connection per process and thread.
+  # One connection per process and thread, to the SQLite file or PostgreSQL URL in DATABASE_PATH.
   module Store
     extend self
 
@@ -14,16 +14,22 @@ module Campfire
     @lock = Road::Lock.new
     ARG = Spinoff::ARG
     LIST = Spinoff::LIST
+    SQLITE = SQLite.new
+    POSTGRES = Postgres.new
 
-    def path = ENV.fetch("DATABASE_PATH", "postgres://localhost/campfire")
+    def path = ENV.fetch("DATABASE_PATH", "storage/db/production.sqlite3")
+    def backend = path.start_with?("postgres://", "postgresql://") ? POSTGRES : SQLITE
+    def prepare = backend.prepare(path)
+
+    # What the caches check: it changes when anyone commits.
+    def data_version = backend.data_version(path)
     def close = @lock.synchronize { @dbs.delete(Road.thread_id)&.close }
     def make_directory(dir) = SpinStorage.make_dir(dir)
 
-    # SQLite lets one writer in at a time and the code relies on it: it looks, then writes. Here
-    # writers that give the same name take turns.
+    # The code looks and then writes, so writers that give the same name take turns.
     def write(name = "campfire")
-      db.transaction do
-        db.single_value("SELECT pg_advisory_xact_lock(hashtext(?))", [name])
+      db.transaction(immediate: true) do
+        db.advisory_lock(name)
         yield
       end
     end
@@ -42,38 +48,7 @@ module Campfire
         return @dbs[id] if @dbs.key?(id)
 
         Road.finished_threads(@dbs.keys).each { |gone| @dbs.delete(gone)&.close }
-        @dbs[id] = Spinoff.postgres(path)
-      end
-    end
-
-    # The migrator and the app may start together, so they take turns.
-    def prepare
-      write do
-        db.run(Schema::SEARCH)
-        db.run(Schema::TABLES)
-        db.run(Schema::INDEXES)
-        db.run(Schema::TRIGGERS)
-      end
-      close
-    end
-  end
-
-  # An Integer that changes with every commit, for the caches. PostgreSQL's snapshot names the
-  # transactions a new query would see, so two equal ones see the same rows.
-  class DataVersion
-    def initialize
-      @lock = Road::Lock.new
-      @db = nil
-      @pid = 0
-    end
-
-    def version
-      @lock.synchronize do
-        if @pid != Process.pid
-          @db = Spinoff.postgres(Store.path)
-          @pid = Process.pid
-        end
-        @db.single_value("SELECT pg_current_snapshot()::text", []).hash
+        @dbs[id] = backend.connect(path)
       end
     end
   end

@@ -9,7 +9,7 @@ requested = ""
 [lock.spin-off]
 version = "0.11.0"
 git = "https://github.com/rubyspins/spinoff.git"
-ref = "ffdec259d32c1cca7bd2f4339d4b522c6ef20514"
+ref = "693e159e1b453c15fbc7962339e37028ceccba80"
 requested = "docs/datasets-over-raw-sql"
 
 [lock.spin-jobs]

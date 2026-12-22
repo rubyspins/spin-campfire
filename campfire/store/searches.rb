@@ -10,12 +10,14 @@ module Campfire
       extend self
 
       MAX_WORDS = 32
-      FOUND_IDS = Spinoff.from(:message_search_index).join(:messages, id: :rowid).join(:memberships, room_id: :room_id)
-        .where(memberships: {user_id: ARG}).where("message_search_index.terms @@ plainto_tsquery('campfire', ?)", ARG)
-        .reverse_order(message_search_index: :rowid).limit(100).select(message_search_index: :rowid).query
+      IN_MY_ROOMS = Spinoff.from(:message_search_index).join(:messages, id: :rowid).join(:memberships, room_id: :room_id)
+        .where(memberships: {user_id: ARG})
+        .reverse_order(message_search_index: :rowid).limit(100).select(message_search_index: :rowid)
+      IN_SQLITE = SQLITE.matching(IN_MY_ROOMS).query
+      IN_POSTGRES = POSTGRES.matching(IN_MY_ROOMS).query
 
       def words(query) = query.scan(/[[:word:]]+/).first(MAX_WORDS)
-      def match_terms(query) = words(query).join(" ")
+      def found_ids = Store.backend.equal?(POSTGRES) ? IN_POSTGRES : IN_SQLITE
       def clear(user_id) = Store[:searches].where(user_id: user_id).delete
 
       def recent(user_id)
@@ -25,10 +27,10 @@ module Campfire
       end
 
       def search_ids(user_id, query)
-        terms = match_terms(query)
+        terms = Store.backend.terms(words(query))
         return [] if terms.empty?
 
-        ReadCache.fetch("ss:#{user_id}:#{terms}") { FOUND_IDS.select_map(Store.db, user_id, terms).map(&:to_i).sort }
+        ReadCache.fetch("ss:#{user_id}:#{terms}") { found_ids.select_map(Store.db, user_id, terms).map(&:to_i).sort }
       end
 
       def record(user_id, query)

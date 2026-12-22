@@ -4,11 +4,19 @@ Read [README.md](README.md) for the layout. Each task comes as a handoff that sa
 
 ## Set up
 
-Linux or macOS with Ruby 4.0, the SQLite, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm` (`libsqlite3-dev libssl-dev libvips-dev ffmpeg poppler-utils`). Set `LANG=en_US.UTF-8`.
+Linux or macOS with Ruby 4.0, the SQLite, libpq, OpenSSL and libvips headers, `ffmpeg` and `pdftoppm` (`libsqlite3-dev libpq-dev libssl-dev libvips-dev ffmpeg poppler-utils`). Set `LANG=en_US.UTF-8`.
 
 ```sh
 bundle install
 bin/test cruby
+```
+
+To run the tests on PostgreSQL, give them a server they may create databases on:
+
+```sh
+podman run -d --name campfire-postgres -p 127.0.0.1:55440:5432 -e POSTGRES_USER=campfire -e POSTGRES_PASSWORD=campfire \
+  docker.io/library/postgres:16 -c max_connections=400
+CAMPFIRE_TEST_POSTGRES=postgres://campfire:campfire@127.0.0.1:55440/campfire bin/test cruby
 ```
 
 The native build needs Spinel, which takes over 10 minutes to compile. You don't need it: CI builds and tests the native binary for every pull request.
@@ -46,7 +54,7 @@ To compare a page with Rails Campfire, see [test/parity/README.md](test/parity/R
 
 - No `# frozen_string_literal` comments: string literals are always frozen in Spinel, and `bin/test` and `bin/campfire-cruby` run CRuby with `--enable-frozen-string-literal`. Use `+""` for a buffer.
 - Plain `def`s, no `def self.`: a module starts with `extend self`. Route helpers go in a module above the routes, which `App` takes with `extend`.
-- Queries use Spinoff: `Store[:users].where(id: id).update(name: name)`. One that runs for every request or message is a constant, built once: `BY_ID = Spinoff.from(:users).where(id: ARG).query`, then `BY_ID.first(Store.db, id)`. SQL is only for full-text matches, lists of ids (`Store.among`) and the schema.
+- Queries use Spinoff: `Store[:users].where(id: id).update(name: name)`. One that runs for every request or message is a constant, built once: `BY_ID = Spinoff.from(:users).where(id: ARG).query`, then `BY_ID.first(Store.db, id)`. A list of ids is `where(id: LIST)`. The same code runs on SQLite and PostgreSQL, so raw SQL has to suit both: only `store/sqlite.rb` and `store/postgres.rb` may differ.
 
 ## What native builds don't allow
 

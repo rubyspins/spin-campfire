@@ -11,12 +11,13 @@ require_relative "../campfire/store/searches"
 module StoreHelpers
   def statements = Campfire::Store.db.instance_variable_get(:@statements).size
 
-  # With table scans priced out, a plan that still has one had no index to go by.
   def plan(query)
+    return Server.db.fetch_values("EXPLAIN QUERY PLAN #{query.sql.tr("?", "1")}").map(&:last).join("\n") unless Server.postgres?
+
+    # With table scans priced out, a plan that still has one had no index to go by.
     db = Server.db
     db.run("SET enable_seqscan = off")
-    sql = db.dialect.translate_sql(db.dialect.list_sql(query.sql))
-    db.connection.raw.exec("EXPLAIN (GENERIC_PLAN) #{sql}").values.join("\n")
+    db.connection.raw.exec("EXPLAIN (GENERIC_PLAN) #{db.dialect.translate_sql(db.dialect.list_sql(query.sql))}").values.join("\n")
   end
 end
 
@@ -41,10 +42,10 @@ describe "Store" do
   # Every post looks for a retry inside its write transaction, so reading the whole room
   # there made posting slower as the room grew.
   it "finds a retry without reading the room" do
-    expect(plan(Campfire::Store::Messages::RETRY)).to include("campfire_messages_by_client_id")
+    expect(plan(Campfire::Store::Messages::RETRY)).to match(/Index.* campfire_messages_by_client_id/i)
   end
 
-  # What runs for a request or a message goes by an index.
+  # What runs for a request or a message goes by an index. A list of ids is a scan of json_each.
   it "goes by an index in every kept query" do
     modules = [Campfire::Store::Rooms, Campfire::Store::Messages, Campfire::Store::MessageRows, Campfire::Store::Searches, Campfire::Store::Users, Campfire::Store::Files, Campfire::Store::Bots,
                Campfire::Jobs::WebhookQueue, Campfire::Jobs::PushQueue, Campfire::Jobs::WebhookDelivery, Campfire::Jobs::PushDelivery]
@@ -54,7 +55,9 @@ describe "Store" do
     queries.each do |name, query|
       next if name.end_with?("::STRANGERS", "::DIRECT_OF") # everyone, and every direct room
 
-      expect(plan(query).lines.grep(/Seq Scan/)).to(be_empty, name)
+      next if name.end_with?(Server.postgres? ? "::IN_SQLITE" : "::IN_POSTGRES")
+
+      expect(plan(query).lines.grep(Server.postgres? ? /Seq Scan/ : /SCAN (?!json_each|message_search_index|_spinoff_union)/)).to(be_empty, name)
     end
   end
 

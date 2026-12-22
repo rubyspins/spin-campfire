@@ -1,8 +1,8 @@
 require "bcrypt"
 require "fileutils"
 require "net/http"
-require "socket"
 require "securerandom"
+require "socket"
 require "spin-off"
 require "spinoff/postgres"
 require "tmpdir"
@@ -15,10 +15,12 @@ module Server
   NOW = "2026-01-01 00:00:00.000000"
   JOIN_CODE = "join-test-code"
 
-  # A PostgreSQL server the tests may create databases on, one for each app.
-  POSTGRES = ENV.fetch("CAMPFIRE_PG_URL", "postgres://campfire:campfire@127.0.0.1:55440/campfire")
+  # A PostgreSQL server where each app gets a database of its own. Without it they use SQLite files.
+  POSTGRES = ENV["CAMPFIRE_TEST_POSTGRES"].to_s
 
-  def self.admin(sql)
+  def self.postgres? = !POSTGRES.empty?
+
+  def self.on_postgres(sql)
     db = Spinoff.postgres(POSTGRES)
     db.run(sql)
   ensure
@@ -31,17 +33,15 @@ module Server
 
     def initialize(**env)
       @dir = Dir.mktmpdir("campfire")
-      @name = "campfire_test_#{SecureRandom.hex(6)}"
-      Server.admin("CREATE DATABASE #{@name}")
       @storage_dir = "#{@dir}/files"
       @port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
-      env = {"DATABASE_PATH" => POSTGRES.sub(%r{/[^/]*\z}, "/#{@name}"), "STORAGE_PATH" => @storage_dir, "SECRET_KEY_BASE" => "s" * 64,
+      env = {"DATABASE_PATH" => create_database, "STORAGE_PATH" => @storage_dir, "SECRET_KEY_BASE" => "s" * 64,
              "PORT" => @port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "2", "THREADS" => "4",
              "SPINEL_FIBER_STACK" => "1M"}.merge(env)
       @log = {out: ["#{@dir}/log", "a"], err: %i[child out], chdir: ROOT}
       system(env, "#{ROOT}/#{COMMAND}", "migrate", **@log) or abort "migrate failed:\n#{log}"
       @db_path = env["DATABASE_PATH"]
-      @db = Spinoff.postgres(@db_path)
+      @db = Server.postgres? ? Spinoff.postgres(@db_path) : Spinoff.sqlite(@db_path, busy_timeout: 5000)
       @env = env
     end
 
@@ -55,7 +55,7 @@ module Server
       Process.kill("TERM", @pid)
       Process.wait(@pid)
       @db.close
-      Server.admin("DROP DATABASE #{@name} WITH (FORCE)")
+      Server.on_postgres("DROP DATABASE #{@name} WITH (FORCE)") if Server.postgres?
       FileUtils.rm_rf(@dir)
     end
 
@@ -64,6 +64,14 @@ module Server
     def workers = `pgrep -P #{@pid}`.split.sort_by(&:to_i).first(@env["WORKERS"].to_i)
 
     private
+
+    def create_database
+      return "#{@dir}/campfire.sqlite3" unless Server.postgres?
+
+      @name = "campfire_test_#{SecureRandom.hex(6)}"
+      Server.on_postgres("CREATE DATABASE #{@name}")
+      POSTGRES.sub(%r{/[^/]*\z}, "/#{@name}")
+    end
 
     def up?
       Net::HTTP.get_response("127.0.0.1", "/up", @port).code == "200"

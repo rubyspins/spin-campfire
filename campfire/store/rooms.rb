@@ -37,7 +37,7 @@ module Campfire
       PEOPLE = Spinoff.from(:users).join(:memberships, user_id: :id).where(memberships: {room_id: LIST})
         .order(memberships: %i[room_id user_id]).select(memberships: :room_id, users: :*).query
       DIRECT_OF = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(rooms: {type: DIRECT}).group(rooms: :id)
-        .having("COUNT(*) = ?", ARG).having("COUNT(*) FILTER (WHERE memberships.user_id = ANY(?)) = ?", ARG, ARG)
+        .having(Spinoff.function(:count) => ARG, Spinoff.function(:count).filter(memberships: {user_id: LIST}) => ARG)
         .order(rooms: :id).select(rooms: :id).query
 
       def find_for(user_id, room_id) = ReadCache.fetch("rf:#{user_id}:#{room_id}") { load_all(MY_ROOM.all(Store.db, user_id, room_id)).first }

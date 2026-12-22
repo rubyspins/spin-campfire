@@ -27,7 +27,7 @@ module Campfire
         configured = ENV["STORAGE_PATH"].to_s
         return configured unless configured.empty?
 
-        "storage/files"
+        Store.backend.files_root(Store.path)
       end
 
       def new_key = SecureRandom.hex(14)
