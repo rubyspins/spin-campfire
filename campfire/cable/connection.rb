@@ -118,8 +118,8 @@ module Campfire
       def listen_messages(identifier, room_id)
         feed = RoomFeed.new(@base_url)
         socket.subscribe(Live.messages(room_id)) do |message|
-          html = Store::Rooms.reaches?(@token, room_id) ? feed.stream_for(message) : ""
-          deliver(identifier, html) unless html.empty?
+          json = Store::Rooms.reaches?(@token, room_id) ? feed.json_for(message) : ""
+          deliver_json(identifier, json) unless json.empty?
         end
       end
 
