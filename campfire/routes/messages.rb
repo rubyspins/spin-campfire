@@ -43,7 +43,7 @@ module Campfire
       allow_change!(message)
       Store::Messages.delete(message.id, message.room.id)
       announce(message.room.id, "delete", message.id)
-      turbo_streams Views.turbo_stream("remove", "message_#{message.id}", "")
+      turbo_streams Views.turbo_stream(action: "remove", target: "message_#{message.id}")
     end
 
     def post_message(room_id)
@@ -55,7 +55,8 @@ module Campfire
       end
       file = upload("message[attachment]") || upload("attachment")
       message = file ? post_file(room, user_id, posted_id, file) : post_text(room, user_id, posted_id)
-      turbo_streams Views.turbo_stream("append", "messages_room_#{room_id}", Views.messages_message(message: message, base_url: base_url))
+      turbo_streams Views.turbo_stream(action: "append", target: "messages_room_#{room_id}",
+        content: Views.messages_message(message: message, base_url: base_url))
     end
 
     def posted_id
@@ -177,7 +178,7 @@ module Campfire
 
       Store::Messages.unboost(id, boost_id)
       announce(message.room.id, "unboost", id, boost_id)
-      turbo_streams Views.turbo_stream("remove", "boost_#{boost_id}", "")
+      turbo_streams Views.turbo_stream(action: "remove", target: "boost_#{boost_id}")
     end
 
     get "/rooms/:id(int)/refresh" do |id|
@@ -187,9 +188,10 @@ module Campfire
       url = base_url
       created = Store::Messages.created_since(id, since)
       streams = +""
-      streams << Views.turbo_stream("append", "messages_room_#{id}", Views.messages_list(created, url)) unless created.empty?
+      streams << Views.turbo_stream(action: "append", target: "messages_room_#{id}", content: Views.messages_list(created, url)) unless created.empty?
       Store::Messages.updated_since(id, since).each do |message|
-        streams << Views.turbo_stream("replace", "message_#{message.id}", Views.messages_message(message: message, base_url: url))
+        streams << Views.turbo_stream(action: "replace", target: "message_#{message.id}",
+          content: Views.messages_message(message: message, base_url: url))
       end
       turbo_streams streams
     end

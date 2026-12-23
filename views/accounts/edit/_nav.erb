@@ -1,5 +1,5 @@
 <%# locals: (page:) %>
-<%== layouts_nav_start(content: link_back(page.back)) %>
+<%== layouts_nav_start(content: link_back(path: page.back)) %>
 
 <% if page.user.administrator? %>
   <div class="flex align-center gap flex-item-justify-end">

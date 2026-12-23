@@ -71,7 +71,7 @@ module Campfire
       rows = +""
       members.first(Store::Settings::PAGE).each { |person| rows << Views.accounts_users_user(user: person, viewer: viewer) }
       rows << Views.accounts_users_next_page_container(number: number + 1) if members.length > Store::Settings::PAGE
-      turbo_streams Views.turbo_stream("replace", "next_page_container", rows)
+      turbo_streams Views.turbo_stream(action: "replace", target: "next_page_container", content: rows)
     end
 
     update("/account", max_body: MAX_AVATAR_BODY) { update_account }

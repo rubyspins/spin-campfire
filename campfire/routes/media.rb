@@ -59,7 +59,7 @@ module Campfire
       picture = variant_of("User", person.id, :avatar)
       return new_avatar(picture.content_type, blob_etag(picture, "avatar"), File.binread(picture.path)) if picture
 
-      svg = person.bot? ? File.binread("#{FrontendHelpers::PUBLIC_DIR}#{Views.asset("default-bot-avatar.svg")}") : Views.initials_svg(person)
+      svg = person.bot? ? File.binread("#{FrontendHelpers::PUBLIC_DIR}#{Views.asset("default-bot-avatar.svg")}") : Views.initials_avatar(person)
       new_avatar("image/svg+xml", Tokens.signature(svg, "etag"), svg)
     end
 

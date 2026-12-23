@@ -12,7 +12,7 @@
     data-messages-target="message" data-search-results-target="message" data-refresh-room-target="message" data-reply-composer-outlet="#composer">
   <h2 class="message__day-separator"><time datetime="<%= created %>" data-local-time-target="date"></time></h2>
   <figure class="avatar message__avatar">
-    <%== avatar(creator) %>
+    <%== avatar(user: creator) %>
   </figure>
   <turbo-frame id="edit_message_<%= message.id %>">
     <div class="message__body">

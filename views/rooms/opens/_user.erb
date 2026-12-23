@@ -1,7 +1,7 @@
 <%# locals: (person:, manages:) %>
 <li class="flex align-center gap margin-none" data-value="<%= person.name.downcase %>">
   <figure class="avatar flex-item-no-shrink" style="--avatar-size: 4ch;">
-    <%== avatar(person, true) %>
+    <%== avatar(user: person, lazy: true) %>
   </figure>
 
   <div class="min-width">

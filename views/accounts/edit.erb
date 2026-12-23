@@ -35,7 +35,7 @@
     <form action="/account" method="post" data-controller="form" class="flex flex-column gap">
       <input type="hidden" name="_method" value="patch">
       <div class="flex align-center gap">
-        <%== translation_button("account_name") %>
+        <%== translation_button(key: "account_name") %>
 
         <label class="flex align-center gap flex-item-grow">
           <input type="text" name="account[name]" id="account_name" value="<%= account.name %>" class="input txt-large" autocomplete="off" placeholder="Name this account" autofocus data-action="keydown.enter->form#submit">
@@ -66,7 +66,7 @@
       </form>
     </div>
   <% else %>
-    <%== account_logo(account, "txt-xx-large center") %>
+    <%== account_logo(account: account, css: "txt-xx-large center") %>
     <h1 class="flex-item-grow txt-x-large"><%= account.name %></h1>
   <% end %>
 

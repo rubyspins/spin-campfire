@@ -64,7 +64,7 @@ module Campfire
     def back_page(title, back)
       page = new_page(title)
       page.back = back
-      page.nav = Views.link_back(back)
+      page.nav = Views.link_back(path: back)
       page
     end
 

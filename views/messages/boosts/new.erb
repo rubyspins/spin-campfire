@@ -4,7 +4,7 @@
     <form action="/messages/<%= message.id %>/boosts" method="post" class="boost__form flex align-center gap expanded" data-controller="form scroll-into-view" data-turbo-frame="boosting_message_<%= message.id %>" data-action="keydown.esc->form#cancel">
       <label class="boost__form-label flex gap" style="--column-gap: 0.7ch;" role="button" tabindex="0" aria-label="Add a boost">
         <figure class="avatar boost__avatar flex-item-no-shrink">
-          <%== avatar(user) %>
+          <%== avatar(user: user) %>
           <span class="for-screen-reader"><%= user.name %></span>
         </figure>
 

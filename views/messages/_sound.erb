@@ -1,0 +1,2 @@
+<%# locals: (sound:) %>
+<div class="sound" data-controller="sound" data-action="messages:play->sound#play" data-sound-url-value="<%== asset("#{sound.name}.mp3") %>"><button class="btn btn--plain" data-action="sound#play">🔊</button><% if sound.image.empty? %><%= sound.text %><% else %><img src="<%== asset(sound.image) %>" width="<%= sound.width %>" height="<%= sound.height %>" class="align--middle"><% end %></div>

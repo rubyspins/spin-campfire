@@ -1,0 +1,2 @@
+<%# locals: (initials:, color:) %>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="avatar" aria-hidden="true"><rect width="100%" height="100%" rx="50" fill="<%== color %>"/><text x="50%" y="50%" fill="#FFFFFF" text-anchor="middle" dy="0.35em" <% if initials.length >= 3 %>textLength="85%" lengthAdjust="spacingAndGlyphs"<% end %> font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="230" font-weight="800" letter-spacing="-5"><%= initials %></text></svg>

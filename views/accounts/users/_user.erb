@@ -2,7 +2,7 @@
 <% self_row = user.id == viewer.id %>
 <li class="flex align-center gap margin-none <%= user.banned? ? "banned" : "" %>">
   <figure class="avatar flex-item-no-shrink" style="--avatar-size: 3.75ch;">
-    <%== avatar(user, true) %>
+    <%== avatar(user: user, lazy: true) %>
   </figure>
 
   <div class="min-width">

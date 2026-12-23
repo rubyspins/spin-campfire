@@ -3,7 +3,7 @@
 <lexxy-prompt-item search="<%= user.name %>" sgid="<%= user.mention_sgid %>">
   <template type="menu">
     <span class="autocomplete__item flex align-center gap unpad">
-      <%== avatar(user) %>
+      <%== avatar(user: user) %>
       <span class="autocompletable__name"><%= user.name %></span>
     </span>
   </template>
