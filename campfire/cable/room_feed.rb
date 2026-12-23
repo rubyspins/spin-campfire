@@ -1,3 +1,4 @@
+require "json"
 require_relative "../store/messages"
 require_relative "../ui/helpers"
 require_relative "../views"
@@ -6,7 +7,25 @@ module Campfire
   module Cable
     # Turns what Live says about a message into the Turbo stream that shows it.
     class RoomFeed
+      # The last delivery a thread rendered, for the rest of its listeners.
+      Rendered = Struct.new(:message, :base_url, :json)
+
       def initialize(base_url) = @base_url = base_url
+
+      # The stream as JSON, or "" when there is nothing to show. Road hands one delivery's String
+      # to every listener in turn, so the first renders it and the others reuse that. An equal
+      # String from another delivery is rendered again: the message may have changed since.
+      def json_for(message)
+        last = Thread.current[:campfire_rendered]
+        return last.json if last && last.message.equal?(message) && last.base_url == @base_url
+
+        html = stream_for(message)
+        json = html.empty? ? "" : JSON.generate(html)
+        Thread.current[:campfire_rendered] = Rendered.new(message, @base_url, json)
+        json
+      end
+
+      private
 
       def stream_for(message)
         kind, id, boost_id = message.split(":")
@@ -16,8 +35,6 @@ module Campfire
         record = Store::Messages.find(id.to_i)
         record.nil? ? "" : shown(kind, record, boost_id.to_i)
       end
-
-      private
 
       def shown(kind, message, boost_id)
         case kind
