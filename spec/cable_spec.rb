@@ -300,6 +300,32 @@ describe "Action Cable" do
       delete("/rooms/#{id}", as: ada)
     end
 
+    # One query answers for every listener, so each must still get only what its session may.
+    it "checks each listener of a delivery on its own" do
+      # Two sessions of Ada's and one of Eve's, on both workers.
+      tabs = [ada, sign_in("ada"), sign_in("eve")].map { |cookie| on_each_worker(cookie) }
+      unread = nil
+      tabs.flatten.each do |tab|
+        unread = tab.join("UnreadRoomsChannel")
+        tab.join("RoomMessagesChannel", signed_stream_name: stream(ada, LOBBY))
+      end
+      Server.db[:memberships].where(room_id: 2, user_id: 2).update(involvement: "invisible")
+      say(LOBBY, "<p>quiet for Eve</p>", as: ada)
+      tabs.flatten.each { |tab| arrives(tab, "append", "messages_room_2", "quiet for Eve") }
+      tabs.first(2).flatten.each { |tab| expect(tab.message(unread) { |message| message["roomId"] == LOBBY }).to be_truthy }
+      tabs.last.each { |tab| expect(tab.message(unread, 0.3) { true }).to be_nil }
+
+      Server.db[:memberships].where(room_id: 2, user_id: 2).delete
+      tabs.first.each(&:close)
+      tabs[1].each { |tab| tab.frames.clear }
+      say(LOBBY, "<p>gone for Eve</p>", as: ada)
+      tabs[1].each { |tab| arrives(tab, "append", "messages_room_2", "gone for Eve") }
+      tabs.last.each { |tab| expect(tab.wait(0.3) { |frame| frame["message"].to_s.include?("gone for Eve") }).to be_nil }
+    ensure
+      Server.db[:memberships].where(room_id: 2, user_id: 2).delete
+      Server.insert(:memberships, room_id: 2, user_id: 2)
+    end
+
     # Nobody announces this removal, so only the check before each delivery can stop it.
     it "checks membership again on delivery" do
       eve = sign_in("eve")

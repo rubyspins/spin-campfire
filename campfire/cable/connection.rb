@@ -1,4 +1,5 @@
 require "road/cable"
+require_relative "audience"
 require_relative "live"
 require_relative "room_feed"
 require_relative "../store/presence"
@@ -17,7 +18,12 @@ module Campfire
         super(channel)
         @room_id = room_id
         @present = false
+        @listener = nil
       end
+
+      # Its place among those listening to a channel whose deliveries depend on a room.
+      def hear(channel, token) = @listener = AUDIENCE.join(channel, token)
+      def unhear = @listener&.leave
 
       def enter
         return 0 if @present
@@ -107,18 +113,18 @@ module Campfire
       def listen(identifier, subscription, stream)
         room_id = subscription.room_id
         subscription.handle = case subscription.channel
-                              when "RoomMessagesChannel" then listen_messages(identifier, room_id)
+                              when "RoomMessagesChannel" then listen_messages(identifier, subscription.hear(Live.messages(room_id), @token), room_id)
                               when "TypingNotificationsChannel" then listen_typing(identifier, room_id)
                               when "ReadRoomsChannel" then listen_reads(identifier)
-                              when "UnreadRoomsChannel" then listen_unreads(identifier)
+                              when "UnreadRoomsChannel" then listen_unreads(identifier, subscription.hear(Live::UNREADS, @token))
                               when "Turbo::StreamsChannel" then listen_sidebar(identifier, stream)
                               end
       end
 
-      def listen_messages(identifier, room_id)
+      def listen_messages(identifier, listener, room_id)
         feed = RoomFeed.new(@base_url)
-        socket.subscribe(Live.messages(room_id)) do |message|
-          json = Store::Rooms.reaches?(@token, room_id) ? feed.json_for(message) : ""
+        socket.subscribe(listener.channel) do |message|
+          json = listener.involvement(message, room_id).empty? ? "" : feed.json_for(message)
           deliver_json(identifier, json) unless json.empty?
         end
       end
@@ -131,10 +137,12 @@ module Campfire
         socket.subscribe(Live.reads(@user_id)) { |message| deliver_json(identifier, message) if alive? }
       end
 
-      def listen_unreads(identifier)
-        socket.subscribe(Live::UNREADS) do |message|
+      def listen_unreads(identifier, listener)
+        socket.subscribe(listener.channel) do |message|
           room, at = message.split(":")
-          deliver_json(identifier, %({"roomId":#{room.to_i},"at":#{at.to_i}})) if Store::Rooms.listed?(@token, room.to_i)
+          next if ["", "invisible"].include?(listener.involvement(message, room.to_i))
+
+          deliver_json(identifier, %({"roomId":#{room.to_i},"at":#{at.to_i}}))
         end
       end
 
@@ -142,7 +150,10 @@ module Campfire
         socket.subscribe(stream) { |message| deliver(identifier, sidebar_stream(message.to_i)) if alive? }
       end
 
-      def unsubscribed(subscription) = leave(subscription)
+      def unsubscribed(subscription)
+        subscription.unhear
+        leave(subscription)
+      end
 
       # Something the page did: a tab shown or hidden, or someone typing.
       def perform(subscription, action, _data)
