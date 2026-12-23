@@ -13,7 +13,8 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 10f9d24969798398fe52511cefef0180be28da52
+  revision: bd2c9a7fcf28ac564e515676602f41e83de7923d
+  branch: feat/request-helpers
   specs:
     spin-road (0.12.0)
 
@@ -44,7 +45,8 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 223cbe058fa8e3fea95c60a6954217fcf56eed68
+  revision: 287f8afeb394f3f51240278c4ccab582dc0035dc
+  branch: feat/json-queries
   specs:
     spin-off (0.12.0)
       sqlite3 (>= 2.0)
