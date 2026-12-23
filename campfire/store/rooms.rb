@@ -21,8 +21,8 @@ module Campfire
         .select(rooms: :*, memberships: %i[unread_at involvement])
       MY_ROOM = MINE.where(rooms: {id: ARG}).query
       MEMBER = Spinoff.from(:memberships).where(room_id: ARG, user_id: ARG).query
-      INVOLVEMENT = Spinoff.from(:sessions).join(:users, id: :user_id).join(:memberships, user_id: :id)
-        .where(sessions: {token: ARG}, users: {status: 0}, memberships: {room_id: ARG}).select(memberships: :involvement).query
+      INVOLVEMENTS = Spinoff.from(:sessions).join(:users, id: :user_id).join(:memberships, user_id: :id)
+        .where(sessions: {token: LIST}, users: {status: 0}, memberships: {room_id: ARG}).select(sessions: :token, memberships: :involvement).query
       FIRST = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: {user_id: ARG})
         .order(rooms: %i[created_at id]).select(rooms: :id).query
       BY_NAME = [Spinoff.lit("LOWER(COALESCE(rooms.name, ''))"), {rooms: :id}].freeze
@@ -42,8 +42,7 @@ module Campfire
 
       def find_for(user_id, room_id) = ReadCache.fetch("rf:#{user_id}:#{room_id}") { load_all(MY_ROOM.all(Store.db, user_id, room_id)).first }
       def member?(user_id, room_id) = MEMBER.any?(Store.db, room_id, user_id)
-      def reaches?(token, room_id) = !involvement(token, room_id).empty?
-      def listed?(token, room_id) = !["", "invisible"].include?(involvement(token, room_id))
+      def reaches?(token, room_id) = involvements([token], room_id).any?
       def landing_id(user_id, last_id) = last_id > 0 && member?(user_id, last_id) ? last_id : FIRST.get(Store.db, user_id).to_i
       def original_id = ReadCache.fetch("orig") { Store[:rooms].order(:created_at, :id).get(:id).to_i }
       def shared(user_id) = ReadCache.fetch("rs:#{user_id}") { load_all(SHARED.all(Store.db, user_id)) }
@@ -52,9 +51,9 @@ module Campfire
       def active_ids = Store.ids(Store[:users].where(status: 0).order(:id))
       def direct_id(user_ids) = DIRECT_OF.get(Store.db, user_ids.length, user_ids, user_ids.length).to_i
 
-      def involvement(token, room_id)
-        row = INVOLVEMENT.first(Store.db, token, room_id)
-        row.nil? ? "" : (row["involvement"] || "mentions").to_s
+      # Which of these sessions reach the room: token => involvement.
+      def involvements(tokens, room_id)
+        INVOLVEMENTS.all(Store.db, tokens, room_id).to_h { |row| [row["token"].to_s, (row["involvement"] || "mentions").to_s] }
       end
 
       def all_for(user_id, direct)
