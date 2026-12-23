@@ -14,6 +14,7 @@ group :spin do
 end
 
 gem "bcrypt", "~> 3.1"
+gem "nio4r", "~> 2.7" # Road waits with epoll or kqueue: open sockets cost it nothing
 gem "nokogiri", "~> 1.19"
 gem "pg", "~> 1.5"
 gem "rack", "~> 3.2"
