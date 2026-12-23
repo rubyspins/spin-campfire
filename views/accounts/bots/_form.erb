@@ -13,7 +13,7 @@
 </label>
 
 <div class="flex align-center gap">
-  <%== translation_button("bot_name") %>
+  <%== translation_button(key: "bot_name") %>
   <label class="flex align-center gap flex-item-grow txt-large input input--actor">
     <input type="text" name="user[name]" id="user_name" value="<%= bot.name %>" class="input" autocomplete="name" placeholder="Name the bot" autofocus required data-1p-ignore="true">
     <%== icon("bot.svg", 24, "colorize--black") %>
@@ -21,7 +21,7 @@
 </div>
 
 <div class="flex align-center gap">
-  <%== translation_button("webhook_url") %>
+  <%== translation_button(key: "webhook_url") %>
   <label class="flex align-center gap flex-item-grow txt-large input input--actor">
     <input type="url" name="user[webhook_url]" id="user_webhook_url" value="<%= bot.webhook_url %>" class="input" placeholder="Webhook URL">
     <%== icon("web.svg", 24, "colorize--black") %>

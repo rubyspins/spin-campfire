@@ -1,0 +1,2 @@
+<%# locals: (name:, size:, css:, attributes:) %>
+<img src="<%== asset(name) %>" aria-hidden="true"<% if size > 0 %> width="<%== size %>" height="<%== size %>"<% end %><% unless css.empty? %> class="<%== css %>"<% end %><% unless attributes.empty? %> <%== attributes %><% end %>>

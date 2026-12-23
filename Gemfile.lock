@@ -13,9 +13,9 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 10f9d24969798398fe52511cefef0180be28da52
+  revision: e82729ee3a79a20ff656c65c9174feb60db082f4
   specs:
-    spin-road (0.12.0)
+    spin-road (0.12.2)
 
 GIT
   remote: https://github.com/rubyspins/spin-spec.git
@@ -44,9 +44,9 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 223cbe058fa8e3fea95c60a6954217fcf56eed68
+  revision: 71af410ecb9528d255e929b03798542c3b674e28
   specs:
-    spin-off (0.12.0)
+    spin-off (0.12.1)
       sqlite3 (>= 2.0)
 
 GEM
@@ -313,8 +313,8 @@ CHECKSUMS
   sexp_processor (4.17.6) sha256=3c5d0e9db06377abde06db51dbacb14ce239ed0bd038ae515bc42c81602c6c1f
   spin-jobs (0.3.0)
   spin-memo (0.1.0)
-  spin-off (0.12.0)
-  spin-road (0.12.0)
+  spin-off (0.12.1)
+  spin-road (0.12.2)
   spin-spec (0.1.0)
   spin-storage (0.3.0)
   spin-unfurl (0.1.0)

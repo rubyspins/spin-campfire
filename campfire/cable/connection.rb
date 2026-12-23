@@ -192,10 +192,13 @@ module Campfire
       def sidebar_stream(room_id)
         room = Store::Rooms.find_for(@user_id, room_id)
         person = Store::Users.find(@user_id)
-        return Views.turbo_stream("remove", "list_room_#{room_id}", "") if room.nil? || person.nil? || room.involvement == "invisible"
-        return Views.turbo_stream("prepend", "direct_rooms", Views.users_sidebars_rooms_direct(room: room, user: person)) if room.direct?
+        return Views.turbo_stream(action: "remove", target: "list_room_#{room_id}") if room.nil? || person.nil? || room.involvement == "invisible"
+        if room.direct?
+          return Views.turbo_stream(action: "prepend", target: "direct_rooms",
+            content: Views.users_sidebars_rooms_direct(room: room, user: person))
+        end
 
-        Views.turbo_stream("prepend", "shared_rooms", Views.users_sidebars_rooms_shared(room: room))
+        Views.turbo_stream(action: "prepend", target: "shared_rooms", content: Views.users_sidebars_rooms_shared(room: room))
       end
     end
   end

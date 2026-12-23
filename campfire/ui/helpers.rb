@@ -28,28 +28,13 @@ module Views
   DROP_ACTIONS = "dragenter->drop-target#dragenter dragover->drop-target#dragover drop->drop-target#drop"
 
   def asset(name) = Campfire::UI::Assets::PATHS.fetch(name)
-  def symbol(name, alt, size) = %(<img src="#{asset(name)}" alt="#{Road.h(alt)}" width="#{size}" height="#{size}">)
-  def account_logo(account, css = "") = %(<figure class="account-logo avatar #{css}"><img src="#{account.logo_url}" alt="Account logo" width="300" height="300"></figure>)
-  def link_back(path) = %(<a href="#{Road.h(path)}" class="btn">#{icon("arrow-left.svg", 20)}<span class="for-screen-reader">Go Back</span></a>)
+  def symbol(name, alt, size) = symbol_image(name: name, alt: alt, size: size)
+  def icon(name, size = 0, css = "", attributes = "") = image(name: name, size: size, css: css, attributes: attributes)
   def style_text(css) = css.gsub(%r{</style}i, "<\\/style")
   def emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
   def truncate(text, length) = text.length > length ? "#{text[0, length - 1]}…" : text
   def query(text) = Road.query_component(text)
   def attachment_content(file) = messages_attachment(file: file)
-
-  def icon(name, size = 0, css = "", attributes = "")
-    html = %(<img src="#{asset(name)}" aria-hidden="true")
-    html << %( width="#{size}" height="#{size}") if size > 0
-    html << %( class="#{css}") unless css.empty?
-    html << " " << attributes unless attributes.empty?
-    html << ">"
-  end
-
-  def avatar(user, lazy = false)
-    loading = lazy ? %( loading="lazy") : ""
-    %(<a href="/users/#{user.id}" title="#{Road.h(user.title)}" class="btn avatar" data-turbo-frame="_top">) +
-      %(<img src="#{user.avatar_url}" aria-hidden="true" width="48" height="48"#{loading}></a>)
-  end
 
   def crc32(text)
     crc = 0xffffffff
@@ -60,15 +45,7 @@ module Views
     crc ^ 0xffffffff
   end
 
-  def initials_svg(user)
-    color = AVATAR_COLORS[crc32(user.id.to_s) % AVATAR_COLORS.length]
-    initials = user.initials
-    spacing = initials.length >= 3 ? %(textLength="85%" lengthAdjust="spacingAndGlyphs") : ""
-    %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="avatar" aria-hidden="true">) +
-      %(<rect width="100%" height="100%" rx="50" fill="#{color}"/><text x="50%" y="50%" fill="#FFFFFF" text-anchor="middle" dy="0.35em" #{spacing} ) +
-      %(font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="230" font-weight="800" letter-spacing="-5">) +
-      %(#{Road.h(initials)}</text></svg>)
-  end
+  def initials_avatar(user) = initials_svg(initials: user.initials, color: AVATAR_COLORS[crc32(user.id.to_s) % AVATAR_COLORS.length])
 
   def copies(text)
     %(data-controller="copy-to-clipboard" data-action="copy-to-clipboard#copy" data-copy-to-clipboard-success-class="btn--success" ) +
@@ -85,24 +62,6 @@ module Views
     %(href="#{path}" data-lightbox-target="image" data-action="lightbox#open" data-lightbox-url-value="#{path}")
   end
 
-  def translation_button(key)
-    list = +""
-    Campfire::UI::Translations::FLAGS.zip(Campfire::UI::Translations::TEXTS.fetch(key)) do |flag, text|
-      list << "<dt>#{flag}</dt><dd class=\"margin-none\">#{Road.h(text)}</dd>"
-    end
-    %(<details class="position-relative" data-controller="popup" data-action="keydown.esc->popup#close toggle->popup#toggle click@document->popup#closeOnClickOutside" data-popup-orientation-top-class="popup-orientation-top">) +
-      %(<summary class="btn" tabindex="-1">#{icon("globe.svg", 20, "color-icon")}<span class="for-screen-reader">Translate</span></summary>) +
-      %(<div class="language-list-menu shadow" data-popup-target="menu"><dl class="language-list">#{list}</dl></div></details>)
-  end
-
-  def turbo_stream_from(stream, channel = "Turbo::StreamsChannel")
-    %(<turbo-cable-stream-source channel="#{channel}" signed-stream-name="#{Campfire::Tokens.generate(stream, "stream")}"></turbo-cable-stream-source>)
-  end
-
-  def turbo_stream(action, target, content, attributes = "")
-    %(<turbo-stream action="#{action}" target="#{Road.h(target)}" #{attributes}><template>#{content}</template></turbo-stream>)
-  end
-
   def messages_list(messages, viewer_url)
     Campfire::UI::MessageFragments.render(messages, viewer_url) { |message| messages_message(message: message, base_url: viewer_url) }
   end
@@ -115,14 +74,8 @@ module Views
 
   def message_content(message)
     return attachment_content(message.attachment) unless message.attachment.nil?
-    return sound_content(message.sound) unless message.sound.nil?
+    return messages_sound(sound: message.sound) unless message.sound.nil?
 
-    %(<div class="lexxy-content">#{Campfire::UI::RichText.render(message.body)}</div>)
-  end
-
-  def sound_content(sound)
-    shown = sound.image.empty? ? Road.h(sound.text) : %(<img src="#{asset(sound.image)}" width="#{sound.width}" height="#{sound.height}" class="align--middle">)
-    %(<div class="sound" data-controller="sound" data-action="messages:play->sound#play" data-sound-url-value="#{asset("#{sound.name}.mp3")}">) +
-      %(<button class="btn btn--plain" data-action="sound#play">🔊</button>#{shown}</div>)
+    messages_body(body: message.body)
   end
 end

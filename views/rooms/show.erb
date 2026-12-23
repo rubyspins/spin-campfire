@@ -9,7 +9,7 @@
     <%== rendered.nil? ? messages_list(messages, page.base_url) : rendered %>
   </div>
 
-  <%== turbo_stream_from("room:#{room.id}:messages", "RoomMessagesChannel") %>
+  <%== turbo_stream_from(stream: "room:#{room.id}:messages", channel: "RoomMessagesChannel") %>
   <button class="message-area__return-to-latest btn" data-action="messages#returnToLatest" data-messages-target="latest" hidden>
     <%== icon("arrow-down.svg", 20) %><span class="for-screen-reader">Jump to newest message</span>
   </button>

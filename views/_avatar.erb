@@ -1,0 +1,2 @@
+<%# locals: (user:, lazy: false) %>
+<a href="/users/<%== user.id %>" title="<%= user.title %>" class="btn avatar" data-turbo-frame="_top"><img src="<%== user.avatar_url %>" aria-hidden="true" width="48" height="48"<% if lazy %> loading="lazy"<% end %>></a>

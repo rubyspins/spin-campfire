@@ -1,0 +1,2 @@
+<%# locals: (stream:, channel: "Turbo::StreamsChannel") %>
+<turbo-cable-stream-source channel="<%== channel %>" signed-stream-name="<%== Campfire::Tokens.generate(stream, "stream") %>"></turbo-cable-stream-source>

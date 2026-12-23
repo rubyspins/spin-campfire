@@ -37,7 +37,7 @@
     <input type="hidden" name="_method" value="patch">
     <div class="flex flex-column gap">
       <div class="flex align-center gap">
-        <%== translation_button("user_name") %>
+        <%== translation_button(key: "user_name") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <input type="text" name="user[name]" id="user_name" value="<%= user.name %>" class="input txt-large" autocomplete="name" placeholder="Enter your name" autofocus required data-1p-ignore="true">
@@ -46,7 +46,7 @@
       </div>
 
       <div class="flex align-center gap">
-        <%== translation_button("email_address") %>
+        <%== translation_button(key: "email_address") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <input type="email" name="user[email_address]" id="user_email_address" value="<%= user.email %>" class="input txt-large" autocomplete="username" placeholder="Enter your email address">
@@ -55,7 +55,7 @@
       </div>
 
       <div class="flex align-center gap">
-        <%== translation_button("current_password") %>
+        <%== translation_button(key: "current_password") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <input type="password" name="user[password_challenge]" id="user_password_challenge" class="input txt-large" autocomplete="current-password" placeholder="Current password" maxlength="72">
@@ -64,7 +64,7 @@
       </div>
 
       <div class="flex align-center gap">
-        <%== translation_button("update_password") %>
+        <%== translation_button(key: "update_password") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <input type="password" name="user[password]" id="user_password" class="input txt-large" autocomplete="new-password" placeholder="Change password" maxlength="72">
@@ -73,7 +73,7 @@
       </div>
 
       <div class="flex align-start gap">
-        <%== translation_button("bio") %>
+        <%== translation_button(key: "bio") %>
 
         <label class="flex align--center gap flex-item--grow input input--actor">
           <textarea name="user[bio]" id="user_bio" class="input txt-large" placeholder="A few words about yourself…" maxlength="200" rows="3"><%= user.bio %></textarea>

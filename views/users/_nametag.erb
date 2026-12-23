@@ -23,7 +23,7 @@
     </fieldset>
 
     <div class="flex align-center gap">
-      <%== translation_button("user_name") %>
+      <%== translation_button(key: "user_name") %>
       <label class="flex align-center gap flex-item-grow txt-large input input--actor">
         <input type="text" name="user[name]" id="user_name" class="input" autocomplete="name" placeholder="Name" autofocus required data-1p-ignore="true">
         <%== icon("person.svg", 24, "colorize--black") %>
@@ -31,7 +31,7 @@
     </div>
 
     <div class="flex align-center gap">
-      <%== translation_button("email_address") %>
+      <%== translation_button(key: "email_address") %>
       <label class="flex align-center gap flex-item-grow txt-large input input--actor">
         <input type="email" name="user[email_address]" id="user_email_address" class="input" autocomplete="username" placeholder="Email address" required>
         <%== icon("email.svg", 24, "colorize--black") %>
@@ -39,7 +39,7 @@
     </div>
 
     <div class="flex align-center gap">
-      <%== translation_button("password") %>
+      <%== translation_button(key: "password") %>
       <label class="flex align-center gap flex-item-grow txt-large input input--actor">
         <input type="password" name="user[password]" id="user_password" class="input" autocomplete="new-password" placeholder="Password" required maxlength="72">
         <%== icon("password.svg", 24, "colorize--black") %>

@@ -2,10 +2,10 @@
 <div id="system_welcome" class="message message--formatted txt-align-center center">
   <div class="message__body center">
     <div class="message__body-content position-relative">
-      <%== account_logo(page.account, "center margin-block-end txt-large") %>
+      <%== account_logo(account: page.account, css: "center margin-block-end txt-large") %>
       <div class="flex align-center gap">
         <div class="system-welcome--translation">
-          <%== translation_button("invite_message") %>
+          <%== translation_button(key: "invite_message") %>
         </div>
         <p>
           <strong>Welcome to Campfire</strong><br>

@@ -64,7 +64,7 @@ module Campfire
     def back_page(title, back)
       page = new_page(title)
       page.back = back
-      page.nav = Views.link_back(back)
+      page.nav = Views.link_back(path: back)
       page
     end
 
@@ -103,16 +103,16 @@ module Campfire
     UNSAFE = %w[POST PUT PATCH DELETE].freeze
     PUBLIC = ["/up", "/first_run", "/session/new", "/session", "/service-worker", "/service-worker.js", "/webmanifest", "/account/logo"].freeze
     BOT_API = %r{\A/rooms/\d+/(?:bot|\d+-[A-Za-z0-9]*)/messages(?:/\d+(?:/boosts(?:/\d+)?)?)?\z}
-    POLICY = "default-src 'self'; script-src 'self' #{UI::Assets::SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; " \
-             "img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; " \
-             "base-uri 'none'; form-action 'self'"
 
     method_override
     page_cache(megabytes: [ENV.fetch("CAMPFIRE_RESPONSE_CACHE_MB", "64").to_i, 0].max) { Store::ReadCache.version }
     request_ids trust_proxy: :private
     sessions secret: ENV.fetch("SECRET_KEY_BASE"), cookie: Helpers::SESSION_COOKIE, secure: ENV["DISABLE_SSL"] != "true"
     default_headers "x-content-type-options" => "nosniff", "x-frame-options" => "DENY", "referrer-policy" => "same-origin",
-      "content-security-policy" => POLICY, "cache-control" => "private, no-store"
+      "cache-control" => "private, no-store"
+    content_security_policy default_src: :self, script_src: [:self, UI::Assets::SCRIPT_HASHES], style_src: %i[self unsafe_inline],
+      img_src: [:self, "data:", "blob:", "https:"], media_src: [:self, "blob:"], connect_src: :self,
+      frame_ancestors: :none, base_uri: :none, form_action: :self
 
     before do
       halt 429, {error: "banned"} if UNSAFE.include?(request_method) && Store::Users.banned?(client_ip)

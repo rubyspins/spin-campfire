@@ -6,7 +6,7 @@
   <% end %>
   <div class="flex align-center gap">
     <% if manages %>
-      <%== translation_button("room_name") %>
+      <%== translation_button(key: "room_name") %>
 
       <label class="flex-item-grow txt-large">
         <input type="text" name="room[name]" id="room_name" value="<%= room.name %>" class="input full-width" required autofocus placeholder="Name the room" data-turbo-permanent="true" data-action="keydown.enter->form#submit:prevent">
