@@ -7,7 +7,8 @@ export LANG=${LANG:-en_US.UTF-8}
 files=$(git ls-files 'campfire/*.rb' 'bin/*.rb' | grep -v -e '^campfire/views.rb$' -e '^campfire/ui/assets.rb$')
 status=0
 # Our gems' commits, as "repository commit" lines: CRuby and native builds must run the same code.
-pins() { grep -A1 github.com/rubyspins/ "$1" | grep -oE 'rubyspins/[a-z-]+|[0-9a-f]{40}' | paste - - | grep -v spin-spec | sort; }
+# spinel-bcrypt is native only: CRuby uses the bcrypt gem.
+pins() { grep -A1 github.com/rubyspins/ "$1" | grep -oE 'rubyspins/[a-z-]+|[0-9a-f]{40}' | paste - - | grep -v -e spin-spec -e spinel-bcrypt | sort; }
 echo "== generated"
 tracked=$(git ls-files campfire/views.rb campfire/ui/assets.rb)
 if [ -n "$tracked" ]; then echo "Generated files must not be tracked in Git: $tracked"; status=1; fi
