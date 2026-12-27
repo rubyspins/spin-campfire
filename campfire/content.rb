@@ -1,4 +1,4 @@
-require "nokogiri"
+require "spin_sanitize"
 
 module Campfire
   class Error < StandardError; end
@@ -8,9 +8,10 @@ module Campfire
   class Content
     TAGS = %w[a abbr acronym address b big blockquote br cite code dd del dfn div dl dt em h1 h2 h3 h4 h5 h6 hr i ins kbd li ol p pre samp small span
               strong sub sup time tt ul var s u mark table thead tbody tfoot tr th td figure figcaption action-text-attachment].freeze
-    DROP = %w[script style iframe object embed svg math template].freeze
     ATTRIBUTES = %w[class title dir lang datetime cite start reversed value colspan rowspan abbr scope data-language].freeze
     ATTACHMENT_ATTRIBUTES = %w[sgid content-type content url href filename caption].freeze
+    POLICY = SpinSanitize::Policy.new(tags: TAGS, attributes: ATTRIBUTES + ["href"], only: {"action-text-attachment" => ATTACHMENT_ATTRIBUTES},
+      rel: "nofollow noopener noreferrer")
     MAX_BYTES = 100_000
     attr_reader :html, :text
 
@@ -26,7 +27,7 @@ module Campfire
         return
       end
       fragment = Nokogiri::HTML5.fragment(body)
-      Content.clean(fragment)
+      POLICY.clean(fragment)
       @html = fragment.to_html.freeze
       attachments = fragment.css("action-text-attachment")
       @embedded = !attachments.empty?
@@ -49,29 +50,6 @@ module Campfire
       fragment.css("br").each { |node| node.replace("\n") }
       fragment.css("p,div,li,pre,blockquote,tr").each { |node| node.add_next_sibling(Nokogiri::XML::Text.new("\n", document)) }
       fragment.text.strip.freeze
-    end
-
-    def self.clean(fragment)
-      elements = []
-      fragment.children.each { |child| child.traverse { |node| elements << node if node.element? } }
-      elements.each { |node| clean_element(node) }
-    end
-
-    def self.clean_element(node)
-      tag = node.name
-      return node.remove if DROP.include?(tag)
-      return node.replace(node.children) unless TAGS.include?(tag)
-
-      node.attribute_nodes.each { |attribute| node.remove_attribute(attribute.name) unless keep_attribute?(tag, attribute) }
-      node["rel"] = "nofollow noopener noreferrer" if tag == "a"
-    end
-
-    def self.keep_attribute?(tag, attribute)
-      name = attribute.name
-      return ATTACHMENT_ATTRIBUTES.include?(name) if tag == "action-text-attachment"
-      return attribute.value.match?(%r{\A(?:https?://|mailto:|/(?!/)|#)}i) if name == "href" || name == "cite"
-
-      ATTRIBUTES.include?(name)
     end
   end
 end

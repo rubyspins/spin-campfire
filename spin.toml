@@ -9,6 +9,7 @@ spin-off = { git = "https://github.com/rubyspins/spinoff.git" }
 spin-jobs = { git = "https://github.com/rubyspins/spin-jobs.git" }
 spin-storage = { git = "https://github.com/rubyspins/spin-storage.git" }
 spin-unfurl = { git = "https://github.com/rubyspins/spin-unfurl.git" }
+spin-sanitize = { git = "https://github.com/rubyspins/spin-sanitize.git" }
 spin-webpush = { git = "https://github.com/rubyspins/spin-webpush.git" }
 spin-mail = { git = "https://github.com/rubyspins/spin-mail.git" }
 spin-memo = { git = "https://github.com/rubyspins/spin-memo.git" }

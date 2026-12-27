@@ -32,7 +32,7 @@ module Campfire
         return body if Content.plain?(body) && !body.match?(LINK)
 
         fragment = Nokogiri::HTML5.fragment(body)
-        Content.clean(fragment)
+        Content::POLICY.clean(fragment)
         if body.include?("<action-text-attachment")
           remove_solo_link(fragment, fragment.css("action-text-attachment").to_a)
           fragment.css("action-text-attachment").to_a.each { |node| node.replace(attachment(node)) }
@@ -44,7 +44,7 @@ module Campfire
 
       def editable(body)
         fragment = Nokogiri::HTML5.fragment(body)
-        Content.clean(fragment)
+        Content::POLICY.clean(fragment)
         fragment.css("action-text-attachment").to_a.each do |node|
           html = attachment(node)
           type = node["content-type"].to_s == EMBED ? EMBED : MENTION

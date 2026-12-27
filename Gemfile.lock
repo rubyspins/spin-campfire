@@ -25,6 +25,13 @@ GIT
     spin-road (0.12.2)
 
 GIT
+  remote: https://github.com/rubyspins/spin-sanitize.git
+  revision: 71bcad884335fe3b803b29ec08dac982bad38845
+  specs:
+    spin-sanitize (0.1.0)
+      nokogiri (~> 1.19)
+
+GIT
   remote: https://github.com/rubyspins/spin-spec.git
   revision: db98776afeae27729d9920d580209d2d1fc180fb
   specs:
@@ -250,6 +257,7 @@ DEPENDENCIES
   spin-memo!
   spin-off!
   spin-road!
+  spin-sanitize!
   spin-spec!
   spin-storage!
   spin-unfurl!
@@ -331,6 +339,7 @@ CHECKSUMS
   spin-memo (0.1.0)
   spin-off (0.12.1)
   spin-road (0.12.2)
+  spin-sanitize (0.1.0)
   spin-spec (0.1.0)
   spin-storage (0.3.0)
   spin-unfurl (0.1.0)
