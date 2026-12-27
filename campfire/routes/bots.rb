@@ -82,6 +82,8 @@ module Campfire
       halt 422, {error: "empty"} if content.empty?
 
       content
+    rescue Error
+      halt 422, {error: "nested"}
     end
 
     def bot_messages(room_id, key)

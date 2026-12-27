@@ -26,7 +26,7 @@ module Campfire
         @embedded = false
         return
       end
-      fragment = Nokogiri::HTML5.fragment(body)
+      fragment = Content.parsed(body)
       POLICY.clean(fragment)
       @html = fragment.to_html.freeze
       attachments = fragment.css("action-text-attachment")
@@ -42,6 +42,13 @@ module Campfire
       body.valid_encoding? or raise Error, "Message must use valid UTF-8"
 
       body
+    end
+
+    # Nokogiri refuses HTML nested more than 400 deep.
+    def self.parsed(body)
+      Nokogiri::HTML5.fragment(body)
+    rescue ArgumentError
+      raise Error, "Message is nested too deeply"
     end
 
     def self.text_of(fragment, attachments, names)

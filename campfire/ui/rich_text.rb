@@ -68,14 +68,18 @@ module Campfire
         filename = node["filename"].to_s
         return Embed.new(web_url(node["href"].to_s), web_url(node["url"].to_s), filename, node["caption"].to_s) unless filename.empty?
 
-        og_embed(Nokogiri::HTML5.fragment(node["content"].to_s))
+        og_embed(node["content"].to_s)
       end
 
-      def og_embed(content)
+      # One person's preview must not break the room for everyone, so one that can't be read shows nothing.
+      def og_embed(html)
+        content = Content.parsed(html)
         link = content.at_css(".og-embed__title a")
         image = content.at_css(".og-embed__image img")
         Embed.new(link ? web_url(link["href"].to_s) : "", image ? web_url(image["src"].to_s) : "",
           stripped_text(link || content.at_css(".og-embed__title")), stripped_text(content.at_css(".og-embed__description")))
+      rescue Error
+        Embed.new("", "", "", "")
       end
 
       def stripped_text(node) = node.nil? ? "" : node.text.strip

@@ -94,6 +94,8 @@ module Campfire
       halt 422, {error: "empty"} if content.empty?
 
       content
+    rescue Error
+      halt 422, {error: "nested"}
     end
 
     def messages_page(room_id)
