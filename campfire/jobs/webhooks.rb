@@ -1,5 +1,6 @@
 require "spin_jobs"
 require_relative "../store/database"
+require_relative "mail"
 require_relative "previews"
 require_relative "push"
 require_relative "webhook_delivery"
@@ -7,7 +8,7 @@ require_relative "webhook_delivery"
 module Campfire
   module Jobs
     # The jobs of the server's jobs process (bin/campfire.rb): chat bots' webhooks, push
-    # notifications and the stills of videos and PDFs.
+    # notifications, emails and the stills of videos and PDFs.
     module Webhooks
       extend self
 
@@ -22,6 +23,7 @@ module Campfire
 
         registry = SpinJobs::Registry.new.register(WebhookQueue::HANDLER, WebhookDelivery.new)
         registry.register(PushQueue::HANDLER, PushDelivery.new)
+        registry.register(MailQueue::HANDLER, MailDelivery.new)
         registry.register(Previews::HANDLER, Previews::Still.new)
         @worker_pid = Process.pid
         @worker = SpinJobs::Worker.new(SpinJobs::Queue.new(Store.db), registry, lease_ms: 30_000, poll_ms: 0)

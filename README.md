@@ -9,9 +9,10 @@ It opens the database and files of a Rails Campfire as they are, and Rails can o
 
 **Work in progress.** Everything in Campfire at
 [`90b3300`](https://github.com/basecamp/once-campfire/tree/90b3300) works, and every page has been
-compared with Rails on the same data (`test/parity/`). Newer upstream work (email, custom emoji,
-imports) isn't in yet, apart from the light and dark mode choice, the answers to bots whose webhook
-fails and the database changes up to [`b48ff19`](https://github.com/basecamp/once-campfire/tree/b48ff19).
+compared with Rails on the same data (`test/parity/`). Newer upstream work (custom emoji,
+imports, most email) isn't in yet, apart from password resets by email, the light and dark mode choice,
+the answers to bots whose webhook fails and the database changes up to
+[`b48ff19`](https://github.com/basecamp/once-campfire/tree/b48ff19).
 
 ## Run
 

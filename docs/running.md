@@ -28,7 +28,7 @@ Without the container:
 SECRET_KEY_BASE=$(openssl rand -hex 32) PORT=3000 THREADS=4 SPINEL_FIBER_STACK=1M DISABLE_SSL=true build/bin/campfire
 ```
 
-One more process runs jobs: bots' webhooks, push notifications, and stills for videos (with `ffmpeg`) and
+One more process runs jobs: bots' webhooks, push notifications, email, and stills for videos (with `ffmpeg`) and
 PDFs (with `pdftoppm`). Jobs wait in the database, so they survive a restart. Without those two programs a
 video has no still and a PDF is a link.
 
@@ -54,6 +54,25 @@ openssl ec -in vapid.pem -pubout -outform DER | tail -c 65 | base64 | tr '+/' '-
 openssl ec -in vapid.pem -outform DER | tail -c +8 | head -c 32 | base64 | tr '+/' '-_' | tr -d '=\n'  # VAPID_PRIVATE_KEY
 ```
 
+## Email
+
+With email set up, the sign-in page offers "Forgot your password?". The link works once, for 15 minutes. Set:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SMTP_ADDRESS` | | The mail server |
+| `MAILER_FROM_ADDRESS` | | The sender, like `Campfire <campfire@chat.example.com>` |
+| `BASE_URL` | `https://` and the first `TLS_DOMAIN` | Campfire's public address, for the links |
+| `SMTP_PORT` | `587` | |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | | Leave out for a server without a login |
+| `SMTP_TLS` | | STARTTLS, always. `true` for TLS from the start (port 465). `none` for a server without TLS or login on your own network |
+| `SMTP_DOMAIN` | `localhost` | The name to give the server |
+| `SMTP_ENABLED` | | `false` turns email off |
+
+These are Rails Campfire's settings, but a server must have a valid certificate (`SMTP_SSL_VERIFY_MODE=none` keeps email off) and
+take a plain login. The log says why email is off when `SMTP_ADDRESS` is set. Email for new members, changed addresses and
+missed messages isn't in yet.
+
 ## Bots
 
 A bot hears messages that mention it, and all of them in a direct room. Its webhook has 7 seconds and 1 MB to
@@ -65,4 +84,4 @@ with their key in the path (`/rooms/ID/KEY/messages`) or as a bearer token (`/ro
 No image is published: build it as the README says. Then stop the Rails container and start this one with the
 same flags and volume. Everything made in Rails is there, and Rails opens the volume again afterwards,
 including installs on newer upstream versions. Everyone signs in again, since Rails' cookies don't carry over.
-Email (`SMTP_*`) isn't supported yet.
+Email covers [password resets](#email) only.

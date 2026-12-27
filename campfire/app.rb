@@ -122,6 +122,7 @@ module Campfire
 
     before do
       next if PUBLIC.include?(path) || path.start_with?("/assets/") || path.start_with?("/join/") || path.start_with?("/session/transfers/")
+      next if path.start_with?("/session/password_resets")
       next if path.start_with?("/rooms/") && path.match?(BOT_API)
 
       if current_user_id.zero?

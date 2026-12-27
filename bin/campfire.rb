@@ -5,6 +5,7 @@ end
 
 require "road/threads"
 require_relative "../campfire/routes/sessions"
+require_relative "../campfire/routes/password_resets"
 require_relative "../campfire/routes/accounts"
 require_relative "../campfire/routes/rooms"
 require_relative "../campfire/routes/messages"
@@ -22,6 +23,7 @@ Campfire::Store.prepare
 Campfire::Jobs::WebhookQueue.prepare
 Campfire::UI::RichText.people = Campfire::Store::People.new
 exit if ARGV.first == "migrate"
+warn Campfire::Email.status unless Campfire::Email.value("SMTP_ADDRESS").empty?
 Campfire::Store::Presence.reset
 Campfire::Store.close
 server = Road::Server.from_env(Campfire::App.handler)

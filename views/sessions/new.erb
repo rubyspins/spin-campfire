@@ -1,4 +1,4 @@
-<%# locals: (page:, email: "") %>
+<%# locals: (page:, email: "", can_reset: false) %>
 <section class="txt-align-center">
   <div class="panel <%= page.alert.empty? ? "" : "shake" %>">
     <%== account_logo(account: page.account, css: "center margin-block-end txt-xx-large") %>
@@ -29,6 +29,9 @@
         </button>
       </fieldset>
     </form>
+<% if can_reset %>
+    <a class="txt-small txt-subtle" href="/session/password_resets/new">Forgot your password?</a>
+<% end %>
   </div>
 
   <%== accounts_help_contact(account: page.account) %>
