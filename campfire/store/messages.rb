@@ -89,18 +89,18 @@ module Campfire
       end
 
       def create_attachment(room_id, creator_id, client_message_id, staged)
-        metadata = Media.analyze(staged.path, staged.content_type)
+        metadata = SpinStorage::Media.analyze(staged.path, staged.content_type)
         posted = once(room_id, creator_id, client_message_id) do |now|
           id = insert(room_id, creator_id, client_message_id, "", staged.filename, now)
-          blob = Files.insert_blob(staged, metadata)
-          Files.attach("Message", id, "attachment", blob.id)
+          blob = Store.files.insert_blob(Store.db, staged, metadata)
+          Store.files.attach(Store.db, "Message", id, "attachment", blob.id)
           enqueue(id, room_id, creator_id, "")
           Posted.new(id, true, now, blob)
         end
-        Files.discard(staged) unless posted.created
+        Store.files.discard(staged) unless posted.created
         posted
       rescue StandardError
-        Files.discard(staged)
+        Store.files.discard(staged)
         raise
       end
 
@@ -114,13 +114,12 @@ module Campfire
       end
 
       def delete(id, room_id)
-        blob_ids = Store.write do
-          ids = Files.blob_ids_for_messages([id])
+        Store.files.write_and_remove do
+          unused = Store.files.detach(Store.db, "Message", [id])
           Store[:messages].where(id: id).delete
           Store[:rooms].where(id: room_id).update(updated_at: Store.now)
-          ids
+          unused
         end
-        Files.purge_blobs(blob_ids)
       end
 
       def boost(message_id, booster_id, content)

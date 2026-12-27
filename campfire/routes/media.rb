@@ -73,7 +73,7 @@ module Campfire
 
     def show_thumbnail(id)
       thumb = Media.variant(attached_blob(id), :thumb)
-      not_found! unless Store::Files.on_disk?(thumb)
+      not_found! unless Store.files.on_disk?(thumb)
 
       set_header "content-disposition", SpinStorage.content_disposition("inline", thumb.filename)
       send_blob(thumb, "thumb", ATTACHMENT_CACHING)
@@ -81,9 +81,9 @@ module Campfire
 
     def show_original(id, inline)
       blob = attached_blob(id)
-      not_found! unless Store::Files.on_disk?(blob)
+      not_found! unless Store.files.on_disk?(blob)
 
-      safe = Media.inline_allowed?(blob.content_type)
+      safe = SpinStorage::Media.inline_allowed?(blob.content_type)
       inline &&= safe
       set_header "content-disposition", SpinStorage.content_disposition(inline ? "inline" : "attachment", blob.filename)
       send_blob(blob, inline ? "inline" : "download", ATTACHMENT_CACHING, safe ? blob.content_type : "application/octet-stream")
@@ -99,16 +99,16 @@ module Campfire
     end
 
     def attached_blob(id)
-      attachment = Store::Files.find_attachment(id)
+      attachment = Store.files.find_attachment(id)
       not_found! if attachment.nil? || !Store::Rooms.member?(current_user_id, attachment.room_id)
 
       attachment.blob
     end
 
     def variant_of(type, id, size)
-      blob = Store::Files.find_attached_blob(type, id, size == :avatar ? "avatar" : "logo")
+      blob = Store.files.find(Store.db, type, id, size == :avatar ? "avatar" : "logo")
       variant = blob && Media.variant(blob, size)
-      variant if Store::Files.on_disk?(variant)
+      variant if Store.files.on_disk?(variant)
     end
 
     def send_blob(blob, variant, caching, type = blob.content_type)

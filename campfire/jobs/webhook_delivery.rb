@@ -78,9 +78,9 @@ module Campfire
         path = Road.temp_path("webhook")
         File.binwrite(path, reply.body)
         ext = EXTENSIONS[reply.content_type].to_s
-        Store::Files.stage_path(path, filename: ext.empty? ? "attachment" : "attachment.#{ext}", content_type: Store::Files.sniff(path))
+        Store.files.stage_path(path, filename: ext.empty? ? "attachment" : "attachment.#{ext}", content_type: SpinStorage.sniff(path))
       ensure
-        Store::Files.delete_file(path)
+        SpinStorage.remove_file(path)
       end
 
       def payload(message, bot)

@@ -10,12 +10,12 @@ module Campfire
     def save_picture(field, record_type, record_id, name)
       file = upload(field) or return false
 
-      staged = Store::Files.stage(file)
-      if Media.image_type?(staged.content_type)
-        Store::Files.replace_attachment(record_type, record_id, name, staged, Media.analyze(staged.path, staged.content_type))
+      staged = Store.files.stage(file)
+      if SpinStorage::Media.image_type?(staged.content_type)
+        Store.files.replace_attachment(record_type, record_id, name, staged, SpinStorage::Media.analyze(staged.path, staged.content_type))
         return true
       end
-      Store::Files.discard(staged)
+      Store.files.discard(staged)
       false
     end
 

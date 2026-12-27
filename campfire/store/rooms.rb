@@ -123,7 +123,7 @@ module Campfire
           revoke(room_id, members - [actor_id])
           members
         end
-        Files.delete_messages(Store[:messages].where(room_id: room_id))
+        Store.files.delete_messages(Store[:messages].where(room_id: room_id))
         Store[:rooms].where(id: room_id).delete
         Change.new(room_id, [], lost)
       end
