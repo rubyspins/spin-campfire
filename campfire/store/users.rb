@@ -20,7 +20,6 @@ module Campfire
 
       ACTIVE = 0
       NO_PASSWORD = "$2a$12$C6UzMDM.H6dfI/f/IKcEeO7ZBYXbmYGPBnLk5dCjbkrKNlPxQ0bWG"
-      HASHING = Mutex.new
       SIGN_IN_LIMIT = 10
       SIGN_IN_PERIOD = 180
       SUGGESTED = 20
@@ -37,10 +36,10 @@ module Campfire
       end
 
       def password?(digest, password)
-        HASHING.synchronize { BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password) } && !digest.empty?
+        BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password) && !digest.empty?
       end
 
-      def digest(password) = HASHING.synchronize { BCrypt::Password.create(password).to_s }
+      def digest(password) = BCrypt::Password.create(password).to_s
       def banned?(ip) = BANS.any?(Store.db, ip)
       def end_session(token) = Store[:sessions].where(token: token).delete
       def active = by_name.all.map { |row| UI::Person.from(row) }

@@ -13,6 +13,6 @@ spin-webpush = { git = "https://github.com/rubyspins/spin-webpush.git" }
 spin-memo = { git = "https://github.com/rubyspins/spin-memo.git" }
 # Spinel's own ports of the gems CRuby takes from RubyGems.
 nokogiri = { git = "https://github.com/roundhouse-rb/spinel-nokogiri.git" }
-bcrypt = { git = "https://github.com/roundhouse-rb/spinel-bcrypt.git" }
+bcrypt = { git = "https://github.com/rubyspins/spinel-bcrypt.git" }
 ruby-vips = { git = "https://github.com/roundhouse-rb/spinel-ruby-vips.git" }
 rqrcode = { git = "https://github.com/roundhouse-rb/spinel-rqrcode.git" }
