@@ -1,5 +1,6 @@
 require_relative "../app"
 require_relative "../cable/live"
+require_relative "../email"
 
 module Campfire
   module SessionHelpers
@@ -16,7 +17,7 @@ module Campfire
       status code
       page = new_page("Sign in")
       page.alert = alert
-      show page, Views.sessions_new(page: page, email: email)
+      show page, Views.sessions_new(page: page, email: email, can_reset: Email.enabled?)
       halt
     end
   end
@@ -29,7 +30,7 @@ module Campfire
 
       page = new_page("Sign in")
       page.head = %(<meta name="turbo-visit-control" content="reload">)
-      show page, Views.sessions_new(page: page)
+      show page, Views.sessions_new(page: page, can_reset: Email.enabled?)
     end
 
     post "/session" do

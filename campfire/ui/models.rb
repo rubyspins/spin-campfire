@@ -68,6 +68,8 @@ module Campfire
       def initials = name.scan(/\b\w/).join
       def bot_key = "#{id}-#{bot_token}"
       def transfer_token = Tokens.generate("#{id}.#{password_tail}", "transfer", Time.now.to_i + TRANSFER_SECONDS)
+      # Works for 15 minutes, and until the password changes.
+      def password_reset_token = Tokens.generate("#{id}.#{password_tail}", "password_reset", Time.now.to_i + 900)
       def mention_sgid = Tokens.mention(id)
       def can_administer?(creator_id = 0) = administrator? || (present? && creator_id == id)
 

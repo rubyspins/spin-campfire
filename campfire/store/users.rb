@@ -61,19 +61,53 @@ module Campfire
         end
       end
 
-      def too_many_attempts?(ip)
-        period = Time.now.to_i / SIGN_IN_PERIOD
-        attempts = Store.write do
+      def too_many_attempts?(ip) = attempts(ip, SIGN_IN_PERIOD) > SIGN_IN_LIMIT
+
+      # Counts one more try by key, in every process together, and returns how many there were in
+      # this period of whole minutes. A row's period is the minute that it ends.
+      def attempts(key, seconds)
+        minute = Time.now.to_i / 60
+        length = seconds / 60
+        Store.write do
           tries = Store[:campfire_sign_in_attempts]
-          tries.where(Spinoff[:period] < period).delete
-          tries.insert_conflict(target: [:ip_address], update: {attempts: Spinoff[:attempts] + 1}).insert(ip_address: ip, period: period, attempts: 1)
-          tries.where(ip_address: ip).get(:attempts).to_i
+          tries.where(Spinoff[:period] <= minute).delete
+          tries.insert_conflict(target: [:ip_address], update: {attempts: Spinoff[:attempts] + 1})
+            .insert(ip_address: key, period: (minute / length + 1) * length, attempts: 1)
+          tries.where(ip_address: key).get(:attempts).to_i
         end
-        attempts > SIGN_IN_LIMIT
       end
 
       def forget_attempt(ip)
         Store[:campfire_sign_in_attempts].where(ip_address: ip).where(Spinoff[:attempts] > 0).update(attempts: Spinoff[:attempts] - 1)
+      end
+
+      # Who may choose a new password by email: active people, not bots.
+      def resettable_people = Store[:users].where(status: ACTIVE).exclude(role: UI::Person::BOT)
+      def resettable_id(email) = resettable_people.where(email_address: email).get(:id).to_i
+
+      def resettable(id)
+        row = resettable_people.where(id: id).first
+        row && UI::Person.from(row)
+      end
+
+      # Whom a reset link is for, or nil once it has expired or their password has changed.
+      def for_password_reset(token)
+        id, tail = Tokens.verify(token, "password_reset").split(".", 2)
+        person = resettable(id.to_i)
+        person if !person.nil? && !tail.to_s.empty? && person.password_tail == tail
+      end
+
+      # Ends every session. The link is checked again in the transaction, so that it works only once.
+      def reset_password(token, password)
+        changed = digest(password)
+        Store.write do
+          person = for_password_reset(token)
+          next nil if person.nil?
+
+          Store[:users].where(id: person.id).update(password_digest: changed, updated_at: Store.now)
+          %i[sessions push_subscriptions].each { |table| Store[table].where(user_id: person.id).delete }
+          Credentials.new(person.id, changed)
+        end
       end
 
       def start_session(user_id, ip, user_agent, digest = "")

@@ -235,6 +235,11 @@ show "searches/index/_nav", Views.searches_index_nav(query: "a & b", count: 1, s
 show "searches/index/_sidebar", Views.searches_index_sidebar(searches: ["a & b"])
 show "sessions/incompatible_browser", Views.sessions_incompatible_browser
 show "sessions/new", Views.sessions_new(page: admin, email: "a@example.test")
+show "sessions/new", Views.sessions_new(page: admin, can_reset: true)
+show "sessions/password_resets/new", Views.sessions_password_resets_new(page: admin)
+show "sessions/password_resets/new", Views.sessions_password_resets_new(page: admin, alert: "That link has expired.")
+show "sessions/password_resets/show", Views.sessions_password_resets_show(page: admin, token: "token", email: "a@example.test")
+show "mailers/password_reset", Views.mailers_password_reset(account: admin.account, user: Sample::ADA, base_url: "https://chat.example.com", url: "https://chat.example.com/session/password_resets/token")
 show "sessions/transfers/show", Views.sessions_transfers_show(token: "token")
 show "users/_ban_button", Views.users_ban_button(user: Sample::BAN)
 show "users/_mention", Views.users_mention(user: EVE)

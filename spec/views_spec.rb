@@ -41,7 +41,7 @@ describe "Views" do
 
   it "are well formed" do
     pages.each do |name, html|
-      document = name == "layouts/application" ? Nokogiri::HTML5(html, max_errors: 20) : Nokogiri::HTML5.fragment(html, max_errors: 20)
+      document = html.lstrip.start_with?("<!DOCTYPE") ? Nokogiri::HTML5(html, max_errors: 20) : Nokogiri::HTML5.fragment(html, max_errors: 20)
       errors = document.errors.reject { |error| error.to_s.include?("self-closing") }
       expect(errors.map(&:to_s)).to(be_empty, name)
     end
