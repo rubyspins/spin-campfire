@@ -47,18 +47,18 @@ module Campfire
       end
 
       def add_attachments(by_id, ids)
-        rows = Files.attachments_for_messages(ids)
-        with_thumb = Files.with_variant(rows.map { |row| row["id"] }, Media.thumb_digest)
+        rows = Store.files.attachments_for_messages(ids)
+        with_thumb = Store.files.with_variant(Store.db, rows.map { |row| row["id"].to_i }, Media.thumb_digest)
         rows.each { |row| by_id.fetch(row["message_id"].to_i).attachment = attachment(row, with_thumb.include?(row["id"].to_i)) }
       end
 
       def attachment(row, thumb)
-        meta = Files.parse_metadata(row["metadata"])
+        meta = Files.parse_metadata(row["metadata"].to_s)
         type = row["content_type"].to_s
         width = meta["width"].to_i
         height = meta["height"].to_i
         UI::Attachment.new(id: row["attachment_id"].to_i, filename: row["filename"].to_s, content_type: type, width: width, height: height,
-          preview: thumb || (meta["preview"] != false && Media.image_type?(type) && Media.dimensions_allowed?(width, height)))
+          preview: thumb || (meta["preview"] != false && Media.shown?(type, width, height)))
       end
     end
   end

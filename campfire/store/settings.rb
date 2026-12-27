@@ -25,7 +25,7 @@ module Campfire
       def touch_account(changes = {}) = Store[:accounts].update(changes.merge({updated_at: Store.now}))
       def touch_user(id) = person(id).update(updated_at: Store.now)
       def person(id) = Store[:users].where(id: id)
-      def avatar?(user_id) = !Files.find_attached_blob("User", user_id, "avatar").nil?
+      def avatar?(user_id) = !Store.files.find(Store.db, "User", user_id, "avatar").nil?
       def administrators(include_banned) = people(UI::Person::ADMINISTRATOR, include_banned, 0)
       def members(include_banned, page) = people(UI::Person::MEMBER, include_banned, (page - 1) * PAGE)
       def rooms(user_id, direct) = Rooms.all_for(user_id, direct)
@@ -40,13 +40,7 @@ module Campfire
       end
 
       def remove_attachment(record_type, record_id, name)
-        blob_ids = Store.write do
-          attached = Store[:active_storage_attachments].where(record_type: record_type, record_id: record_id, name: name)
-          ids = Store.ids(attached, :blob_id)
-          attached.delete
-          ids
-        end
-        Files.purge_blobs(blob_ids)
+        Store.files.write_and_remove { Store.files.detach(Store.db, record_type, [record_id], name: name) }
       end
 
       def people(role, include_banned, offset)
@@ -124,7 +118,7 @@ module Campfire
       def remove_messages(user_id)
         messages = Store[:messages].where(creator_id: user_id)
         room_ids = Store.ids(messages.distinct, :room_id)
-        Files.delete_messages(messages)
+        Store.files.delete_messages(messages)
         Store[:rooms].where(id: room_ids).update(updated_at: Store.now)
       end
 

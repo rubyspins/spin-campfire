@@ -67,11 +67,11 @@ module Campfire
     end
 
     def post_file(room, user_id, client_id, file)
-      posted = Store::Messages.create_attachment(room.id, user_id, client_id, Store::Files.stage(file))
+      posted = Store::Messages.create_attachment(room.id, user_id, client_id, Store.files.stage(file))
       Media.prepare_thumbnail(posted.blob) if posted.created
       Cable::Live.message_created(room.id, posted.id, posted.created_at) if posted.created
       Store::Messages.find(posted.id)
-    rescue Store::Files::TooLargeError
+    rescue SpinStorage::TooLarge
       halt 413, {error: "too_large"}
     end
 

@@ -39,9 +39,9 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-storage.git
-  revision: d681fa8efc02a0dbad7eb037abf062c621555d51
+  revision: cca7c5ac9479c45839d78d70dced5552a6ea4652
   specs:
-    spin-storage (0.3.0)
+    spin-storage (0.3.1)
 
 GIT
   remote: https://github.com/rubyspins/spin-unfurl.git
@@ -341,7 +341,7 @@ CHECKSUMS
   spin-road (0.12.2)
   spin-sanitize (0.1.0)
   spin-spec (0.1.0)
-  spin-storage (0.3.0)
+  spin-storage (0.3.1)
   spin-unfurl (0.1.0)
   spin-webpush (0.1.0)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964

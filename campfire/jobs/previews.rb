@@ -11,9 +11,9 @@ module Campfire
       class Still
         def perform(job)
           id = Store[:active_storage_attachments].where(blob_id: job.payload.to_i, record_type: "Message", name: "attachment").get(:id)
-          attachment = Store::Files.find_attachment(id.to_i) or return
+          attachment = Store.files.find_attachment(id.to_i) or return
 
-          had = !Store::Files.find_variant_blob(attachment.blob.id, Media.thumb_digest).nil?
+          had = !Store.files.find_variant(Store.db, attachment.blob.id, Media.thumb_digest).nil?
           made = Preview.make(attachment.blob)
           Cable::Live.message_changed(attachment.room_id, "update", attachment.record_id) unless made.nil? || had
         end
