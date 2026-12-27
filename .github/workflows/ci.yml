@@ -16,8 +16,8 @@ jobs:
     env:
       LANG: en_US.UTF-8
     steps:
-      - uses: actions/checkout@v6
-      - uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "4.0"
           bundler-cache: true
@@ -38,15 +38,15 @@ jobs:
         ports: ["127.0.0.1:5432:5432"]
         options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libpq-dev libssl-dev libvips-dev ffmpeg poppler-utils
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "4.0"
           bundler-cache: true
       - run: grep '^SPINEL_REV=' deps.env >> "$GITHUB_ENV"
       - id: cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ env.SPINEL_ROOT }}
           key: spinel-ubuntu-24.04-${{ env.SPINEL_REV }}
@@ -60,7 +60,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: sudo ln -sf "$(command -v clang)" /usr/local/bin/cc
       # The packages in spin.lock and their compiled C.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/spin
           key: spin-ubuntu-24.04-${{ hashFiles('deps.env', 'spin.lock') }}
