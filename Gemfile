@@ -5,7 +5,7 @@ source "https://rubygems.org"
 # Pinned to the same commits in spin.lock: bin/lint compares them.
 group :spin do
   gem "spin-jobs", github: "rubyspins/spin-jobs"
-  gem "spin-mail", github: "rubyspins/spin-mail", branch: "feat/build-and-send-mail"
+  gem "spin-mail", github: "rubyspins/spin-mail"
   gem "spin-memo", github: "rubyspins/spin-memo"
   gem "spin-off", github: "rubyspins/spinoff"
   gem "spin-road", github: "rubyspins/spin-road"
