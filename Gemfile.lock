@@ -7,7 +7,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-mail.git
-  revision: 34a40ef54466ce79dfcc5398ddf17be1399b49a6
+  revision: 607870600ec61e7714c0867dfbc5b8accb09ad95
   branch: feat/build-and-send-mail
   specs:
     spin-mail (0.1.0)

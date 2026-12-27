@@ -10,7 +10,7 @@ spin-jobs = { git = "https://github.com/rubyspins/spin-jobs.git" }
 spin-storage = { git = "https://github.com/rubyspins/spin-storage.git" }
 spin-unfurl = { git = "https://github.com/rubyspins/spin-unfurl.git" }
 spin-webpush = { git = "https://github.com/rubyspins/spin-webpush.git" }
-spin-mail = { git = "https://github.com/rubyspins/spin-mail.git", ref = "34a40ef54466ce79dfcc5398ddf17be1399b49a6" }
+spin-mail = { git = "https://github.com/rubyspins/spin-mail.git", ref = "607870600ec61e7714c0867dfbc5b8accb09ad95" }
 spin-memo = { git = "https://github.com/rubyspins/spin-memo.git" }
 # Spinel's own ports of the gems CRuby takes from RubyGems.
 nokogiri = { git = "https://github.com/roundhouse-rb/spinel-nokogiri.git" }

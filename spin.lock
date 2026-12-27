@@ -39,8 +39,8 @@ requested = ""
 [lock.spin-mail]
 version = "0.1.0"
 git = "https://github.com/rubyspins/spin-mail.git"
-ref = "34a40ef54466ce79dfcc5398ddf17be1399b49a6"
-requested = "34a40ef54466ce79dfcc5398ddf17be1399b49a6"
+ref = "607870600ec61e7714c0867dfbc5b8accb09ad95"
+requested = "607870600ec61e7714c0867dfbc5b8accb09ad95"
 
 [lock.spin-memo]
 version = "0.1.0"
