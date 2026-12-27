@@ -21,7 +21,7 @@ requested = ""
 [lock.spin-storage]
 version = "0.3.1"
 git = "https://github.com/rubyspins/spin-storage.git"
-ref = "5d3a37236de36218af993612330f48ddf8461d9e"
+ref = "e84483baa6f9acc80bbefbc3658dea968e3315e6"
 requested = ""
 
 [lock.spin-sanitize]

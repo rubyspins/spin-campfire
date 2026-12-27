@@ -39,7 +39,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-storage.git
-  revision: 5d3a37236de36218af993612330f48ddf8461d9e
+  revision: e84483baa6f9acc80bbefbc3658dea968e3315e6
   specs:
     spin-storage (0.3.1)
 
