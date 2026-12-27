@@ -42,6 +42,18 @@ describe "Messages" do
       expect(post("/rooms/1/messages", {"message[body]" => "\xFF"}, as: ada).code).to eq("422")
     end
 
+    it "refuses HTML nested too deeply to clean" do
+      expect(post("/rooms/1/messages", {"message[body]" => "#{"<div>" * 500}deep"}, as: ada).code).to eq("422")
+    end
+
+    it "still shows a room whose link preview is nested too deeply to read" do
+      preview = %(<action-text-attachment content-type="application/vnd.actiontext.opengraph-embed" content="#{"&lt;div&gt;" * 500}"></action-text-attachment>)
+      say(1, "<p>before#{preview}after</p>", as: ada)
+      res = get("/rooms/1", as: ada)
+      expect(res.code).to eq("200")
+      expect(res.body).to include("before")
+    end
+
     it "takes messages from many people at once" do
       ids = Array.new(8) { |i| Thread.new { Array.new(10) { |j| say(2, "<p>#{i}.#{j}</p>", as: i.even? ? ada : eve) } } }.flat_map(&:value)
       expect(ids.uniq.length).to eq(80)
