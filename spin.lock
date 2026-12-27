@@ -30,12 +30,6 @@ git = "https://github.com/rubyspins/spin-sanitize.git"
 ref = "71bcad884335fe3b803b29ec08dac982bad38845"
 requested = ""
 
-[lock.spin-sanitize]
-version = "0.1.0"
-git = "https://github.com/rubyspins/spin-sanitize.git"
-ref = "71bcad884335fe3b803b29ec08dac982bad38845"
-requested = ""
-
 [lock.spin-unfurl]
 version = "0.1.0"
 git = "https://github.com/rubyspins/spin-unfurl.git"
