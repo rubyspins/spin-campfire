@@ -24,7 +24,7 @@ module Campfire
           UPDATE memberships SET unread_at = NEW.created_at, updated_at = NEW.created_at WHERE room_id = NEW.room_id AND involvement != 'invisible' AND user_id != NEW.creator_id AND (connected_at IS NULL OR connected_at < strftime('%Y-%m-%d %H:%M:%f000', NEW.created_at, '-60 seconds'));
         END;
         CREATE TRIGGER campfire_message_updated AFTER UPDATE ON messages BEGIN UPDATE rooms SET updated_at = NEW.updated_at WHERE id = NEW.room_id; END;
-        CREATE TRIGGER campfire_message_deleting BEFORE DELETE ON messages BEGIN DELETE FROM boosts WHERE message_id = OLD.id; DELETE FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = OLD.id; DELETE FROM active_storage_attachments WHERE record_type = 'Message' AND record_id = OLD.id; END;
+        CREATE TRIGGER campfire_message_deleting BEFORE DELETE ON messages BEGIN DELETE FROM email_notifications WHERE message_id = OLD.id; DELETE FROM boosts WHERE message_id = OLD.id; DELETE FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = OLD.id; DELETE FROM active_storage_attachments WHERE record_type = 'Message' AND record_id = OLD.id; END;
         CREATE TRIGGER campfire_message_deleted AFTER DELETE ON messages BEGIN DELETE FROM message_search_index WHERE rowid = OLD.id; END;
         CREATE TRIGGER campfire_room_deleting BEFORE DELETE ON rooms BEGIN DELETE FROM memberships WHERE room_id = OLD.id; DELETE FROM messages WHERE room_id = OLD.id; END;
         CREATE TRIGGER campfire_search_created AFTER INSERT ON searches BEGIN DELETE FROM searches WHERE user_id = NEW.user_id AND id NOT IN (SELECT id FROM searches WHERE user_id = NEW.user_id ORDER BY updated_at DESC LIMIT 10); END;

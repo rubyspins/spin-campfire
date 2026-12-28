@@ -1,11 +1,12 @@
 module Campfire
   module Store
-    # Upstream Campfire's migrations after 90b3300, up to b48ff19.
+    # Upstream Campfire's migrations after 90b3300, up to ddd7a00.
     module Upstream
       extend self
 
       LAST_TRACKED = "20251212154340"
-      VERSIONS = %w[20261004225000 20261005022000 20261007190000 20261201150000 20261203200000 20261204130000 20261205120000].freeze
+      VERSIONS = %w[20261004225000 20261005022000 20261007190000 20261201150000 20261203200000 20261204130000 20261205120000
+                    20261209120000].freeze
       COUNT_TRIGGERS = %w[messages_ai_rooms_messages_count messages_ad_rooms_messages_count messages_au_rooms_messages_count].freeze
       COUNT_BACKFILL = "UPDATE rooms SET messages_count = (SELECT COUNT(*) FROM messages WHERE messages.room_id = rooms.id)"
       COUNT_CREATE = <<~SQL
@@ -24,11 +25,20 @@ module Campfire
           unless done.include?("20261205120000")
             db.run("DELETE FROM webhooks WHERE url IS NULL OR TRIM(url, ' ' || char(9) || char(10) || char(13)) = ''")
           end
+          email_columns(db)
           count_triggers(db)
           if done.include?(LAST_TRACKED)
             db.run("INSERT OR IGNORE INTO schema_migrations (version) VALUES #{VERSIONS.map { |v| "('#{v}')" }.join(", ")}")
           end
         end
+      end
+
+      # Rails starts everyone's digests from the upgrade, so nobody gets one at once.
+      def email_columns(db)
+        names = db.fetch_values("SELECT name FROM pragma_table_info('users')", []).flatten.map(&:to_s)
+        Schema::USER_COLUMNS.each { |name, type| db.run(%(ALTER TABLE "users" ADD "#{name}" #{type})) unless names.include?(name) }
+        db.run("UPDATE users SET digested_at = CURRENT_TIMESTAMP") unless names.include?("digested_at")
+        db.run(Schema::USER_INDEX)
       end
 
       def count_triggers(db)
