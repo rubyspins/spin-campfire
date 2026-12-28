@@ -1,8 +1,8 @@
 GIT
   remote: https://github.com/rubyspins/spin-jobs.git
-  revision: aafa587d31062a8e71e8022f317cf76c9e224615
+  revision: 06917896f12ca87959935d668b7805c3f1f9b013
   specs:
-    spin-jobs (0.3.0)
+    spin-jobs (0.3.2)
       spin-off (>= 0.9.0, < 1)
 
 GIT
@@ -20,9 +20,9 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: e82729ee3a79a20ff656c65c9174feb60db082f4
+  revision: 60aea15de70e6651c1b555662f68145817c07a90
   specs:
-    spin-road (0.12.2)
+    spin-road (0.16.0)
 
 GIT
   remote: https://github.com/rubyspins/spin-sanitize.git
@@ -39,9 +39,9 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-storage.git
-  revision: e84483baa6f9acc80bbefbc3658dea968e3315e6
+  revision: b50c90efa056076ededa758967182d30c74d90aa
   specs:
-    spin-storage (0.3.1)
+    spin-storage (0.4.0)
 
 GIT
   remote: https://github.com/rubyspins/spin-unfurl.git
@@ -58,9 +58,9 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 71af410ecb9528d255e929b03798542c3b674e28
+  revision: 7b4afc68d4deb7c13a6269cabdcf470b28379904
   specs:
-    spin-off (0.12.1)
+    spin-off (0.16.0)
       sqlite3 (>= 2.0)
 
 GEM
@@ -334,14 +334,14 @@ CHECKSUMS
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   ruby-vips (2.3.0) sha256=e685ec02c13969912debbd98019e50492e12989282da5f37d05f5471442f5374
   sexp_processor (4.17.6) sha256=3c5d0e9db06377abde06db51dbacb14ce239ed0bd038ae515bc42c81602c6c1f
-  spin-jobs (0.3.0)
+  spin-jobs (0.3.2)
   spin-mail (0.1.0)
   spin-memo (0.1.0)
-  spin-off (0.12.1)
-  spin-road (0.12.2)
+  spin-off (0.16.0)
+  spin-road (0.16.0)
   spin-sanitize (0.1.0)
   spin-spec (0.1.0)
-  spin-storage (0.3.1)
+  spin-storage (0.4.0)
   spin-unfurl (0.1.0)
   spin-webpush (0.1.0)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
