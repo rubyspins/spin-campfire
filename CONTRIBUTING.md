@@ -27,6 +27,7 @@ Our gems are pinned twice, and `bin/lint` fails when the two differ:
 
 - `bundle update spin-road` moves `Gemfile.lock` to the newest commit.
 - Delete its entry from `spin.lock` and run `$SPINEL_ROOT/bin/spin lock` for native builds.
+- With a new Road, set `SPINEL_REV` in `deps.env` to its `Road::SPINEL`: `road build` refuses another compiler.
 
 To try a local checkout, use `path:` in `Gemfile` and `path =` in `spin.toml`, and don't commit it.
 

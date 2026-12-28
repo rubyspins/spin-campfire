@@ -52,8 +52,8 @@ describe "Security" do
     %w[127.0.0.1 ::1 10.0.0.2 172.17.0.1 192.168.1.1 fd00::1].each do |proxy|
       expect(ip_for.call(proxy, "203.0.113.7")).to(eq("203.0.113.7"), proxy)
     end
-    expect(ip_for.call("", "203.0.113.7")).to eq("203.0.113.7")
-    # The server hands requests their peer only with request ids on.
+    # With no known peer, nobody vouches for the header.
+    expect(ip_for.call("", "203.0.113.7")).to eq("")
     expect(get("/up")["x-request-id"]).not_to be_nil
   end
 

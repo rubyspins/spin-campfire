@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-# For CRuby. Native builds take their packages from spin.toml.
+# For CRuby. Native builds take Road and Spinoff from here and the other packages from spin.toml.
 
 # Pinned to the same commits in spin.lock: bin/lint compares them.
 group :spin do
