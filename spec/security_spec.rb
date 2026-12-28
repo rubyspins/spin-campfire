@@ -16,7 +16,7 @@ module SecurityHelpers
     req = Net::HTTP::Post.new("/users/me/push_subscriptions")
     req["cookie"] = cookie
     req["content-type"] = "application/json"
-    req.body = JSON.generate({push_subscription: fields})
+    req.body = JSON.generate({ push_subscription: fields })
     Net::HTTP.start("127.0.0.1", app.port) { |http| http.request(req) }
   end
 
@@ -71,12 +71,12 @@ describe "Security" do
   # Every message goes to every subscription of everyone who follows the room.
   it "keeps at most twenty push subscriptions for a person" do
     app = SecurityHelpers.push_app
-    cookie = raw_post("/session", {email_address: "ada@example.test", password: Server::PASSWORD}, port: app.port)["set-cookie"].split(";").first
+    cookie = raw_post("/session", { email_address: "ada@example.test", password: Server::PASSWORD }, port: app.port)["set-cookie"].split(";").first
     key = OpenSSL::PKey::EC.generate("prime256v1").public_key.to_octet_string(:uncompressed)
     p256dh = [key].pack("m0").tr("+/", "-_").delete("=")
     auth = [OpenSSL::Random.random_bytes(16)].pack("m0").tr("+/", "-_").delete("=")
     25.times do |n|
-      fields = {endpoint: "https://fcm.googleapis.com/fcm/send/#{n}", p256dh_key: p256dh, auth_key: auth}
+      fields = { endpoint: "https://fcm.googleapis.com/fcm/send/#{n}", p256dh_key: p256dh, auth_key: auth }
       expect(subscribe(app, cookie, fields).code).to eq("200")
     end
     endpoints = app.db[:push_subscriptions].order(:id).select_map(:endpoint)

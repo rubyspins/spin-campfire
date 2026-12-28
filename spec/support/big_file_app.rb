@@ -13,13 +13,13 @@ class BigFileApp
 
   def initialize(ada_digest:)
     @app = Server::Fresh.new("DISABLE_SSL" => "true", "WORKERS" => "1", "THREADS" => "0", "MAX_UPLOAD_BYTES" => (SIZE * 1.1).to_i.to_s)
-    times = {created_at: Server::NOW, updated_at: Server::NOW}
+    times = { created_at: Server::NOW, updated_at: Server::NOW }
     @app.db[:users].insert(id: 1, name: "Ada", email_address: "ada@example.test", password_digest: ada_digest, **times)
     @app.db[:rooms].insert(id: 1, name: "Big", type: "Rooms::Open", creator_id: 1, **times)
     @app.db[:memberships].insert(room_id: 1, user_id: 1, **times)
     @app.start
     @file = write_file
-    @cookie = Net::HTTP.post_form(uri("/session"), {"email_address" => "ada@example.test", "password" => Server::PASSWORD})["set-cookie"].split(";").first
+    @cookie = Net::HTTP.post_form(uri("/session"), { "email_address" => "ada@example.test", "password" => Server::PASSWORD })["set-cookie"].split(";").first
   end
 
   def port = @app.port
@@ -96,7 +96,7 @@ class BigFileApp
   def fetch(id)
     answer = nil
     Net::HTTP.start("127.0.0.1", port) do |http|
-      http.request(Net::HTTP::Get.new("/attachments/#{id}", {"cookie" => @cookie})) { |res| answer = yield(res) }
+      http.request(Net::HTTP::Get.new("/attachments/#{id}", { "cookie" => @cookie })) { |res| answer = yield(res) }
     end
     answer
   end

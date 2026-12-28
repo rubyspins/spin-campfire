@@ -5,8 +5,8 @@ require "spec_helper"
 # The bot API beside posting: reading, editing and deleting messages, and boosts.
 module BotApiHelpers
   def create_bot(name, url = "")
-    expect(post("/account/bots", {"user[name]" => name, "user[webhook_url]" => url}, as: admin).code).to eq("303")
-    Server.db[:users].where(name: name, role: 2).get(:id)
+    expect(post("/account/bots", { "user[name]" => name, "user[webhook_url]" => url }, as: admin).code).to eq("303")
+    Server.db[:users].where(name:, role: 2).get(:id)
   end
 
   def key(bot) = "#{bot}-#{Server.db[:users].where(id: bot).get(:bot_token)}"
@@ -91,9 +91,9 @@ describe "Bot API" do
       expect(item["created_at"]).to eq("#{created[0, 10]}T#{created[11, 12]}Z")
       expect(item["body"]["plain_text"]).to eq("Hello from a bot")
       expect(item["body"]["html"]).to include("<b>a bot</b>")
-      expect(item["creator"].slice("id", "role")).to eq({"id" => bot, "role" => "bot"})
+      expect(item["creator"].slice("id", "role")).to eq({ "id" => bot, "role" => "bot" })
       expect(item["creator"]["avatar_url"]).to match(%r{\Ahttp://127\.0\.0\.1:\d+/users/[^/]+/avatar\?v=\d+\z})
-      expect(item["room"]).to eq({"id" => room})
+      expect(item["room"]).to eq({ "id" => room })
       expect(item["url"]).to eq("http://127.0.0.1:#{Server.port}/rooms/#{room}/messages/#{posted}")
       expect(JSON.parse(res.body).first["creator"]["role"]).to eq("member")
     end
@@ -128,7 +128,7 @@ describe "Bot API" do
 
   context "keys" do
     it "also works as a bearer token" do
-      token = {"authorization" => "Bearer #{bot_key}"}
+      token = { "authorization" => "Bearer #{bot_key}" }
       expect(raw(:Post, "/rooms/#{room}/bot/messages", "From a header", token).code).to eq("201")
       res = raw(:Get, "/rooms/#{room}/bot/messages", nil, token)
       expect(res.code).to eq("200")
@@ -178,7 +178,7 @@ describe "Bot API" do
 
       res = bot_request(:Delete, "/messages/#{id}")
       expect([res.code, res.body.to_s]).to eq(["204", ""])
-      expect(Server.db[:messages].where(id: id).count).to eq(0)
+      expect(Server.db[:messages].where(id:).count).to eq(0)
       expect(tab.wait { |frame| frame["message"].to_s.include?(%(action="remove" target="message_#{id}")) }).to(be_truthy, "no live removal")
       expect(bot_request(:Delete, "/messages/#{id}").code).to eq("404")
     end
@@ -234,8 +234,8 @@ describe "Bot API" do
     row = Server.db[:boosts].where(message_id: id).select_rows(:id, :booster_id, :content, :created_at).first
     expect(row.first(3)).to eq([boost["id"], bot, "👀"])
     expect(boost["created_at"]).to eq("#{row[3][0, 10]}T#{row[3][11, 12]}Z")
-    expect(boost["booster"].slice("id", "role")).to eq({"id" => bot, "role" => "bot"})
-    expect(boost["message"]).to eq({"id" => id, "url" => "http://127.0.0.1:#{Server.port}/rooms/#{room}/messages/#{id}"})
+    expect(boost["booster"].slice("id", "role")).to eq({ "id" => bot, "role" => "bot" })
+    expect(boost["message"]).to eq({ "id" => id, "url" => "http://127.0.0.1:#{Server.port}/rooms/#{room}/messages/#{id}" })
     expect(tab.wait { |frame| frame["message"].to_s.include?(%(target="boosts_message_#{id}")) }).to(be_truthy, "no live boost")
   end
 
@@ -253,7 +253,7 @@ describe "Bot API" do
     tab = watch(room)
     id = say(room, "<p>ship it</p>", as: ada)
     boost = JSON.parse(bot_request(:Post, "/messages/#{id}/boosts", "👀").body)
-    post("/messages/#{id}/boosts", {"boost[content]" => "👍"}, as: ada)
+    post("/messages/#{id}/boosts", { "boost[content]" => "👍" }, as: ada)
     adas = Server.db[:boosts].where(message_id: id, booster_id: 1).get(:id)
     expect(bot_request(:Delete, "/messages/#{id}/boosts/#{adas}").code).to eq("404")
     expect(bot_request(:Delete, "/messages/#{say(room, "<p>other</p>", as: ada)}/boosts/#{boost["id"]}").code).to eq("404")

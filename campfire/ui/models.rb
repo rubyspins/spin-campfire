@@ -11,19 +11,13 @@ module Campfire
     module Clock
       extend self
 
-      def database(milliseconds)
-        "#{Time.at(milliseconds / 1000).utc.strftime("%Y-%m-%d %H:%M:%S")}.#{(milliseconds % 1000).to_s.rjust(3, "0")}000"
-      end
+      def database(milliseconds) = "#{Time.at(milliseconds / 1000).utc.strftime("%Y-%m-%d %H:%M:%S")}.#{(milliseconds % 1000).to_s.rjust(3, "0")}000"
 
       def iso(text) = text.empty? ? "" : "#{text[0, 10]}T#{text[11, 8]}Z"
 
-      def utc_seconds(text)
-        Time.utc(text[0, 4].to_i, text[5, 2].to_i, text[8, 2].to_i, text[11, 2].to_i, text[14, 2].to_i, text[17, 2].to_i).to_i
-      end
+      def utc_seconds(text) = Time.utc(text[0, 4].to_i, text[5, 2].to_i, text[8, 2].to_i, text[11, 2].to_i, text[14, 2].to_i, text[17, 2].to_i).to_i
 
-      def milliseconds(text)
-        text.length < 19 ? 0 : utc_seconds(text) * 1000 + text[20, 3].to_s.ljust(3, "0").to_i
-      end
+      def milliseconds(text) = text.length < 19 ? 0 : utc_seconds(text) * 1000 + text[20, 3].to_s.ljust(3, "0").to_i
 
       def seconds(text)
         return 0.0 if text.length < 19
@@ -44,7 +38,7 @@ module Campfire
       TRANSFER_SECONDS = 4 * 60 * 60
 
       def initialize(id: 0, name: "", bio: "", email: "", role: MEMBER, status: ACTIVE, updated_at: "")
-        super(id: id, name: name, bio: bio, email: email, role: role, status: status, updated_at: updated_at,
+        super(id:, name:, bio:, email:, role:, status:, updated_at:,
           avatar_attached: false, bot_token: "", webhook_url: "", rooms: [], password_tail: "", cached_avatar_url: "")
       end
 
@@ -83,7 +77,7 @@ module Campfire
       keyword_init: true)
     class Account
       def initialize(name: "Campfire", join_code: "", custom_styles: "", updated_at: "")
-        super(name: name, join_code: join_code, custom_styles: custom_styles, updated_at: updated_at,
+        super(name:, join_code:, custom_styles:, updated_at:,
           logo_attached: false, admins_create_rooms: false, owner_name: "", owner_email: "")
       end
 
@@ -96,16 +90,17 @@ module Campfire
       DIRECT_INVOLVEMENTS = %w[everything nothing].freeze
 
       def initialize(id: 0, name: "", type: "Rooms::Open", creator_id: 0, updated_at: "")
-        super(id: id, name: name, type: type, creator_id: creator_id, updated_at: updated_at,
+        super(id:, name:, type:, creator_id:, updated_at:,
           users: [Person.new].drop(1), unread: false, involvement: "mentions")
       end
 
       def self.from(row)
-        new(id: row["id"].to_i, name: row["name"].to_s, type: row["type"].to_s, creator_id: row["creator_id"].to_i, updated_at: row["updated_at"].to_s)
+        new(id: row["id"].to_i, name: row["name"].to_s, type: row["type"].to_s, creator_id: row["creator_id"].to_i,
+          updated_at: row["updated_at"].to_s)
       end
 
       def saved? = id > 0
-      def as(kind) = Room.new(id: id, name: name, type: kind, creator_id: creator_id, updated_at: updated_at)
+      def as(kind) = Room.new(id:, name:, type: kind, creator_id:, updated_at:)
       def direct? = type == "Rooms::Direct"
       def noun = direct? ? "Ping" : "room"
       def others(viewer) = users.reject { |user| user.id == viewer.id }
@@ -154,8 +149,8 @@ module Campfire
       keyword_init: true)
     class Message
       def initialize(id:, client_message_id:, body:, plain_text:, created_at:, updated_at:, creator:, room:)
-        super(id: id, client_message_id: client_message_id, body: body, plain_text: plain_text, created_at: created_at,
-          updated_at: updated_at, creator: creator, room: room,
+        super(id:, client_message_id:, body:, plain_text:, created_at:,
+          updated_at:, creator:, room:,
           boosts: [Boost.new(id: 0, message_id: 0, content: "", booster: creator)].drop(1), attachment: nil)
       end
 
@@ -166,14 +161,14 @@ module Campfire
 
     PushSubscription = Struct.new(:id, :endpoint, :platform, keyword_init: true)
     class PushSubscription
-      def initialize(id:, endpoint:, user_agent:) = super(id: id, endpoint: endpoint, platform: Platform.new(user_agent))
+      def initialize(id:, endpoint:, user_agent:) = super(id:, endpoint:, platform: Platform.new(user_agent))
     end
 
     Page = Struct.new(:account, :user, :base_url, :platform, :title, :body_class, :head, :nav, :sidebar, :footer,
       :alert, :notice, :back, :color_scheme, :session_marker, :push_key, keyword_init: true)
     class Page
       def initialize(account:, user:, base_url:, user_agent: "")
-        super(account: account, user: user, base_url: base_url, platform: Platform.new(user_agent), title: "Campfire",
+        super(account:, user:, base_url:, platform: Platform.new(user_agent), title: "Campfire",
           body_class: "", head: "", nav: "", sidebar: "", footer: "", alert: "", notice: "", back: "/",
           color_scheme: "", session_marker: "", push_key: "")
       end

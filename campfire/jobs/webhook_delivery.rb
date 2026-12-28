@@ -12,17 +12,17 @@ module Campfire
   module Jobs
     # One job: sends one message to one chat bot and posts its 200 answer as the bot's reply.
     class WebhookDelivery
-      EXTENSIONS = {"image/png" => "png", "image/jpeg" => "jpeg", "image/gif" => "gif", "image/webp" => "webp",
+      EXTENSIONS = { "image/png" => "png", "image/jpeg" => "jpeg", "image/gif" => "gif", "image/webp" => "webp",
                     "image/svg+xml" => "svg", "image/bmp" => "bmp", "application/pdf" => "pdf", "application/json" => "json",
                     "application/zip" => "zip", "text/csv" => "csv", "application/xml" => "xml", "audio/mpeg" => "mp3",
-                    "audio/ogg" => "ogg", "video/mp4" => "mp4", "video/webm" => "webm"}.freeze
+                    "audio/ogg" => "ogg", "video/mp4" => "mp4", "video/webm" => "webm" }.freeze
       BOT = Spinoff.from(:users).join(:webhooks, user_id: :id)
-        .where(users: {id: Spinoff::ARG, role: WebhookQueue::BOT, status: WebhookQueue::ACTIVE})
+        .where(users: { id: Spinoff::ARG, role: WebhookQueue::BOT, status: WebhookQueue::ACTIVE })
         .order(webhooks: :id).select(users: %i[id name bot_token], webhooks: :url).query
-      MESSAGE = Store::Messages::FULL.join(:rooms, id: {messages: :room_id}).join(:users, id: {messages: :creator_id})
-        .where(messages: {id: Spinoff::ARG})
-        .select(messages: %i[id room_id creator_id], action_text_rich_texts: {body: :html}, message_search_index: {body: :plain_text},
-          rooms: {name: :room_name}, users: {name: :creator_name}).query
+      MESSAGE = Store::Messages::FULL.join(:rooms, id: { messages: :room_id }).join(:users, id: { messages: :creator_id })
+        .where(messages: { id: Spinoff::ARG })
+        .select(messages: %i[id room_id creator_id], action_text_rich_texts: { body: :html }, message_search_index: { body: :plain_text },
+          rooms: { name: :room_name }, users: { name: :creator_name }).query
 
       Destination = Struct.new(:room_id, :bot_id, :key)
 
@@ -87,10 +87,11 @@ module Campfire
         room = "/rooms/#{message["room_id"]}"
         plain = message["plain_text"].to_s.gsub("@#{bot["name"]}", "").gsub(/\A\p{Space}+|\p{Space}+\z/, "")
         JSON.generate({
-          "user" => {"id" => message["creator_id"].to_i, "name" => message["creator_name"].to_s},
-          "room" => {"id" => message["room_id"].to_i, "name" => message["room_name"], "path" => "#{room}/#{bot["id"]}-#{bot["bot_token"]}/messages"},
-          "message" => {"id" => message["id"].to_i, "body" => {"html" => message["html"].to_s, "plain" => plain},
-                        "path" => "#{room}/@#{message["id"]}"}
+          "user" => { "id" => message["creator_id"].to_i, "name" => message["creator_name"].to_s },
+          "room" => { "id" => message["room_id"].to_i, "name" => message["room_name"],
+"path" => "#{room}/#{bot["id"]}-#{bot["bot_token"]}/messages" },
+          "message" => { "id" => message["id"].to_i, "body" => { "html" => message["html"].to_s, "plain" => plain },
+                        "path" => "#{room}/@#{message["id"]}" }
         }).gsub(/[<>&\u2028\u2029]/) { |char| format("\\u%04x", char.ord) }
       end
     end

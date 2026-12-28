@@ -57,7 +57,7 @@ module Campfire
         type = row["content_type"].to_s
         width = meta["width"].to_i
         height = meta["height"].to_i
-        UI::Attachment.new(id: row["attachment_id"].to_i, filename: row["filename"].to_s, content_type: type, width: width, height: height,
+        UI::Attachment.new(id: row["attachment_id"].to_i, filename: row["filename"].to_s, content_type: type, width:, height:,
           preview: thumb || (meta["preview"] != false && Media.shown?(type, width, height)))
       end
     end

@@ -37,7 +37,7 @@ class MailRelay
         while (part = client.gets) && part != ".\r\n"
           body << part
         end
-        @messages << {to: recipient, body: body} if @answer.start_with?("250")
+        @messages << { to: recipient, body: } if @answer.start_with?("250")
         client.write "#{@answer}\r\n"
       when /\AQUIT/i
         client.write "221 bye\r\n"

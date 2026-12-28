@@ -10,7 +10,7 @@ module Sample
   IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
 
   def self.person(id, name, bio: "", role: 0, status: 0)
-    UI::Person.new(id: id, name: name, bio: bio, email: "person#{id}@example.test", role: role, status: status, updated_at: NOW)
+    UI::Person.new(id:, name:, bio:, email: "person#{id}@example.test", role:, status:, updated_at: NOW)
   end
 
   ADA = person(1, "Ada <Lovelace>", bio: "Counts & \"notes\"", role: 1)
@@ -20,7 +20,7 @@ module Sample
   BOT = person(5, "Bender", role: 2)
 
   def self.room(id, name, type, users = [ADA].drop(1))
-    room = UI::Room.new(id: id, name: name, type: type, creator_id: 1, updated_at: NOW)
+    room = UI::Room.new(id:, name:, type:, creator_id: 1, updated_at: NOW)
     room.users = users
     room
   end
@@ -41,17 +41,15 @@ module Sample
     account
   end
 
-  def self.page(user, logo = false, agent = EDGE)
-    UI::Page.new(account: account(logo), user: user, base_url: "http://campfire.test", user_agent: agent)
-  end
+  def self.page(user, logo = false, agent = EDGE) = UI::Page.new(account: account(logo), user:, base_url: "http://campfire.test", user_agent: agent)
 
   def self.message(id, body, text, room = OPEN)
-    UI::Message.new(id: id, client_message_id: "client-#{id}", body: body, plain_text: text, created_at: NOW, updated_at: NOW, creator: ADA, room: room)
+    UI::Message.new(id:, client_message_id: "client-#{id}", body:, plain_text: text, created_at: NOW, updated_at: NOW, creator: ADA, room:)
   end
 
   def self.file(id, name, type, width, height, preview)
     message = message(id, "", "")
-    message.attachment = UI::Attachment.new(id: id, filename: name, content_type: type, width: width, height: height, preview: preview)
+    message.attachment = UI::Attachment.new(id:, filename: name, content_type: type, width:, height:, preview:)
     message
   end
 
@@ -84,9 +82,7 @@ module Sample
   ].freeze
 end
 
-def show(name, html)
-  puts "=== #{name}", html
-end
+def show(name, html) = puts "=== #{name}", html
 
 ADA = Sample::ADA
 EVE = Sample::EVE
@@ -174,10 +170,10 @@ page = Sample.page(ADA, true)
 page.title = "A <title>"
 page.body_class = "sidebar"
 page.notice = "Saved"
-page.nav = Views.rooms_show_nav(page: page, room: OPEN)
+page.nav = Views.rooms_show_nav(page:, room: OPEN)
 page.footer = Views.rooms_show_composer(room: OPEN)
 page.sidebar = Views.users_sidebars_placeholder
-show "layouts/application", Views.layouts_application(page: page, content: Views.welcome_show(user: ADA))
+show "layouts/application", Views.layouts_application(page:, content: Views.welcome_show(user: ADA))
 show "layouts/_lightbox", Views.layouts_lightbox
 show "layouts/_nav_start", Views.layouts_nav_start(content: Views.link_back(path: "/rooms/1"))
 show "messages/_actions", Views.messages_actions(message: TEXT, url: "http://campfire.test/rooms/1/@1")
@@ -189,7 +185,7 @@ show "messages/_attachment_link", Views.messages_attachment_link(file: Sample::I
   show "messages/_attachment #{kind}", Views.messages_attachment(file: message.attachment)
 end
 show "messages/_mention_prompt", Views.messages_mention_prompt(room_id: 1)
-Sample::MESSAGES.each { |message| show "messages/_message #{message.id}", Views.messages_message(message: message, base_url: admin.base_url) }
+Sample::MESSAGES.each { |message| show "messages/_message #{message.id}", Views.messages_message(message:, base_url: admin.base_url) }
 show "messages/_presentation", Views.messages_presentation(message: TEXT)
 show "messages/_template", Views.messages_template(user: ADA)
 show "messages/boosts/_boost", Views.messages_boosts_boost(boost: TEXT.boosts[0])
@@ -253,7 +249,7 @@ show "users/profiles/_color_scheme", Views.users_profiles_color_scheme(page: adm
 show "users/profiles/show", Views.users_profiles_show(page: admin, shared: [OPEN], directs: [DIRECT])
 show "users/profiles/show/_nav", Views.users_profiles_show_nav(page: admin)
 subscription = Campfire::UI::PushSubscription.new(id: 1, endpoint: "https://push.example.test/1", user_agent: Sample::IPHONE)
-show "users/push_subscriptions/_push_subscription", Views.users_push_subscriptions_push_subscription(subscription: subscription)
+show "users/push_subscriptions/_push_subscription", Views.users_push_subscriptions_push_subscription(subscription:)
 show "users/push_subscriptions/index", Views.users_push_subscriptions_index(subscriptions: [subscription])
 [ADA, EVE, Sample::BAN, Sample::GONE, BOT].each { |person| show "users/show #{person.id}", Views.users_show(page: admin, user: person) }
 show "users/show/_nav", Views.users_show_nav(page: admin, user: ADA)

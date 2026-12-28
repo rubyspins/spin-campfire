@@ -14,11 +14,11 @@ module Campfire
 
       Attachment = Struct.new(:id, :record_id, :room_id, :blob)
 
-      IN_MESSAGES = ATTACHED.where(active_storage_attachments: {record_type: "Message", name: "attachment"})
-      ATTACHMENT = IN_MESSAGES.join(:messages, id: {active_storage_attachments: :record_id}).where(active_storage_attachments: {id: ARG})
-        .select({active_storage_attachments: {id: :attachment_id, record_id: :record_id}, messages: :room_id}, COLUMNS).query
-      OF_MESSAGES = IN_MESSAGES.where(active_storage_attachments: {record_id: LIST})
-        .select({active_storage_attachments: {id: :attachment_id, record_id: :message_id}}, COLUMNS).query
+      IN_MESSAGES = ATTACHED.where(active_storage_attachments: { record_type: "Message", name: "attachment" })
+      ATTACHMENT = IN_MESSAGES.join(:messages, id: { active_storage_attachments: :record_id }).where(active_storage_attachments: { id: ARG })
+        .select({ active_storage_attachments: { id: :attachment_id, record_id: :record_id }, messages: :room_id }, COLUMNS).query
+      OF_MESSAGES = IN_MESSAGES.where(active_storage_attachments: { record_id: LIST })
+        .select({ active_storage_attachments: { id: :attachment_id, record_id: :message_id } }, COLUMNS).query
 
       def root
         configured = ENV["STORAGE_PATH"].to_s

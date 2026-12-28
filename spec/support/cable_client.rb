@@ -11,7 +11,7 @@ class CableClient
     @url = "ws://127.0.0.1:#{port}/cable"
     @io = TCPSocket.new("127.0.0.1", port)
     @frames = []
-    @driver = WebSocket::Driver.client(self, {protocols: %w[actioncable-v1-json actioncable-unsupported]})
+    @driver = WebSocket::Driver.client(self, { protocols: %w[actioncable-v1-json actioncable-unsupported] })
     @driver.set_header("Cookie", cookie)
     @driver.set_header("Origin", origin) if origin
     @driver.on(:error) { |event| @refused = event.message }
@@ -25,8 +25,8 @@ class CableClient
   def close = @io.close
 
   def command(name, channel, **params)
-    identifier = JSON.generate({channel: channel, **params})
-    @driver.text(JSON.generate({command: name, identifier: identifier}))
+    identifier = JSON.generate({ channel:, **params })
+    @driver.text(JSON.generate({ command: name, identifier: }))
     identifier
   end
 
@@ -37,8 +37,8 @@ class CableClient
     identifier
   end
 
-  def leave(identifier) = send_text(JSON.generate({command: "unsubscribe", identifier: identifier}))
-  def perform(identifier, action) = send_text(JSON.generate({command: "message", identifier: identifier, data: JSON.generate({action: action})}))
+  def leave(identifier) = send_text(JSON.generate({ command: "unsubscribe", identifier: }))
+  def perform(identifier, action) = send_text(JSON.generate({ command: "message", identifier:, data: JSON.generate({ action: }) }))
   def send_text(text) = @driver.text(text)
 
   # What the channel behind identifier sends, once the block accepts it.

@@ -24,11 +24,11 @@ module Campfire
       Store::Users.find(current_user_id).can_administer?(message.creator.id) or halt 403, ""
     end
 
-    def show_message(message) = show_frame(Views.messages_message(message: message, base_url: base_url))
+    def show_message(message) = show_frame(Views.messages_message(message:, base_url:))
 
     def edit_message(message)
       allow_change!(message)
-      show_frame Views.messages_edit(message: message)
+      show_frame Views.messages_edit(message:)
     end
 
     def update_message(message)
@@ -56,12 +56,12 @@ module Campfire
       file = upload("message[attachment]") || upload("attachment")
       message = file ? post_file(room, user_id, posted_id, file) : post_text(room, user_id, posted_id)
       turbo_streams Views.turbo_stream(action: "append", target: "messages_room_#{room_id}",
-        content: Views.messages_message(message: message, base_url: base_url))
+        content: Views.messages_message(message:, base_url:))
     end
 
     def posted_id
       id = form["message[client_message_id]"].to_s
-      halt 422, {error: "client_message_id"} if id.bytesize > 128 || !id.valid_encoding?
+      halt 422, { error: "client_message_id" } if id.bytesize > 128 || !id.valid_encoding?
 
       id.empty? ? SecureRandom.uuid : id
     end
@@ -72,7 +72,7 @@ module Campfire
       Cable::Live.message_created(room.id, posted.id, posted.created_at) if posted.created
       Store::Messages.find(posted.id)
     rescue SpinStorage::TooLarge
-      halt 413, {error: "too_large"}
+      halt 413, { error: "too_large" }
     end
 
     def post_text(room, user_id, client_id)
@@ -82,20 +82,20 @@ module Campfire
 
       Cable::Live.message_created(room.id, posted.id, posted.created_at)
       UI::Message.new(id: posted.id, client_message_id: client_id, body: content.html, plain_text: content.text,
-        created_at: posted.created_at, updated_at: posted.created_at, creator: Store::Users.find(user_id), room: room)
+        created_at: posted.created_at, updated_at: posted.created_at, creator: Store::Users.find(user_id), room:)
     end
 
     def submitted_content
       body = form["message[body]"].to_s
-      halt 422, {error: "too_large"} if body.bytesize > Content::MAX_BYTES
-      body.dup.force_encoding(Encoding::UTF_8).valid_encoding? or halt 422, {error: "encoding"}
+      halt 422, { error: "too_large" } if body.bytesize > Content::MAX_BYTES
+      body.dup.force_encoding(Encoding::UTF_8).valid_encoding? or halt 422, { error: "encoding" }
 
       content = Content.new(body) { |sgid| Store::Users.mentioned_name(sgid) }
-      halt 422, {error: "empty"} if content.empty?
+      halt 422, { error: "empty" } if content.empty?
 
       content
     rescue Error
-      halt 422, {error: "nested"}
+      halt 422, { error: "nested" }
     end
 
     def messages_page(room_id)
@@ -163,10 +163,10 @@ module Campfire
     post "/messages/:id(int)/boosts" do |id|
       message = reachable_message(id)
       content = form["boost[content]"].to_s
-      content.valid_encoding? or halt 422, {error: "encoding"}
+      content.valid_encoding? or halt 422, { error: "encoding" }
 
       content = content.strip
-      halt 422, {error: "content"} if content.empty? || content.length > MAX_BOOST
+      halt 422, { error: "content" } if content.empty? || content.length > MAX_BOOST
 
       announce(message.room.id, "boost", id, Store::Messages.boost(id, current_user_id, content))
       redirect "/messages/#{id}/boosts", 303
@@ -193,7 +193,7 @@ module Campfire
       streams << Views.turbo_stream(action: "append", target: "messages_room_#{id}", content: Views.messages_list(created, url)) unless created.empty?
       Store::Messages.updated_since(id, since).each do |message|
         streams << Views.turbo_stream(action: "replace", target: "message_#{message.id}",
-          content: Views.messages_message(message: message, base_url: url))
+          content: Views.messages_message(message:, base_url: url))
       end
       turbo_streams streams
     end
@@ -205,7 +205,7 @@ module Campfire
       not_found! if room_id > 0 && !Store::Rooms.member?(current_user_id, room_id)
       people = Store::Users.matching(text, room_id)
       if header("accept").to_s.include?("application/json")
-        json people.map { |p| {"name" => Road.h(p.name), "value" => p.id, "avatar_url" => p.avatar_url, "sgid" => p.mention_sgid} }
+        json people.map { |p| { "name" => Road.h(p.name), "value" => p.id, "avatar_url" => p.avatar_url, "sgid" => p.mention_sgid } }
       else
         html Views.autocompletable_users_index(users: people)
       end

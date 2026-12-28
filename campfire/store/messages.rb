@@ -14,12 +14,12 @@ module Campfire
 
       PAGE = 40
       FULL = Spinoff.from(:messages).left_join(:message_search_index, rowid: :id)
-        .left_join(:action_text_rich_texts, record_id: {messages: :id}, record_type: Spinoff.lit("'Message'"), name: Spinoff.lit("'body'"))
+        .left_join(:action_text_rich_texts, record_id: { messages: :id }, record_type: Spinoff.lit("'Message'"), name: Spinoff.lit("'body'"))
         .select(messages: %i[id room_id creator_id client_message_id created_at updated_at],
-          action_text_rich_texts: :body, message_search_index: {body: :plain_text})
-      BY_ID = FULL.where(messages: {id: ARG}).query
-      READABLE = FULL.where(messages: {id: ARG, room_id: Spinoff.from(:memberships).where(user_id: ARG).select(:room_id)}).query
-      ROOM = FULL.where(messages: {room_id: ARG})
+          action_text_rich_texts: :body, message_search_index: { body: :plain_text })
+      BY_ID = FULL.where(messages: { id: ARG }).query
+      READABLE = FULL.where(messages: { id: ARG, room_id: Spinoff.from(:memberships).where(user_id: ARG).select(:room_id) }).query
+      ROOM = FULL.where(messages: { room_id: ARG })
       FORWARD = ROOM.order(messages: %i[created_at id]).limit(PAGE)
       BACK = ROOM.reverse_order(messages: %i[created_at id]).limit(PAGE)
       LAST = BACK.query
@@ -28,7 +28,7 @@ module Campfire
       CREATED = FORWARD.where("messages.created_at > ?", ARG).query
       UPDATED = BACK.where("messages.updated_at > ? AND messages.created_at <= ?", ARG, ARG).query
       RETRY = Spinoff.from(:messages).where(room_id: ARG, creator_id: ARG, client_message_id: ARG).select(:id).query
-      BY_IDS = FULL.where(messages: {id: LIST}).query
+      BY_IDS = FULL.where(messages: { id: LIST }).query
       ROOM_IDS = Spinoff.from(:messages).where(room_id: ARG).select(:id)
       LAST_IDS = ROOM_IDS.reverse_order(:created_at, :id).limit(PAGE).query
       BEFORE_IDS = ROOM_IDS.where("(created_at, id) < (?, ?)", ARG, ARG).reverse_order(:created_at, :id).limit(PAGE).query
@@ -48,9 +48,7 @@ module Campfire
       def created_since(room_id, time) = MessageRows.present(CREATED.all(Store.db, room_id, time))
       def updated_since(room_id, time) = MessageRows.present(UPDATED.all(Store.db, room_id, time, time).reverse)
 
-      def last_page_ids(room_id)
-        ReadCache.fetch("ml:#{room_id}") { LAST_IDS.select_map(Store.db, room_id).map(&:to_i).reverse }
-      end
+      def last_page_ids(room_id) = ReadCache.fetch("ml:#{room_id}") { LAST_IDS.select_map(Store.db, room_id).map(&:to_i).reverse }
 
       def around_ids(room_id, id)
         return last_page_ids(room_id) if id <= 0
@@ -107,7 +105,7 @@ module Campfire
       def update(id, html, text)
         now = Store.now
         Store.write do
-          Store[:messages].where(id: id).update(updated_at: now)
+          Store[:messages].where(id:).update(updated_at: now)
           Store[:action_text_rich_texts].where(record_type: "Message", record_id: id, name: "body").update(body: html, updated_at: now)
           Store[:message_search_index].where(rowid: id).update(body: text)
         end
@@ -116,7 +114,7 @@ module Campfire
       def delete(id, room_id)
         Store.files.write_and_remove do
           unused = Store.files.detach(Store.db, "Message", [id])
-          Store[:messages].where(id: id).delete
+          Store[:messages].where(id:).delete
           Store[:rooms].where(id: room_id).update(updated_at: Store.now)
           unused
         end
@@ -124,12 +122,12 @@ module Campfire
 
       def boost(message_id, booster_id, content)
         now = Store.now
-        Store[:boosts].insert(message_id: message_id, booster_id: booster_id, content: content, created_at: now, updated_at: now)
+        Store[:boosts].insert(message_id:, booster_id:, content:, created_at: now, updated_at: now)
       end
 
       def unboost(message_id, id)
         Store.write do
-          Store[:boosts].where(id: id, message_id: message_id).delete
+          Store[:boosts].where(id:, message_id:).delete
           Store[:messages].where(id: message_id).update(updated_at: Store.now)
         end
       end
@@ -144,7 +142,7 @@ module Campfire
       end
 
       def insert(room_id, creator_id, client_id, html, text, now)
-        id = Store[:messages].insert(room_id: room_id, creator_id: creator_id, client_message_id: client_id, created_at: now, updated_at: now)
+        id = Store[:messages].insert(room_id:, creator_id:, client_message_id: client_id, created_at: now, updated_at: now)
         Store[:action_text_rich_texts].insert(name: "body", body: html, record_type: "Message", record_id: id, created_at: now, updated_at: now)
         Store[:message_search_index].insert(rowid: id, body: text)
         id

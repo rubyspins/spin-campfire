@@ -32,7 +32,7 @@ module Campfire
       end
 
       def find(id)
-        row = Store[:users].where(id: id, role: UI::Person::BOT, status: UI::Person::ACTIVE).first or return nil
+        row = Store[:users].where(id:, role: UI::Person::BOT, status: UI::Person::ACTIVE).first or return nil
 
         bot = UI::Person.from(row)
         bot.webhook_url = webhook_url(id)
@@ -44,7 +44,7 @@ module Campfire
       def create(name, url)
         Store.write do
           now = Store.now
-          id = Store[:users].insert(name: name, role: UI::Person::BOT, status: UI::Person::ACTIVE, bot_token: new_token,
+          id = Store[:users].insert(name:, role: UI::Person::BOT, status: UI::Person::ACTIVE, bot_token: new_token,
             created_at: now, updated_at: now)
           save_webhook(id, url, now)
           Rooms.join_open(id)
@@ -55,7 +55,7 @@ module Campfire
       def update(id, name, url)
         Store.write do
           now = Store.now
-          Store[:users].where(id: id).update(name: name, updated_at: now)
+          Store[:users].where(id:).update(name:, updated_at: now)
           save_webhook(id, url, now)
         end
       end
@@ -63,12 +63,12 @@ module Campfire
       def save_webhook(id, url, now)
         webhook = Store[:webhooks].where(user_id: id)
         if url.empty? then webhook.delete
-        elsif webhook.update(url: url, updated_at: now) == 0
-          Store[:webhooks].insert(user_id: id, url: url, created_at: now, updated_at: now)
+        elsif webhook.update(url:, updated_at: now) == 0
+          Store[:webhooks].insert(user_id: id, url:, created_at: now, updated_at: now)
         end
       end
 
-      def new_key(id) = Store[:users].where(id: id).update(bot_token: new_token, updated_at: Store.now)
+      def new_key(id) = Store[:users].where(id:).update(bot_token: new_token, updated_at: Store.now)
 
       def remove(id)
         Store[:webhooks].where(user_id: id).delete
@@ -83,10 +83,10 @@ module Campfire
         !expected.empty? && Tokens.same?(expected, token) ? id.to_i : 0
       end
 
-      def message_count(room_id) = Store[:messages].where(room_id: room_id).count
+      def message_count(room_id) = Store[:messages].where(room_id:).count
       def earlier?(message) = BEFORE.any?(Store.db, message.room.id, message.created_at, message.id)
       def later?(message) = AFTER.any?(Store.db, message.room.id, message.created_at, message.id)
-      def boost(id) = Store[:boosts].where(id: id).select(:id, :message_id, :booster_id, :content, :created_at).first
+      def boost(id) = Store[:boosts].where(id:).select(:id, :message_id, :booster_id, :content, :created_at).first
     end
   end
 end

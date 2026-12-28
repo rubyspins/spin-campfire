@@ -43,13 +43,13 @@ module Campfire
         "name" => account.name, "short_name" => "Campfire", "start_url" => "/", "scope" => "/", "display" => "standalone",
         "description" => "A chat app from the makers of Basecamp and HEY.", "categories" => %w[social business productivity],
         "theme_color" => "#ffffff", "background_color" => "#ffffff",
-        "icons" => [{"src" => "#{logo}&size=small", "type" => "image/png", "sizes" => "192x192"},
-                    {"src" => logo, "type" => "image/png", "sizes" => "512x512"},
-                    {"src" => logo, "type" => "image/png", "sizes" => "512x512", "purpose" => "maskable"}],
-        "shortcuts" => [{"name" => "New chat room", "description" => "Open Campfire and start a new chat room", "url" => "/rooms/opens/new"},
-                        {"name" => "My profile", "description" => "Open Campfire and view your profile", "url" => "/users/me/profile"}],
+        "icons" => [{ "src" => "#{logo}&size=small", "type" => "image/png", "sizes" => "192x192" },
+                    { "src" => logo, "type" => "image/png", "sizes" => "512x512" },
+                    { "src" => logo, "type" => "image/png", "sizes" => "512x512", "purpose" => "maskable" }],
+        "shortcuts" => [{ "name" => "New chat room", "description" => "Open Campfire and start a new chat room", "url" => "/rooms/opens/new" },
+                        { "name" => "My profile", "description" => "Open Campfire and view your profile", "url" => "/users/me/profile" }],
         "screenshots" => %w[android-chat android-sidebar android-dark-mode].map do |name|
-          {"src" => Views.asset("screenshots/#{name}.png"), "sizes" => "1080x2400", "form_factor" => "narrow"}
+          { "src" => Views.asset("screenshots/#{name}.png"), "sizes" => "1080x2400", "form_factor" => "narrow" }
         end
       })
       nil

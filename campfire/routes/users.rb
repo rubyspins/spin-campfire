@@ -30,8 +30,8 @@ module Campfire
       user = page.user
       user.avatar_attached = Store::Settings.avatar?(user.id)
       page.title = user.name
-      page.nav = Views.users_profiles_show_nav(page: page)
-      show page, Views.users_profiles_show(page: page, shared: Store::Settings.rooms(user.id, false), directs: Store::Settings.rooms(user.id, true))
+      page.nav = Views.users_profiles_show_nav(page:)
+      show page, Views.users_profiles_show(page:, shared: Store::Settings.rooms(user.id, false), directs: Store::Settings.rooms(user.id, true))
     end
 
     def update_profile
@@ -132,17 +132,17 @@ module Campfire
     get "/users/:id(int)" do |id|
       person = Store::Users.find(id) || not_found!
       page = new_page(person.name)
-      page.nav = Views.users_show_nav(page: page, user: person)
-      show page, Views.users_show(page: page, user: person)
+      page.nav = Views.users_show_nav(page:, user: person)
+      show page, Views.users_show(page:, user: person)
     end
 
     post "/users/:id(int)/ban" do |id|
       administrator = administrator!
       not_found! if Store::Users.find(id).nil?
-      halt 422, {error: "self"} if id == administrator.id
+      halt 422, { error: "self" } if id == administrator.id
 
       recent = Store::Settings.recent_messages(id)
-      Store::Settings.ban(id) or halt 422, {error: "last_administrator"}
+      Store::Settings.ban(id) or halt 422, { error: "last_administrator" }
 
       Cable::Live.sessions_ended(id)
       recent.each { |row| announce(row["room_id"].to_i, "delete", row["id"].to_i) }
@@ -160,14 +160,14 @@ module Campfire
       not_found! unless token.bytesize <= 4096 && token.match?(/\A[A-Za-z0-9_-]+\z/)
       page = new_page("Campfire")
       page.head = %(<meta name="turbo-visit-control" content="reload">)
-      show page, Views.sessions_transfers_show(token: token)
+      show page, Views.sessions_transfers_show(token:)
     end
 
     put "/session/transfers/:token" do |token|
       value = Tokens.verify(token, "transfer")
       dot = value.index(".")
       user_id = dot.nil? ? 0 : Store::Settings.transferable(value[0, dot].to_i, value[dot + 1, value.length].to_s)
-      halt 400, {error: "invalid_transfer"} if user_id.zero?
+      halt 400, { error: "invalid_transfer" } if user_id.zero?
 
       start_session user_id
       redirect "/", 303
@@ -175,12 +175,12 @@ module Campfire
 
     get "/qr_code/:value" do |value|
       text = qr_text(value)
-      halt 400, {error: "invalid"} if text.empty?
+      halt 400, { error: "invalid" } if text.empty?
 
       begin
         res.body = RQRCode::QRCode.new(text).as_svg(viewbox: true, fill: :white, color: :black)
       rescue RQRCodeCore::QRCodeRunTimeError
-        halt 400, {error: "too_long"}
+        halt 400, { error: "too_long" }
       end
       set_header "cache-control", "public, max-age=31536000, immutable"
       content_type "image/svg+xml"

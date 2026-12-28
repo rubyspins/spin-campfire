@@ -17,7 +17,7 @@ describe "Passwords" do
   let!(:cookie) { sign_in(login) }
 
   it "asks for the current password to change the password or email address" do
-    [{"user[password]" => "a new password"}, {"user[email_address]" => "new-#{login}@example.test"}].each do |change|
+    [{ "user[password]" => "a new password" }, { "user[email_address]" => "new-#{login}@example.test" }].each do |change|
       res = patch("/users/me/profile", change, as: cookie)
       expect(res.code).to eq("422")
       expect(res.body).to include("Enter your current password to change your email address or password.")
@@ -28,26 +28,26 @@ describe "Passwords" do
     expect(Server.db[:users].where(id: person_id).select_rows(:email_address, :password_digest)).to eq([["#{login}@example.test", digest]])
 
     # The name, the bio and an unchanged email address don't need it.
-    form = {"user[name]" => "Renamed", "user[email_address]" => "#{login}@example.test", "user[bio]" => "Hi"}
+    form = { "user[name]" => "Renamed", "user[email_address]" => "#{login}@example.test", "user[bio]" => "Hi" }
     expect(patch("/users/me/profile", form, as: cookie).code).to eq("303")
-    expect(patch("/users/me/profile", {"user[email_address]" => "new-#{login}@example.test",
-      "user[password_challenge]" => Server::PASSWORD}, as: cookie).code).to eq("303")
+    expect(patch("/users/me/profile", { "user[email_address]" => "new-#{login}@example.test",
+      "user[password_challenge]" => Server::PASSWORD }, as: cookie).code).to eq("303")
     expect(Server.db[:users].where(id: person_id).select_map(:email_address)).to eq(["new-#{login}@example.test"])
   end
 
   it "limits guesses at the current password as it limits signing in" do
     address = "203.0.113.#{rand(1..250)}"
     10.times do
-      res = patch("/users/me/profile", {"user[password]" => "a new password", "user[password_challenge]" => "guess"}, as: cookie, x_forwarded_for: address)
+      res = patch("/users/me/profile", { "user[password]" => "a new password", "user[password_challenge]" => "guess" }, as: cookie, x_forwarded_for: address)
       expect(res.code).to eq("422")
     end
-    res = patch("/users/me/profile", {"user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD}, as: cookie, x_forwarded_for: address)
+    res = patch("/users/me/profile", { "user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD }, as: cookie, x_forwarded_for: address)
     expect(res.body).to include("Too many attempts")
   end
 
   it "ends sign-in links made before a new password" do
     link = get("/users/me/profile", as: cookie).body[%r{/session/transfers/([^"]+)"}, 1]
-    res = patch("/users/me/profile", {"user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD}, as: cookie)
+    res = patch("/users/me/profile", { "user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD }, as: cookie)
     expect(res.code).to eq("303")
     expect(put("/session/transfers/#{link}").code).to eq("400")
     fresh = get("/users/me/profile", as: res["set-cookie"].split(";").first).body[%r{/session/transfers/([^"]+)"}, 1]

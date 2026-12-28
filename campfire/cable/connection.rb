@@ -56,9 +56,7 @@ module Campfire
 
       private
 
-      def connected
-        socket.subscribe(Live::ACCESS) { |message| access_changed(message) }
-      end
+      def connected = socket.subscribe(Live::ACCESS) { |message| access_changed(message) }
 
       def alive? = Store::Users.session?(@token)
 
@@ -133,9 +131,7 @@ module Campfire
         socket.subscribe(Live.typing(room_id)) { |message| deliver_json(identifier, message) if Store::Rooms.reaches?(@token, room_id) }
       end
 
-      def listen_reads(identifier)
-        socket.subscribe(Live.reads(@user_id)) { |message| deliver_json(identifier, message) if alive? }
-      end
+      def listen_reads(identifier) = socket.subscribe(Live.reads(@user_id)) { |message| deliver_json(identifier, message) if alive? }
 
       def listen_unreads(identifier, listener)
         socket.subscribe(listener.channel) do |message|
@@ -146,9 +142,7 @@ module Campfire
         end
       end
 
-      def listen_sidebar(identifier, stream)
-        socket.subscribe(stream) { |message| deliver(identifier, sidebar_stream(message.to_i)) if alive? }
-      end
+      def listen_sidebar(identifier, stream) = socket.subscribe(stream) { |message| deliver(identifier, sidebar_stream(message.to_i)) if alive? }
 
       def unsubscribed(subscription)
         subscription.unhear
@@ -195,10 +189,10 @@ module Campfire
         return Views.turbo_stream(action: "remove", target: "list_room_#{room_id}") if room.nil? || person.nil? || room.involvement == "invisible"
         if room.direct?
           return Views.turbo_stream(action: "prepend", target: "direct_rooms",
-            content: Views.users_sidebars_rooms_direct(room: room, user: person))
+            content: Views.users_sidebars_rooms_direct(room:, user: person))
         end
 
-        Views.turbo_stream(action: "prepend", target: "shared_rooms", content: Views.users_sidebars_rooms_shared(room: room))
+        Views.turbo_stream(action: "prepend", target: "shared_rooms", content: Views.users_sidebars_rooms_shared(room:))
       end
     end
   end

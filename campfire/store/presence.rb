@@ -21,12 +21,12 @@ module Campfire
       def leave(user_id, room_id)
         others = (Spinoff[:connected_at] >= cutoff) & (Spinoff[:connections] > 1)
         seat(user_id, room_id).update(connections: counted(Spinoff[:connections] - 1, 0),
-          connected_at: Spinoff.case({others => :connected_at}, nil), updated_at: Store.now)
+          connected_at: Spinoff.case({ others => :connected_at }, nil), updated_at: Store.now)
       end
 
       def reset = Store[:memberships].exclude(connections: 0, connected_at: nil).update(connections: 0, connected_at: nil)
-      def seat(user_id, room_id) = Store[:memberships].where(user_id: user_id, room_id: room_id)
-      def counted(count, least) = Spinoff.case({(Spinoff[:connected_at] >= cutoff) => Spinoff.function(:max, count, least)}, least)
+      def seat(user_id, room_id) = Store[:memberships].where(user_id:, room_id:)
+      def counted(count, least) = Spinoff.case({ (Spinoff[:connected_at] >= cutoff) => Spinoff.function(:max, count, least) }, least)
       def cutoff = (Time.now.utc - SECONDS).strftime("%Y-%m-%d %H:%M:%S.%6N")
     end
   end

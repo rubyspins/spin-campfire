@@ -45,7 +45,7 @@ unless Server.postgres?
           INSERT INTO schema_migrations VALUES ('20261205120000');
         SQL
         rails.close
-        env = {"DATABASE_PATH" => path, "STORAGE_PATH" => "#{dir}/files", "SECRET_KEY_BASE" => "s" * 64}
+        env = { "DATABASE_PATH" => path, "STORAGE_PATH" => "#{dir}/files", "SECRET_KEY_BASE" => "s" * 64 }
         expect(system(env, "#{Server::ROOT}/#{Server::COMMAND}", "migrate", out: File::NULL, err: File::NULL)).to be_truthy
         rails = Spinoff.sqlite(path)
         expect(rails[:schema_migrations].select_map(:version)).to eq(["20261205120000"])
@@ -62,7 +62,7 @@ unless Server.postgres?
       app.db[:rooms].insert(id: 1, name: "Lobby", type: "Rooms::Open", creator_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
       app.db[:memberships].insert(room_id: 1, user_id: 1, created_at: Server::NOW, updated_at: Server::NOW)
       app.start
-      login = Net::HTTP.post_form(URI("http://127.0.0.1:#{app.port}/session"), {"email_address" => "ada@example.test", "password" => Server::PASSWORD})
+      login = Net::HTTP.post_form(URI("http://127.0.0.1:#{app.port}/session"), { "email_address" => "ada@example.test", "password" => Server::PASSWORD })
       cookie = login["set-cookie"].split(";").first
       room = Net::HTTP.start("127.0.0.1", app.port) { |http| http.get("/rooms/1", "cookie" => cookie) }.body
       # The composer refuses a bigger file before sending it, as Rails' does, naming the limit.

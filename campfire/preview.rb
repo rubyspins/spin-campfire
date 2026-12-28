@@ -28,7 +28,7 @@ module Campfire
     def store_still(blob, digest, still)
       files = Store.files
       staged = files.stage_path(still.path, filename: SpinStorage::Media.variant_filename(blob.filename, "webp"), content_type: "image/webp")
-      meta = {"identified" => true, "analyzed" => true, "width" => still.width, "height" => still.height}
+      meta = { "identified" => true, "analyzed" => true, "width" => still.width, "height" => still.height }
       made = files.keep_variant(blob.id, digest, staged, meta)
       if blob.metadata["width"].to_i <= 0 || blob.metadata["height"].to_i <= 0
         files.update_metadata(Store.db, blob.id, blob.metadata.merge("width" => still.width, "height" => still.height))

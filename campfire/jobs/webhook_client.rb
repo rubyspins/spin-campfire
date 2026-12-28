@@ -16,7 +16,7 @@ module Campfire
 
       def post(url, json)
         uri = URI(url)
-        request = Net::HTTP::Post.new(uri.request_uri, {"content-type" => "application/json"})
+        request = Net::HTTP::Post.new(uri.request_uri, { "content-type" => "application/json" })
         request.body = json
         deadline = clock + TIMEOUT
         reply = nil

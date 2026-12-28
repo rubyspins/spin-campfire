@@ -17,7 +17,7 @@ module Campfire
       status code
       page = new_page("Sign in")
       page.alert = alert
-      show page, Views.sessions_new(page: page, email: email, can_reset: Email.enabled?)
+      show page, Views.sessions_new(page:, email:, can_reset: Email.enabled?)
       halt
     end
   end
@@ -30,7 +30,7 @@ module Campfire
 
       page = new_page("Sign in")
       page.head = %(<meta name="turbo-visit-control" content="reload">)
-      show page, Views.sessions_new(page: page, can_reset: Email.enabled?)
+      show page, Views.sessions_new(page:, can_reset: Email.enabled?)
     end
 
     post "/session" do
@@ -48,7 +48,7 @@ module Campfire
     delete "/session" do
       user_id = current_user_id
       endpoint = form["push_subscription_endpoint"].to_s
-      Store[:push_subscriptions].where(user_id: user_id, endpoint: endpoint).delete unless endpoint.empty?
+      Store[:push_subscriptions].where(user_id:, endpoint:).delete unless endpoint.empty?
       Store::Users.end_session(session["token"].to_s)
       Cable::Live.sessions_ended(user_id)
       session.delete("token")

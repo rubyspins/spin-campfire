@@ -10,7 +10,7 @@ module ViewsHelpers
   VARIES = %r{(session/transfers|qr_code)/[^"/]+}
 
   def self.render(*command)
-    output, status = Open3.capture2e({"SECRET_KEY_BASE" => "s" * 64, "LC_ALL" => "en_US.UTF-8"}, *command, chdir: ROOT)
+    output, status = Open3.capture2e({ "SECRET_KEY_BASE" => "s" * 64, "LC_ALL" => "en_US.UTF-8" }, *command, chdir: ROOT)
     raise "spec/templates.rb failed:\n#{output[-2000..] || output}" unless status.success?
 
     output.force_encoding(Encoding::UTF_8).split(/^=== /).drop(1).to_h { |part| part.split("\n", 2) }

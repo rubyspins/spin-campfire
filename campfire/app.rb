@@ -51,7 +51,7 @@ module Campfire
     def new_page(title)
       person = Store::Users.find(current_user_id)
       page = UI::Page.new(account: Store::Accounts.current, user: person.nil? ? UI::Person.new : person,
-        base_url: base_url, user_agent: header("user-agent").to_s)
+        base_url:, user_agent: header("user-agent").to_s)
       page.title = title
       page.push_key = Push.public_key
       scheme = cookies["color_scheme"].to_s
@@ -71,7 +71,7 @@ module Campfire
     def show(page, content)
       alert = session.delete("alert").to_s
       page.alert = alert if page.alert.empty?
-      html Views.layouts_application(page: page, content: content)
+      html Views.layouts_application(page:, content:)
     end
 
     def show_frame(content)
@@ -115,7 +115,7 @@ module Campfire
       frame_ancestors: :none, base_uri: :none, form_action: :self
 
     before do
-      halt 429, {error: "banned"} if UNSAFE.include?(request_method) && Store::Users.banned?(client_ip)
+      halt 429, { error: "banned" } if UNSAFE.include?(request_method) && Store::Users.banned?(client_ip)
     end
 
     same_origin_writes
@@ -134,7 +134,7 @@ module Campfire
           session["return_to"] = asked if local_path?(asked)
           redirect "/session/new"
         end
-        halt 401, {error: "unauthorized"}
+        halt 401, { error: "unauthorized" }
       end
     end
 

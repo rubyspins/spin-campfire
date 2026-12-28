@@ -28,7 +28,7 @@ module Campfire
 
         url = "#{Email::BASE_URL}/session/password_resets/#{person.password_reset_token}"
         Email.deliver(person.email, "Reset your password", text(person, url),
-          Views.mailers_password_reset(account: Store::Accounts.current, user: person, base_url: Email::BASE_URL, url: url))
+          Views.mailers_password_reset(account: Store::Accounts.current, user: person, base_url: Email::BASE_URL, url:))
       rescue SpinMail::PermanentError => e
         raise SpinJobs::Permanent, e.message
       end

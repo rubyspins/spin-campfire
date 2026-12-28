@@ -9,9 +9,10 @@ module Campfire
   module Jobs
     # Sends one notification to one browser's push service.
     class PushDelivery
-      MESSAGE = Spinoff.from(:messages).join(:rooms, id: :room_id).join(:users, id: {messages: :creator_id})
-        .left_join(:message_search_index, rowid: {messages: :id}).where(messages: {id: Spinoff::ARG})
-        .select(messages: %i[room_id created_at], rooms: %i[name type], users: {name: :creator_name}, message_search_index: {body: :plain_text}).query
+      MESSAGE = Spinoff.from(:messages).join(:rooms, id: :room_id).join(:users, id: { messages: :creator_id })
+        .left_join(:message_search_index, rowid: { messages: :id }).where(messages: { id: Spinoff::ARG })
+        .select(messages: %i[room_id
+                             created_at], rooms: %i[name type], users: { name: :creator_name }, message_search_index: { body: :plain_text }).query
 
       def perform(job)
         kind, id, subscription_id = job.payload.split(":")

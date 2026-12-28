@@ -15,8 +15,8 @@ module Campfire
       HANDLER = "push"
       ATTEMPTS = 4
       ANY = Spinoff.from(:push_subscriptions).where("id > 0").select(:id).limit(1).query
-      SUBSCRIPTIONS = Spinoff.from(:push_subscriptions).join(:users, id: :user_id).join(:memberships, user_id: {push_subscriptions: :user_id})
-        .where(users: {status: 0}, memberships: {room_id: Spinoff::ARG, involvement: %w[everything mentions]})
+      SUBSCRIPTIONS = Spinoff.from(:push_subscriptions).join(:users, id: :user_id).join(:memberships, user_id: { push_subscriptions: :user_id })
+        .where(users: { status: 0 }, memberships: { room_id: Spinoff::ARG, involvement: %w[everything mentions] })
         .where("push_subscriptions.user_id != ?", Spinoff::ARG)
         .where("memberships.connected_at IS NULL OR memberships.connected_at < ?", Spinoff::ARG)
         .order(push_subscriptions: :id).select(push_subscriptions: %i[id user_id], memberships: :involvement).query

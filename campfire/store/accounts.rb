@@ -41,9 +41,7 @@ module Campfire
         code
       end
 
-      def current
-        ReadCache.fetch("a") { load_current }
-      end
+      def current = ReadCache.fetch("a") { load_current }
 
       private
 

@@ -22,10 +22,10 @@ module Campfire
     def excerpt(text) = text.length > EXCERPT ? "#{text[0, EXCERPT - 1]}…" : text
 
     def notification(title, body, path, badge, room_id, sent_at)
-      data = {"path" => path, "badge" => badge}
+      data = { "path" => path, "badge" => badge }
       data["room_id"] = room_id if room_id > 0
       data["at"] = sent_at if sent_at > 0
-      JSON.generate({"title" => title, "options" => {"body" => body, "icon" => "/account/logo", "data" => data}})
+      JSON.generate({ "title" => title, "options" => { "body" => body, "icon" => "/account/logo", "data" => data } })
     end
   end
 end
