@@ -36,6 +36,7 @@ module Campfire
           RETURN NULL;
         END $$;
         CREATE OR REPLACE FUNCTION campfire_message_deleting() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+          DELETE FROM email_notifications WHERE message_id = OLD.id;
           DELETE FROM boosts WHERE message_id = OLD.id;
           DELETE FROM action_text_rich_texts WHERE record_type = 'Message' AND record_id = OLD.id;
           DELETE FROM active_storage_attachments WHERE record_type = 'Message' AND record_id = OLD.id;
@@ -84,10 +85,16 @@ module Campfire
           db.advisory_lock("campfire schema")
           db.run(SEARCH)
           db.run(translate(Schema::TABLES))
+          user_columns(db)
           db.run(translate(Schema::INDEXES))
           db.run(TRIGGERS)
         end
         db.close
+      end
+
+      def user_columns(db)
+        Schema::USER_COLUMNS.each { |name, type| db.run(translate(%(ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "#{name}" #{type}))) }
+        db.run(Schema::USER_INDEX)
       end
 
       def translate(sql)

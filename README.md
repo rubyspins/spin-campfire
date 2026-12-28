@@ -12,7 +12,7 @@ It opens the database and files of a Rails Campfire as they are, and Rails can o
 compared with Rails on the same data (`test/parity/`). Newer upstream work (custom emoji,
 imports, most email) isn't in yet, apart from password resets by email, the light and dark mode choice,
 the answers to bots whose webhook fails and the database changes up to
-[`b48ff19`](https://github.com/basecamp/once-campfire/tree/b48ff19).
+[`ddd7a00`](https://github.com/basecamp/once-campfire/tree/ddd7a00).
 
 ## Run
 

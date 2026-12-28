@@ -6,7 +6,7 @@ module DropInHelpers
   RAILS_VERSIONS = %w[20231215043540 20231220143106 20240110071740 20240115124901 20240130003150 20240130213001
                       20240131105830 20240209110503 20250825100957 20250825100958 20250825100959 20251126092013 20251126115722
                       20251126130131 20251212154340 20261004225000 20261005022000 20261007190000 20261201150000 20261203200000
-                      20261204130000 20261205120000].freeze
+                      20261204130000 20261205120000 20261209120000].freeze
 
   def upload(port, cookie, data)
     boundary = "x#{SecureRandom.hex(8)}"
@@ -42,13 +42,13 @@ unless Server.postgres?
         rails.run(<<~SQL)
           CREATE TABLE accounts (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, created_at datetime(6) NOT NULL, custom_styles text, join_code varchar NOT NULL, name varchar NOT NULL, settings json, singleton_guard integer DEFAULT 0 NOT NULL, updated_at datetime(6) NOT NULL);
           CREATE TABLE schema_migrations (version varchar NOT NULL PRIMARY KEY);
-          INSERT INTO schema_migrations VALUES ('20261205120000');
+          INSERT INTO schema_migrations VALUES ('20261209120000');
         SQL
         rails.close
         env = { "DATABASE_PATH" => path, "STORAGE_PATH" => "#{dir}/files", "SECRET_KEY_BASE" => "s" * 64 }
         expect(system(env, "#{Server::ROOT}/#{Server::COMMAND}", "migrate", out: File::NULL, err: File::NULL)).to be_truthy
         rails = Spinoff.sqlite(path)
-        expect(rails[:schema_migrations].select_map(:version)).to eq(["20261205120000"])
+        expect(rails[:schema_migrations].select_map(:version)).to eq(["20261209120000"])
         expect(rails[:ar_internal_metadata].all).to be_empty
         rails.close
       end
