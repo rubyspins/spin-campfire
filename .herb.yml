@@ -1,0 +1,30 @@
+# bin/lint. Off: the template names Road uses, and what the pages do because Rails Campfire does: their HTML is the same.
+# `<%==` in an attribute is for values the app makes itself, such as asset paths and signed URLs.
+version: 0.12.0
+framework: ruby
+linter:
+  rules:
+    erb-require-template-format:
+      enabled: false
+    erb-no-raw-output-in-attribute-value:
+      enabled: false
+    erb-no-output-in-attribute-position:
+      enabled: false
+    erb-no-unsafe-script-interpolation:
+      enabled: false
+    erb-no-output-in-attribute-name:
+      enabled: false
+    erb-no-conditional-open-tag:
+      enabled: false
+    turbo-permanent-no-misleading-value:
+      enabled: false
+    html-require-script-nonce:
+      enabled: false
+    html-no-duplicate-ids:
+      enabled: false
+    html-anchor-require-href:
+      enabled: false
+    html-no-space-in-tag:
+      enabled: false
+    html-allowed-script-type:
+      enabled: false

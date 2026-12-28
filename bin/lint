@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# bin/lint [-a]: RuboCop and reek must pass; flay (duplication) and debride (unused methods)
-# only report. -a lets RuboCop fix what it safely can.
+# bin/lint [-a | --todo]: the generated files and pins, then the shared rules of Ruby Spins (github.com/rubyspins/spin-lint).
+# -a lets RuboCop fix what it safely can.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 export LANG=${LANG:-en_US.UTF-8}
-files=$(git ls-files 'campfire/*.rb' 'bin/*.rb' | grep -v -e '^campfire/views.rb$' -e '^campfire/ui/assets.rb$')
 status=0
 # Our gems' commits, as "repository commit" lines: CRuby and native builds must run the same code.
 # spinel-bcrypt is native only: CRuby uses the bcrypt gem.
@@ -14,10 +13,5 @@ tracked=$(git ls-files campfire/views.rb campfire/ui/assets.rb)
 if [ -n "$tracked" ]; then echo "Generated files must not be tracked in Git: $tracked"; status=1; fi
 if [ -f campfire/views.rb ]; then bundle exec road views --check --module Views views campfire/views.rb || status=1; fi
 echo "== pins"; diff <(pins Gemfile.lock) <(pins spin.lock) || { echo "Gemfile.lock and spin.lock differ"; status=1; }
-echo "== rubocop"; bundle exec rubocop ${1:+"$1"} || status=1
-echo "== reek"; bundle exec reek $files || status=1
-echo "== flay"; bundle exec flay -m 25 $files
-# Views call helpers debride can't see in ERB, so bin/generate's Ruby for them counts as callers.
-views=$(ls campfire/views.rb 2>/dev/null)
-echo "== debride"; bundle exec debride $files $views | grep -v '^$' | head -60
+bundle exec spin-lint "$@" || status=1
 exit $status
