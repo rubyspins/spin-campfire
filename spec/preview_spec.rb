@@ -47,7 +47,7 @@ module PreviewHelpers
     expect(res.code).to(eq("200"), res.body)
     id = res.body[%r{/attachments/(\d+)}, 1].to_i
     expect(id).to(be > 0, res.body)
-    [id, Server.db[:active_storage_attachments].where(id: id).get(:blob_id)]
+    [id, Server.db[:active_storage_attachments].where(id:).get(:blob_id)]
   end
 
   def binary(path)
@@ -61,7 +61,7 @@ module PreviewHelpers
   # The still's blob id: the one attached to the blob's variant record.
   def variant_blob(blob)
     Server.db[:active_storage_variant_records].join(:active_storage_attachments, record_id: :id)
-      .where(active_storage_variant_records: {blob_id: blob}, active_storage_attachments: {record_type: "ActiveStorage::VariantRecord"})
+      .where(active_storage_variant_records: { blob_id: blob }, active_storage_attachments: { record_type: "ActiveStorage::VariantRecord" })
       .get(active_storage_attachments: :blob_id)
   end
 
@@ -72,7 +72,7 @@ module PreviewHelpers
 
   def wait_for_job(key)
     state = nil
-    wait_until(20) { %w[done failed].include?(state = Server.db[:spin_jobs].where(key: key).get(:state)) }
+    wait_until(20) { %w[done failed].include?(state = Server.db[:spin_jobs].where(key:).get(:state)) }
     state
   end
 
@@ -168,7 +168,7 @@ describe "Previews" do
     key = SecureRandom.hex(14)
     FileUtils.mkdir_p(File.join(app.storage_dir, key[0, 2], key[2, 2]))
     File.binwrite(File.join(app.storage_dir, key[0, 2], key[2, 2], key), data)
-    db[:active_storage_blobs].insert(id: 1, key: key, filename: "clip.mp4", content_type: "video/mp4", metadata: "{}", service_name: "local", byte_size: data.bytesize, checksum: "", created_at: at)
+    db[:active_storage_blobs].insert(id: 1, key:, filename: "clip.mp4", content_type: "video/mp4", metadata: "{}", service_name: "local", byte_size: data.bytesize, checksum: "", created_at: at)
     db[:active_storage_attachments].insert(name: "attachment", record_type: "Message", record_id: 1, blob_id: 1, created_at: at)
     now = (Time.now.to_f * 1000).to_i
     db[:spin_jobs].insert(key: "preview-1", handler: "preview", payload: "1", payload_version: 1, state: "pending", run_at: now, max_attempts: 3, created_at: now, updated_at: now)

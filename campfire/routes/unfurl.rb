@@ -7,10 +7,10 @@ module Campfire
 
     def unfurl_link
       url = header("content-type").to_s.downcase.start_with?("application/x-www-form-urlencoded") ? form["url"].to_s : json_url
-      halt 400, {error: "url"} if url.strip.empty?
+      halt 400, { error: "url" } if url.strip.empty?
 
       found = SpinUnfurl.preview(url, rewrite: SpinUnfurl::TWITTER, connect_to: CONNECT_TO) || halt(204)
-      json({"title" => found.title, "url" => found.url, "image" => found.image, "description" => found.description})
+      json({ "title" => found.title, "url" => found.url, "image" => found.image, "description" => found.description })
     end
 
     def json_url

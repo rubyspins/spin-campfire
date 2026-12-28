@@ -25,7 +25,7 @@ module Campfire
       SUGGESTED = 20
       BANS = Spinoff.from(:bans).where(ip_address: ARG).query
       BY_ID = Spinoff.from(:users).where(id: ARG).query
-      SESSION = Spinoff.from(:sessions).join(:users, id: :user_id).where(sessions: {token: ARG}, users: {status: ACTIVE})
+      SESSION = Spinoff.from(:sessions).join(:users, id: :user_id).where(sessions: { token: ARG }, users: { status: ACTIVE })
         .select(users: :id, sessions: :last_active_at).query
       HOUR_AGO = SpinMemo::PerSecond.new { |now| Time.at(now - 3600).utc.strftime("%Y-%m-%d %H:%M:%S.%6N") }
 
@@ -35,20 +35,18 @@ module Campfire
         password?(digest, password) && !row.nil? ? Credentials.new(row["id"].to_i, digest) : nil
       end
 
-      def password?(digest, password)
-        BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password) && !digest.empty?
-      end
+      def password?(digest, password) = BCrypt::Password.new(digest.empty? ? NO_PASSWORD : digest).is_password?(password) && !digest.empty?
 
       def digest(password) = BCrypt::Password.create(password).to_s
       def banned?(ip) = BANS.any?(Store.db, ip)
-      def end_session(token) = Store[:sessions].where(token: token).delete
+      def end_session(token) = Store[:sessions].where(token:).delete
       def active = by_name.all.map { |row| UI::Person.from(row) }
       def by_name = Store[:users].where(status: ACTIVE).order(Spinoff.function(:lower, :name), :id)
       def session?(token) = SESSION.any?(Store.db, token)
 
       def create(name, email, digest, role)
         now = Store.now
-        Store[:users].insert(name: name, email_address: email, password_digest: digest, role: role, status: ACTIVE, created_at: now, updated_at: now)
+        Store[:users].insert(name:, email_address: email, password_digest: digest, role:, status: ACTIVE, created_at: now, updated_at: now)
       end
 
       def join(name, email, digest)
@@ -71,7 +69,7 @@ module Campfire
         Store.write do
           tries = Store[:campfire_sign_in_attempts]
           tries.where(Spinoff[:period] <= minute).delete
-          tries.insert_conflict(target: [:ip_address], update: {attempts: Spinoff[:attempts] + 1})
+          tries.insert_conflict(target: [:ip_address], update: { attempts: Spinoff[:attempts] + 1 })
             .insert(ip_address: key, period: (minute / length + 1) * length, attempts: 1)
           tries.where(ip_address: key).get(:attempts).to_i
         end
@@ -86,7 +84,7 @@ module Campfire
       def resettable_id(email) = resettable_people.where(email_address: email).get(:id).to_i
 
       def resettable(id)
-        row = resettable_people.where(id: id).first
+        row = resettable_people.where(id:).first
         row && UI::Person.from(row)
       end
 
@@ -117,7 +115,7 @@ module Campfire
 
           token = SecureRandom.hex(32)
           now = Store.now
-          Store[:sessions].insert(user_id: user_id, token: token, ip_address: ip, user_agent: user_agent,
+          Store[:sessions].insert(user_id:, token:, ip_address: ip, user_agent:,
             last_active_at: now, created_at: now, updated_at: now)
           token
         end
@@ -138,7 +136,7 @@ module Campfire
 
       def matching(text, room_id)
         people = by_name.where(Spinoff.ilike(:name, "%#{Spinoff.escape_like(text)}%")).limit(SUGGESTED)
-        people = people.where(id: Store[:memberships].where(room_id: room_id).select(:user_id)) if room_id > 0
+        people = people.where(id: Store[:memberships].where(room_id:).select(:user_id)) if room_id > 0
         people.all.map { |row| UI::Person.from(row) }
       end
 
@@ -153,7 +151,7 @@ module Campfire
 
         if last_active.to_s < HOUR_AGO.value
           now = Store.now
-          Store[:sessions].where(token: token).update(last_active_at: now, updated_at: now)
+          Store[:sessions].where(token:).update(last_active_at: now, updated_at: now)
         end
         user_id.to_i
       end

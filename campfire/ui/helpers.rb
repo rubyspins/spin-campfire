@@ -28,13 +28,13 @@ module Views
   DROP_ACTIONS = "dragenter->drop-target#dragenter dragover->drop-target#dragover drop->drop-target#drop"
 
   def asset(name) = Campfire::UI::Assets::PATHS.fetch(name)
-  def symbol(name, alt, size) = symbol_image(name: name, alt: alt, size: size)
-  def icon(name, size = 0, css = "", attributes = "") = image(name: name, size: size, css: css, attributes: attributes)
+  def symbol(name, alt, size) = symbol_image(name:, alt:, size:)
+  def icon(name, size = 0, css = "", attributes = "") = image(name:, size:, css:, attributes:)
   def style_text(css) = css.gsub(%r{</style}i, "<\\/style")
   def emoji_only?(text) = text.match?(/\A(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u{FE0F})+\z/)
   def truncate(text, length) = text.length > length ? "#{text[0, length - 1]}…" : text
   def query(text) = Road.query_component(text)
-  def attachment_content(file) = messages_attachment(file: file)
+  def attachment_content(file) = messages_attachment(file:)
 
   def crc32(text)
     crc = 0xffffffff
@@ -63,12 +63,12 @@ module Views
   end
 
   def messages_list(messages, viewer_url)
-    Campfire::UI::MessageFragments.render(messages, viewer_url) { |message| messages_message(message: message, base_url: viewer_url) }
+    Campfire::UI::MessageFragments.render(messages, viewer_url) { |message| messages_message(message:, base_url: viewer_url) }
   end
 
   def messages_list_by_ids(ids, viewer_url, version, loader, check_version)
     Campfire::UI::MessageFragments.render_ids(ids, viewer_url, version, loader, check_version) do |message|
-      messages_message(message: message, base_url: viewer_url)
+      messages_message(message:, base_url: viewer_url)
     end
   end
 

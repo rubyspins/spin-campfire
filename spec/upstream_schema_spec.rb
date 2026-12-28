@@ -10,7 +10,7 @@ module UpstreamSchemaHelpers
   NEW_TABLES = %w[custom_emojis import_origins imports].freeze
 
   def migrate(app)
-    env = {"DATABASE_PATH" => app.db_path, "STORAGE_PATH" => app.storage_dir, "SECRET_KEY_BASE" => "s" * 64}
+    env = { "DATABASE_PATH" => app.db_path, "STORAGE_PATH" => app.storage_dir, "SECRET_KEY_BASE" => "s" * 64 }
     expect(system(env, "#{Server::ROOT}/#{Server::COMMAND}", "migrate", out: File::NULL, err: File::NULL)).to be_truthy
   end
 
@@ -43,7 +43,7 @@ unless Server.postgres?
 
     it "counts messages through posts, deletes and deleted rooms" do
       ada = sign_in("ada")
-      id = post("/rooms/closeds", {"room[name]" => "Counted", "user_ids[]" => "1"}, as: ada)["location"][/\d+/].to_i
+      id = post("/rooms/closeds", { "room[name]" => "Counted", "user_ids[]" => "1" }, as: ada)["location"][/\d+/].to_i
       first = say(id, "<p>one</p>", as: ada)
       say(id, "<p>two</p>", as: ada)
       expect(count(id)).to eq(2)
@@ -52,7 +52,7 @@ unless Server.postgres?
       say(LOBBY, "<p>elsewhere</p>", as: ada)
       expect(count(LOBBY)).to eq(actual(LOBBY))
       delete("/rooms/#{id}", as: ada)
-      expect(Server.db[:rooms].where(id: id)).to be_empty
+      expect(Server.db[:rooms].where(id:)).to be_empty
     end
 
     it "brings a 90b3300 database up to b48ff19" do

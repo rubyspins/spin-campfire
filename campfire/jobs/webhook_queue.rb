@@ -13,11 +13,11 @@ module Campfire
       ACTIVE = 0
       HANDLER = "webhook"
       ATTEMPTS = 3
-      BOTS = Spinoff.from(:memberships).join(:users, id: :user_id).join(:rooms, id: {memberships: :room_id})
-        .where(memberships: {room_id: Spinoff::ARG}, users: {role: BOT, status: ACTIVE})
+      BOTS = Spinoff.from(:memberships).join(:users, id: :user_id).join(:rooms, id: { memberships: :room_id })
+        .where(memberships: { room_id: Spinoff::ARG }, users: { role: BOT, status: ACTIVE })
         .where(Spinoff.from(:webhooks).where("webhooks.user_id = users.id").exists)
         .where(Spinoff.from(:users).where(id: Spinoff::ARG).exclude(role: BOT).exists)
-        .exclude(rooms: {type: ""}).select(users: :id, rooms: :type).query
+        .exclude(rooms: { type: "" }).select(users: :id, rooms: :type).query
 
       def prepare
         SpinJobs.install(Store.db)

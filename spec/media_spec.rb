@@ -69,7 +69,7 @@ describe "Byte ranges" do
     beyond = fetch("/attachments/#{id}?inline=1", range: "bytes=5000-")
     expect([beyond.code, beyond["content-range"], beyond.body.to_s]).to eq(["416", "bytes */5000", ""])
     ["bytes=abc", "bytes=9-1", "bytes=0-1,4-5", "lines=0-1"].each do |range|
-      res = fetch("/attachments/#{id}?inline=1", range: range)
+      res = fetch("/attachments/#{id}?inline=1", range:)
       expect([res.code, res.body.bytesize]).to(eq(["200", 5000]), range)
     end
   end

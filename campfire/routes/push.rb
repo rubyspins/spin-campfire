@@ -26,11 +26,11 @@ module Campfire
     def posted_subscription
       params = json_body
       fields = params.is_a?(Hash) ? params["push_subscription"] : nil
-      fields.is_a?(Hash) or halt 422, {error: "push_subscription"}
+      fields.is_a?(Hash) or halt 422, { error: "push_subscription" }
 
       posted = SpinWebPush::Subscription.new(endpoint: fields["endpoint"].to_s, p256dh: fields["p256dh_key"].to_s, auth: fields["auth_key"].to_s)
-      SpinWebPush.permitted_endpoint?(posted.endpoint) or halt 422, {error: "endpoint"}
-      SpinWebPush.valid_keys?(posted.p256dh, posted.auth) or halt 422, {error: "keys"}
+      SpinWebPush.permitted_endpoint?(posted.endpoint) or halt 422, { error: "endpoint" }
+      SpinWebPush.valid_keys?(posted.p256dh, posted.auth) or halt 422, { error: "keys" }
 
       posted
     end
@@ -38,14 +38,14 @@ module Campfire
     def keep_subscription(user_id, posted, agent)
       now = Store.now
       rows = Store[:push_subscriptions]
-      attrs = {user_id: user_id, endpoint: posted.endpoint, p256dh_key: posted.p256dh, auth_key: posted.auth}
+      attrs = { user_id:, endpoint: posted.endpoint, p256dh_key: posted.p256dh, auth_key: posted.auth }
       mine = rows.where(attrs)
       mine.any? ? mine.update(updated_at: now) : rows.insert(attrs.merge(user_agent: agent, created_at: now, updated_at: now))
-      all = rows.where(user_id: user_id)
+      all = rows.where(user_id:)
       all.exclude(id: all.reverse_order(:updated_at, :id).limit(MAX_SUBSCRIPTIONS).select(:id)).delete
     end
 
-    def own_subscription(id) = Store[:push_subscriptions].where(id: id, user_id: current_user_id)
+    def own_subscription(id) = Store[:push_subscriptions].where(id:, user_id: current_user_id)
   end
 
   class App < Road
@@ -55,7 +55,7 @@ module Campfire
       push!
       rows = Store[:push_subscriptions].where(user_id: current_user_id).order(:id).select(:id, :endpoint, :user_agent).all
       subscriptions = rows.map { |row| UI::PushSubscription.new(id: row["id"].to_i, endpoint: row["endpoint"].to_s, user_agent: row["user_agent"].to_s) }
-      show back_page("Push notification subscriptions", "/users/me/profile"), Views.users_push_subscriptions_index(subscriptions: subscriptions)
+      show back_page("Push notification subscriptions", "/users/me/profile"), Views.users_push_subscriptions_index(subscriptions:)
     end
 
     post("/users/me/push_subscriptions") { subscribe }

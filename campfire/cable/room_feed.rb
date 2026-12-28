@@ -40,14 +40,14 @@ module Campfire
         case kind
         when "create"
           Views.turbo_stream(action: "append", target: "messages_room_#{message.room.id}",
-            content: Views.messages_message(message: message, base_url: @base_url))
+            content: Views.messages_message(message:, base_url: @base_url))
         when "update"
-          Views.turbo_stream(action: "replace", target: "presentation_message_#{message.id}", content: Views.messages_presentation(message: message),
+          Views.turbo_stream(action: "replace", target: "presentation_message_#{message.id}", content: Views.messages_presentation(message:),
             attributes: "maintain_scroll")
         when "boost"
           boost = message.boosts.find { |item| item.id == boost_id }
           if boost
-            Views.turbo_stream(action: "append", target: "boosts_message_#{message.id}", content: Views.messages_boosts_boost(boost: boost),
+            Views.turbo_stream(action: "append", target: "boosts_message_#{message.id}", content: Views.messages_boosts_boost(boost:),
               attributes: "maintain_scroll")
           else
             ""

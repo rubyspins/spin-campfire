@@ -1,0 +1,14 @@
+# What reek found when spin-lint was added. Written by spin-lint --todo: fix and remove, don't add.
+detectors:
+  BooleanParameter:
+    exclude:
+    - Campfire::UI::Attachment#initialize
+  LongParameterList:
+    exclude:
+    - Campfire::Push#notification
+    - Campfire::Store::Messages#create
+    - Campfire::Store::Messages#insert
+    - Campfire::Store::Settings#update_profile
+    - Campfire::UI::Attachment#initialize
+    - Campfire::UI::Message#initialize
+    - Campfire::UI::Person#initialize

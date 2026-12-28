@@ -35,7 +35,7 @@ module Campfire
       alert = session.delete("alert").to_s
       notice = session.delete("reset_notice").to_s
       page = new_page("Reset your password")
-      show page, Views.sessions_password_resets_new(page: page, alert: alert, notice: notice)
+      show page, Views.sessions_password_resets_new(page:, alert:, notice:)
     end
 
     # Answers the same whether or not the address belongs to someone.
@@ -54,7 +54,7 @@ module Campfire
       ensure_email_is_on
       person = person_for_reset(token)
       page = new_page("Choose a new password")
-      show page, Views.sessions_password_resets_show(page: page, token: token, email: person.email)
+      show page, Views.sessions_password_resets_show(page:, token:, email: person.email)
     end
 
     patch "/session/password_resets/:token" do |token|
@@ -62,7 +62,7 @@ module Campfire
       limit_resets client_ip, 10, 180
       password = form["password"].to_s
       person_for_reset(token)
-      halt 422, {error: "password"} unless password.valid_encoding? && !password.empty? && password.bytesize <= 72
+      halt 422, { error: "password" } unless password.valid_encoding? && !password.empty? && password.bytesize <= 72
 
       signed = Store::Users.reset_password(token, password) || person_for_reset("")
       Cable::Live.sessions_ended(signed.user_id)

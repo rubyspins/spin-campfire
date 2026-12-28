@@ -18,7 +18,7 @@ describe "Frontend" do
 
     it "sends content types browsers accept" do
       manifest = JSON.parse(File.read("#{Server::ROOT}/public/assets/.manifest.json"))
-      {"application.js" => "text/javascript", "base.css" => "text/css", "search.svg" => "image/svg+xml", "tada.mp3" => "audio/mpeg"}.each do |name, type|
+      { "application.js" => "text/javascript", "base.css" => "text/css", "search.svg" => "image/svg+xml", "tada.mp3" => "audio/mpeg" }.each do |name, type|
         expect(get("/assets/#{manifest.fetch(name)}")["content-type"].start_with?(type)).to(be_truthy, name)
       end
     end

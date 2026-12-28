@@ -58,7 +58,7 @@ module Campfire
       path = Store.files.temp_path(".#{spec.ext}")
       size = SpinStorage::Media.resize(blob.path, path, width: spec.width, height: spec.height) or return nil
 
-      meta = {"identified" => true, "analyzed" => true, "width" => size[0], "height" => size[1]}
+      meta = { "identified" => true, "analyzed" => true, "width" => size[0], "height" => size[1] }
       staged = Store.files.stage_path(path, filename: SpinStorage::Media.variant_filename(blob.filename, spec.ext), content_type: spec.content_type)
       Store.files.keep_variant(blob.id, spec.digest, staged, meta)
     ensure

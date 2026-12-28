@@ -46,9 +46,7 @@ module UploadsHelpers
     turned.mutate { |image| image.set_type!(GObject::GINT_TYPE, "orientation", 6) }.write_to_buffer(".jpg").b
   end
 
-  def make_image(width, height, ext)
-    Vips::Image.black(width, height).add(128).cast(:uchar).write_to_buffer(ext).b
-  end
+  def make_image(width, height, ext) = Vips::Image.black(width, height).add(128).cast(:uchar).write_to_buffer(ext).b
 
   def png_chunk(type, data)
     crc = Zlib.crc32(type + data)
@@ -73,8 +71,8 @@ module UploadsHelpers
     path = File.join(Server.storage_dir, key[0, 2], key[2, 2], key)
     FileUtils.mkdir_p(File.dirname(path))
     File.binwrite(path, bytes.b)
-    blob_id = Server.db[:active_storage_blobs].insert(key: key, filename: filename, content_type: content_type, metadata: "{}", service_name: "local", byte_size: bytes.bytesize, checksum: Digest::MD5.base64digest(bytes.b), created_at: Server::NOW)
-    Server.db[:active_storage_attachments].insert(name: name, record_type: record_type, record_id: record_id, blob_id: blob_id, created_at: Server::NOW)
+    blob_id = Server.db[:active_storage_blobs].insert(key:, filename:, content_type:, metadata: "{}", service_name: "local", byte_size: bytes.bytesize, checksum: Digest::MD5.base64digest(bytes.b), created_at: Server::NOW)
+    Server.db[:active_storage_attachments].insert(name:, record_type:, record_id:, blob_id:, created_at: Server::NOW)
   end
 
   def blob_of(attachment_id)
@@ -101,8 +99,8 @@ describe "Uploads" do
       picture = make_image(400, 300, ".png") + "\0" * 200_000
       [["photo.png", picture, 1], ["page.html", "<html></html>", 0]].each do |filename, data, kept|
         email = "#{filename}@example.test"
-        res = upload_file("/join/#{Server::JOIN_CODE}", data, filename: filename, content_type: "image/png", name: "user[avatar]",
-          fields: {"user[name]" => "Pat", "user[email_address]" => email, "user[password]" => Server::PASSWORD})
+        res = upload_file("/join/#{Server::JOIN_CODE}", data, filename:, content_type: "image/png", name: "user[avatar]",
+          fields: { "user[name]" => "Pat", "user[email_address]" => email, "user[password]" => Server::PASSWORD })
         expect(res.code).to eq("303")
         count = Server.db[:active_storage_attachments].where(record_type: "User", name: "avatar", record_id: Server.db[:users].where(email_address: email).select(:id)).count
         expect(count).to eq(kept)
@@ -168,7 +166,7 @@ describe "Uploads" do
       end
 
       it "open in the page or download" do
-        {"?inline=1" => /\Ainline;/, "" => /\Aattachment;.*photo\.png/}.each do |query, disposition|
+        { "?inline=1" => /\Ainline;/, "" => /\Aattachment;.*photo\.png/ }.each do |query, disposition|
           res = get_binary("/attachments/#{id}#{query}", as: ada)
           expect([res.code, res["content-type"], res["x-content-type-options"]]).to eq(["200", "image/png", "nosniff"])
           expect(res["content-disposition"]).to match(disposition)
@@ -200,7 +198,7 @@ describe "Uploads" do
         ["page.jpg", "image/jpeg", "<!DOCTYPE html><html><script>alert(1)</script></html>"],
         ["notes.bin", "application/x-unknown", "plain unknown content"]
       ].each do |filename, claimed_type, payload|
-        uploaded = upload_file("/rooms/2/messages", payload, filename: filename, content_type: claimed_type, as: ada)
+        uploaded = upload_file("/rooms/2/messages", payload, filename:, content_type: claimed_type, as: ada)
         expect(uploaded.code).to(eq("200"), filename)
         att_id = uploaded.body[%r{href="/attachments/(\d+)"}, 1].to_i
         expect(att_id).to(be > 0, uploaded.body)
@@ -265,7 +263,7 @@ describe "Uploads" do
         ["corrupt-header.png", "\x89PNG\r\n\x1A\n".b + ("not a real png" * 16).b],
         ["corrupt-body.png", make_corrupt_body_png(64, 64)]
       ].each do |filename, bytes|
-        res = upload_file("/rooms/2/messages", bytes, filename: filename, content_type: "image/png", as: ada)
+        res = upload_file("/rooms/2/messages", bytes, filename:, content_type: "image/png", as: ada)
         expect(res.code).to(eq("200"), filename)
         att_id = res.body[%r{href="/attachments/(\d+)"}, 1].to_i
         expect(att_id).to(be > 0, res.body)
@@ -290,14 +288,14 @@ describe "Uploads" do
       png = make_image(64, 64, ".png")
       expect(upload_file("/rooms/1/messages", png, filename: "denied.png", content_type: "image/png", as: eve).code).to eq("404")
       expect(upload_file("/rooms/2/messages", png, filename: "bad-id.png", content_type: "image/png",
-        fields: {"message[client_message_id]" => "x" * 200}, as: ada).code).to eq("422")
+        fields: { "message[client_message_id]" => "x" * 200 }, as: ada).code).to eq("422")
       expect(storage_files).to eq(before)
     end
 
     it "are stored once when a post is retried" do
-      fields = {"message[client_message_id]" => "upload-retry-#{SecureRandom.hex(6)}"}
+      fields = { "message[client_message_id]" => "upload-retry-#{SecureRandom.hex(6)}" }
       first, second = Array.new(2) do
-        res = upload_file("/rooms/2/messages", make_image(64, 64, ".png"), filename: "once.png", content_type: "image/png", fields: fields, as: ada)
+        res = upload_file("/rooms/2/messages", make_image(64, 64, ".png"), filename: "once.png", content_type: "image/png", fields:, as: ada)
         expect(res.code).to eq("200")
         [res.body[/id="message_(\d+)"/, 1], storage_files]
       end
@@ -318,7 +316,7 @@ describe "Uploads" do
       expect(storage_files).to eq(before_files)
 
       # Room deletion purges every attachment and variant in that room.
-      room = post("/rooms/closeds", {"room[name]" => "Temp files"}, as: ada)["location"][/\d+/].to_i
+      room = post("/rooms/closeds", { "room[name]" => "Temp files" }, as: ada)["location"][/\d+/].to_i
       before_room_files = storage_files
       2.times { |i| expect(upload_file("/rooms/#{room}/messages", png, filename: "f#{i}.png", content_type: "image/png", as: ada).code).to eq("200") }
       expect((storage_files - before_room_files).length).to eq(4)

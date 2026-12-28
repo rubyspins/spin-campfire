@@ -1,7 +1,5 @@
 # campfire [migrate]
-if (RUBY_ENGINE == "ruby") && !"".frozen?
-  abort "campfire: run CRuby with --enable-frozen-string-literal"
-end
+abort "campfire: run CRuby with --enable-frozen-string-literal" if (RUBY_ENGINE == "ruby") && !"".frozen?
 
 require "road/threads"
 require_relative "../campfire/routes/sessions"

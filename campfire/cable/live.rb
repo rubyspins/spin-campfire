@@ -22,11 +22,11 @@ module Campfire
       def password_changed(user_id) = Road.broadcast(ACCESS, "reset:#{user_id}")
 
       def room_read(user_id, room_id)
-        Road.broadcast(reads(user_id), JSON.generate({"room_id" => room_id, "at" => UI::Clock.milliseconds(Store.now)}))
+        Road.broadcast(reads(user_id), JSON.generate({ "room_id" => room_id, "at" => UI::Clock.milliseconds(Store.now) }))
       end
 
       def typed(room_id, action, person)
-        Road.broadcast(typing(room_id), JSON.generate({"action" => action, "user" => {"id" => person.id, "name" => person.name}}))
+        Road.broadcast(typing(room_id), JSON.generate({ "action" => action, "user" => { "id" => person.id, "name" => person.name } }))
       end
 
       def message_created(room_id, message_id, created_at)

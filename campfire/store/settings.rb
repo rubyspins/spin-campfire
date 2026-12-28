@@ -19,12 +19,12 @@ module Campfire
       SETTING = "restrict_room_creation_to_administrators"
 
       def account_id = Store[:accounts].get(:id).to_i
-      def rename_account(name) = touch_account({name: name})
-      def save_custom_styles(css) = touch_account({custom_styles: css})
-      def new_join_code = touch_account({join_code: Accounts.new_join_code})
-      def touch_account(changes = {}) = Store[:accounts].update(changes.merge({updated_at: Store.now}))
+      def rename_account(name) = touch_account({ name: })
+      def save_custom_styles(css) = touch_account({ custom_styles: css })
+      def new_join_code = touch_account({ join_code: Accounts.new_join_code })
+      def touch_account(changes = {}) = Store[:accounts].update(changes.merge({ updated_at: Store.now }))
       def touch_user(id) = person(id).update(updated_at: Store.now)
-      def person(id) = Store[:users].where(id: id)
+      def person(id) = Store[:users].where(id:)
       def avatar?(user_id) = !Store.files.find(Store.db, "User", user_id, "avatar").nil?
       def administrators(include_banned) = people(UI::Person::ADMINISTRATOR, include_banned, 0)
       def members(include_banned, page) = people(UI::Person::MEMBER, include_banned, (page - 1) * PAGE)
@@ -36,15 +36,15 @@ module Campfire
       def restrict_room_creation(on)
         settings = Files.parse_metadata(Store[:accounts].get(:settings).to_s)
         settings[SETTING] = on
-        touch_account({settings: JSON.generate(settings)})
+        touch_account({ settings: JSON.generate(settings) })
       end
 
       def remove_attachment(record_type, record_id, name)
-        Store.files.write_and_remove { Store.files.detach(Store.db, record_type, [record_id], name: name) }
+        Store.files.write_and_remove { Store.files.detach(Store.db, record_type, [record_id], name:) }
       end
 
       def people(role, include_banned, offset)
-        Store[:users].where(role: role, status: include_banned ? [UI::Person::ACTIVE, UI::Person::BANNED] : [UI::Person::ACTIVE])
+        Store[:users].where(role:, status: include_banned ? [UI::Person::ACTIVE, UI::Person::BANNED] : [UI::Person::ACTIVE])
           .order(Spinoff.function(:lower, :name), :id).limit(PAGE + 1, offset).all.map { |row| UI::Person.from(row) }
       end
 
@@ -52,11 +52,11 @@ module Campfire
         Store.write do
           next nil if !checked.empty? && password_digest(user_id) != checked
 
-          person(user_id).update(changes.merge({"updated_at" => Store.now}))
+          person(user_id).update(changes.merge({ "updated_at" => Store.now }))
           next "" if digest.empty?
 
           person(user_id).update(password_digest: digest)
-          %i[sessions push_subscriptions].each { |table| Store[table].where(user_id: user_id).delete }
+          %i[sessions push_subscriptions].each { |table| Store[table].where(user_id:).delete }
           Users.start_session(user_id, ip, user_agent, digest)
         end
       end
@@ -70,7 +70,7 @@ module Campfire
         Store.write do
           next false if role == UI::Person::MEMBER && last_administrator?(user_id)
 
-          person(user_id).exclude(role: UI::Person::BOT).update(role: role, updated_at: Store.now)
+          person(user_id).exclude(role: UI::Person::BOT).update(role:, updated_at: Store.now)
           true
         end
       end
@@ -79,8 +79,8 @@ module Campfire
         Store.write do
           next false if last_administrator?(user_id)
 
-          Store[:memberships].where(user_id: user_id, room_id: Store[:rooms].exclude(type: Rooms::DIRECT).select(:id)).delete
-          %i[push_subscriptions searches sessions].each { |table| Store[table].where(user_id: user_id).delete }
+          Store[:memberships].where(user_id:, room_id: Store[:rooms].exclude(type: Rooms::DIRECT).select(:id)).delete
+          %i[push_subscriptions searches sessions].each { |table| Store[table].where(user_id:).delete }
           freed = Spinoff.lit("REPLACE(email_address, '@', ?)", "-deactivated-#{SecureRandom.uuid}@")
           person(user_id).update(status: UI::Person::DEACTIVATED, email_address: freed, updated_at: Store.now)
           true
@@ -91,7 +91,7 @@ module Campfire
         banned = Store.write do
           next false if last_administrator?(user_id)
 
-          sessions = Store[:sessions].where(user_id: user_id)
+          sessions = Store[:sessions].where(user_id:)
           ban_addresses(user_id, sessions.distinct.select_map(:ip_address))
           sessions.delete
           person(user_id).update(status: UI::Person::BANNED, updated_at: Store.now)
@@ -105,15 +105,13 @@ module Campfire
         now = Store.now
         bans = Store[:bans]
         addresses.map { |ip| ip.to_s.strip }.uniq.each do |address|
-          next if address.empty? || Road.proxy_address?(address) || bans.where(user_id: user_id, ip_address: address).any?
+          next if address.empty? || Road.proxy_address?(address) || bans.where(user_id:, ip_address: address).any?
 
-          bans.insert(user_id: user_id, ip_address: address, created_at: now, updated_at: now)
+          bans.insert(user_id:, ip_address: address, created_at: now, updated_at: now)
         end
       end
 
-      def recent_messages(user_id)
-        Store[:messages].where(creator_id: user_id).reverse_order(:id).limit(RECENT).select(:id, :room_id).all
-      end
+      def recent_messages(user_id) = Store[:messages].where(creator_id: user_id).reverse_order(:id).limit(RECENT).select(:id, :room_id).all
 
       def remove_messages(user_id)
         messages = Store[:messages].where(creator_id: user_id)
@@ -124,7 +122,7 @@ module Campfire
 
       def unban(user_id)
         Store.write do
-          Store[:bans].where(user_id: user_id).delete
+          Store[:bans].where(user_id:).delete
           person(user_id).where(status: UI::Person::BANNED).update(status: UI::Person::ACTIVE, updated_at: Store.now)
         end
       end

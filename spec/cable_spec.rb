@@ -33,9 +33,7 @@ module CableHelpers
   end
 
   # A person's membership of the lobby.
-  def place(user)
-    Server.db[:memberships].where(room_id: 2, user_id: user).select(:connections, :connected_at, :unread_at).first
-  end
+  def place(user) = Server.db[:memberships].where(room_id: 2, user_id: user).select(:connections, :connected_at, :unread_at).first
 
   def wait_until
     100.times { yield ? (return true) : sleep(0.05) }
@@ -79,11 +77,11 @@ describe "Action Cable" do
       end
       tab = connect(ada)
       ["[]", "7", "{}", '{"channel":7}', '{"channel":"NoChannel"}', '{"channel":"PresenceChannel","room_id":"1x2"}', '{"channel":"RoomChannel","room_id":[1]}'].each do |identifier|
-        tab.send_text(JSON.generate({command: "subscribe", identifier: identifier}))
+        tab.send_text(JSON.generate({ command: "subscribe", identifier: }))
         expect(tab.wait { |frame| frame["type"] == "reject_subscription" && frame["identifier"] == identifier }).to(be_truthy, identifier)
       end
       tab.perform("unknown", "present")
-      tab.send_text(JSON.generate({command: 4, identifier: nil}))
+      tab.send_text(JSON.generate({ command: 4, identifier: nil }))
       tab.join("HeartbeatChannel")
     end
   end
@@ -108,7 +106,7 @@ describe "Action Cable" do
 
     it "limits the subscriptions of a socket" do
       tab = connect(ada)
-      32.times { |index| tab.join("HeartbeatChannel", index: index) }
+      32.times { |index| tab.join("HeartbeatChannel", index:) }
       tab.command("subscribe", "HeartbeatChannel", index: 33)
       expect(tab.wait_type("reject_subscription")).to be_truthy
     end
@@ -145,9 +143,9 @@ describe "Action Cable" do
       expect(tab.wait_type("confirm_subscription")).to be_truthy
       id = say(1, "<p>first</p>", as: ada)
       arrives(tab, "append", "messages_room_1", "first")
-      patch("/messages/#{id}", {"message[body]" => "<p>second</p>"}, as: ada)
+      patch("/messages/#{id}", { "message[body]" => "<p>second</p>" }, as: ada)
       arrives(tab, "replace", "presentation_message_#{id}", "second")
-      post("/messages/#{id}/boosts", {"boost[content]" => "nice"}, as: ada)
+      post("/messages/#{id}/boosts", { "boost[content]" => "nice" }, as: ada)
       boost = arrives(tab, "append", "boosts_message_#{id}", "nice")[/id="boost_(\d+)"/, 1]
       delete("/messages/#{id}/boosts/#{boost}", as: ada)
       arrives(tab, "remove", "boost_#{boost}")
@@ -175,7 +173,7 @@ describe "Action Cable" do
       %w[start stop].each do |action|
         tab.perform(typing, action)
         tabs.zip(ids) do |tab, id|
-          expect(tab.message(id) { |message| message["action"] == action }["user"]).to eq({"id" => 1, "name" => "Ada"})
+          expect(tab.message(id) { |message| message["action"] == action }["user"]).to eq({ "id" => 1, "name" => "Ada" })
         end
       end
       tab.perform(typing, "shout")
@@ -248,14 +246,14 @@ describe "Action Cable" do
       tabs = on_each_worker(eve)
       tabs.each { |tab| streams.each { |name| tab.join("Turbo::StreamsChannel", signed_stream_name: name) } }
 
-      id = post("/rooms/closeds", {"room[name]" => "Plans", "user_ids[]" => "2"}, as: ada)["location"][/\d+/].to_i
+      id = post("/rooms/closeds", { "room[name]" => "Plans", "user_ids[]" => "2" }, as: ada)["location"][/\d+/].to_i
       tabs.each { |tab| arrives(tab, "prepend", "shared_rooms", "Plans") }
       patch("/rooms/closeds/#{id}", [["room[name]", "Big plans"], ["user_ids[]", 1], ["user_ids[]", 2]], as: ada)
       tabs.each { |tab| expect(tab.wait { |frame| frame["message"].to_s.include?("Big plans") }).to be_truthy }
-      put("/rooms/#{id}/involvement", {"involvement" => "invisible"}, as: eve)
+      put("/rooms/#{id}/involvement", { "involvement" => "invisible" }, as: eve)
       tabs.each { |tab| arrives(tab, "remove", "list_room_#{id}") }
       tabs.each { |tab| tab.frames.clear }
-      put("/rooms/#{id}/involvement", {"involvement" => "everything"}, as: eve)
+      put("/rooms/#{id}/involvement", { "involvement" => "everything" }, as: eve)
       tabs.each { |tab| arrives(tab, "prepend", "shared_rooms", "Big plans") }
       tabs.each { |tab| tab.frames.clear }
       delete("/rooms/#{id}", as: ada)
@@ -273,7 +271,7 @@ describe "Action Cable" do
       tab = connect(sign_in("eve"))
       name = get("/users/me/sidebar", as: ada).body[/signed-stream-name="([^"]+)"/, 1]
       tab.join("Turbo::StreamsChannel", signed_stream_name: name)
-      id = post("/rooms/closeds", {"room[name]" => "Surprise party", "user_ids[]" => "1"}, as: ada)["location"][/\d+/].to_i
+      id = post("/rooms/closeds", { "room[name]" => "Surprise party", "user_ids[]" => "1" }, as: ada)["location"][/\d+/].to_i
       arrives(tab, "remove", "list_room_#{id}")
       expect(tab.frames.any? { |frame| frame["message"].to_s.include?("Surprise") }).to be_falsey
       delete("/rooms/#{id}", as: ada)
@@ -282,7 +280,7 @@ describe "Action Cable" do
 
   context "losing access" do
     it "stops a removed person from hearing the room at once" do
-      id = post("/rooms/closeds", {"room[name]" => "Crew", "user_ids[]" => "2"}, as: ada)["location"][/\d+/].to_i
+      id = post("/rooms/closeds", { "room[name]" => "Crew", "user_ids[]" => "2" }, as: ada)["location"][/\d+/].to_i
       eve = sign_in("eve")
       name = stream(eve, id)
       tabs = on_each_worker(eve)
@@ -292,7 +290,7 @@ describe "Action Cable" do
         tab.join("TypingNotificationsChannel", room_id: id)
         tab.join("HeartbeatChannel")
       end
-      patch("/rooms/closeds/#{id}", {"room[name]" => "Crew", "user_ids[]" => "1"}, as: ada)
+      patch("/rooms/closeds/#{id}", { "room[name]" => "Crew", "user_ids[]" => "1" }, as: ada)
       tabs.each { |tab| expect(tab.wait { tab.frames.count { |frame| frame["type"] == "reject_subscription" } == 3 }).to be_truthy }
       say(id, "<p>without Eve</p>", as: ada)
       tabs.each { |tab| expect(tab.wait(0.3) { |frame| frame["message"].to_s.include?("without Eve") }).to be_nil }
@@ -361,11 +359,11 @@ describe "Action Cable" do
       id = person("zoe")
       tab = connect(sign_in("zoe"))
       expect(tab.wait_type("welcome")).to be_truthy
-      Server.db[:users].where(id: id).update(status: 2)
+      Server.db[:users].where(id:).update(status: 2)
       expect(tab.wait_type("disconnect", 5)).to be_truthy
     ensure
       Server.db[:sessions].where(user_id: id).delete
-      Server.db[:users].where(id: id).delete
+      Server.db[:users].where(id:).delete
     end
 
     it "disconnects a banned person and removes their messages from open pages" do
@@ -388,7 +386,7 @@ describe "Action Cable" do
       here = sign_in("mover")
       kept = connect(here)
       others = on_each_worker(sign_in("mover"))
-      res = patch("/users/me/profile", {"user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD}, as: here)
+      res = patch("/users/me/profile", { "user[password]" => "a new password", "user[password_challenge]" => Server::PASSWORD }, as: here)
       expect(res.code).to eq("303")
       # Every socket closes, as Rails' reconnecting disconnect; the browser that changed it comes back in its new session.
       (others + [kept]).each { |tab| expect(tab.wait_type("disconnect", 1)).to be_truthy }

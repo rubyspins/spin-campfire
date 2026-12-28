@@ -17,27 +17,28 @@ module Campfire
 
       Change = Struct.new(:room_id, :gained, :lost)
 
-      MINE = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: {user_id: ARG})
+      MINE = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: { user_id: ARG })
         .select(rooms: :*, memberships: %i[unread_at involvement])
-      MY_ROOM = MINE.where(rooms: {id: ARG}).query
+      MY_ROOM = MINE.where(rooms: { id: ARG }).query
       MEMBER = Spinoff.from(:memberships).where(room_id: ARG, user_id: ARG).query
       INVOLVEMENTS = Spinoff.from(:sessions).join(:users, id: :user_id).join(:memberships, user_id: :id)
-        .where(sessions: {token: LIST}, users: {status: 0}, memberships: {room_id: ARG}).select(sessions: :token, memberships: :involvement).query
-      FIRST = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: {user_id: ARG})
+        .where(sessions: { token: LIST }, users: { status: 0 }, memberships: { room_id: ARG }).select(sessions: :token, memberships: :involvement).query
+      FIRST = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: { user_id: ARG })
         .order(rooms: %i[created_at id]).select(rooms: :id).query
-      BY_NAME = [Spinoff.lit("LOWER(COALESCE(rooms.name, ''))"), {rooms: :id}].freeze
-      LISTED = MINE.exclude(memberships: {involvement: "invisible"})
-      SHARED = LISTED.exclude(rooms: {type: DIRECT}).order(*BY_NAME).query
-      DIRECTS = LISTED.where(rooms: {type: DIRECT}).reverse_order(rooms: %i[updated_at id]).query
+      BY_NAME = [Spinoff.lit("LOWER(COALESCE(rooms.name, ''))"), { rooms: :id }].freeze
+      LISTED = MINE.exclude(memberships: { involvement: "invisible" })
+      SHARED = LISTED.exclude(rooms: { type: DIRECT }).order(*BY_NAME).query
+      DIRECTS = LISTED.where(rooms: { type: DIRECT }).reverse_order(rooms: %i[updated_at id]).query
       ACQUAINTED = Spinoff.from(:memberships).select(:user_id).distinct.where(
-        room_id: Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: {user_id: ARG}, rooms: {type: DIRECT}).select(rooms: :id)
+        room_id: Spinoff.from(:rooms).join(:memberships, room_id: :id).where(memberships: { user_id: ARG },
+          rooms: { type: DIRECT }).select(rooms: :id)
       )
       ACQUAINTANCES = ACQUAINTED.query
       STRANGERS = Spinoff.from(:users).where(status: 0).exclude(id: ARG).exclude(id: ACQUAINTED).order(:created_at, :id).limit(FACES).query
-      PEOPLE = Spinoff.from(:users).join(:memberships, user_id: :id).where(memberships: {room_id: LIST})
+      PEOPLE = Spinoff.from(:users).join(:memberships, user_id: :id).where(memberships: { room_id: LIST })
         .order(memberships: %i[room_id user_id]).select(memberships: :room_id, users: :*).query
-      DIRECT_OF = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(rooms: {type: DIRECT}).group(rooms: :id)
-        .having(Spinoff.function(:count) => ARG, Spinoff.function(:count).filter(memberships: {user_id: LIST}) => ARG)
+      DIRECT_OF = Spinoff.from(:rooms).join(:memberships, room_id: :id).where(rooms: { type: DIRECT }).group(rooms: :id)
+        .having(Spinoff.function(:count) => ARG, Spinoff.function(:count).filter(memberships: { user_id: LIST }) => ARG)
         .order(rooms: :id).select(rooms: :id).query
 
       def find_for(user_id, room_id) = ReadCache.fetch("rf:#{user_id}:#{room_id}") { load_all(MY_ROOM.all(Store.db, user_id, room_id)).first }
@@ -47,7 +48,7 @@ module Campfire
       def original_id = ReadCache.fetch("orig") { Store[:rooms].order(:created_at, :id).get(:id).to_i }
       def shared(user_id) = ReadCache.fetch("rs:#{user_id}") { load_all(SHARED.all(Store.db, user_id)) }
       def directs(user_id) = ReadCache.fetch("rd:#{user_id}") { load_all(DIRECTS.all(Store.db, user_id)) }
-      def member_ids(room_id) = Store.ids(Store[:memberships].where(room_id: room_id).order(:user_id), :user_id)
+      def member_ids(room_id) = Store.ids(Store[:memberships].where(room_id:).order(:user_id), :user_id)
       def active_ids = Store.ids(Store[:users].where(status: 0).order(:id))
       def direct_id(user_ids) = DIRECT_OF.get(Store.db, user_ids.length, user_ids, user_ids.length).to_i
 
@@ -57,7 +58,7 @@ module Campfire
       end
 
       def all_for(user_id, direct)
-        rooms = direct ? MINE.where(rooms: {type: DIRECT}) : MINE.exclude(rooms: {type: DIRECT})
+        rooms = direct ? MINE.where(rooms: { type: DIRECT }) : MINE.exclude(rooms: { type: DIRECT })
         load_all(rooms.order(*BY_NAME).query.all(Store.db, user_id))
       end
 
@@ -106,7 +107,7 @@ module Campfire
 
       def update(room_id, type, name, actor_id, user_ids)
         Store.write do
-          Store[:rooms].where(id: room_id).update(type: type, name: name, updated_at: Store.now)
+          Store[:rooms].where(id: room_id).update(type:, name:, updated_at: Store.now)
           wanted = type == OPEN ? active_ids : active_ids & user_ids
           wanted = [actor_id] if wanted.empty?
           current = member_ids(room_id)
@@ -123,24 +124,22 @@ module Campfire
           revoke(room_id, members - [actor_id])
           members
         end
-        Store.files.delete_messages(Store[:messages].where(room_id: room_id))
+        Store.files.delete_messages(Store[:messages].where(room_id:))
         Store[:rooms].where(id: room_id).delete
         Change.new(room_id, [], lost)
       end
 
       def join_open(user_id)
-        ids = Store.ids(Store[:rooms].where(type: OPEN).exclude(id: Store[:memberships].where(user_id: user_id).select(:room_id)).order(:id))
+        ids = Store.ids(Store[:rooms].where(type: OPEN).exclude(id: Store[:memberships].where(user_id:).select(:room_id)).order(:id))
         ids.each { |id| grant(id, [user_id], "mentions") }
         ids
       end
 
-      def set_involvement(user_id, room_id, value)
-        Store[:memberships].where(user_id: user_id, room_id: room_id).update(involvement: value, updated_at: Store.now)
-      end
+      def set_involvement(user_id, room_id, value) = Store[:memberships].where(user_id:, room_id:).update(involvement: value, updated_at: Store.now)
 
       def add(type, name, creator_id, user_ids)
         now = Store.now
-        id = Store[:rooms].insert(name: type == DIRECT ? nil : name, type: type, creator_id: creator_id, created_at: now, updated_at: now)
+        id = Store[:rooms].insert(name: type == DIRECT ? nil : name, type:, creator_id:, created_at: now, updated_at: now)
         grant(id, user_ids, type == DIRECT ? "everything" : "mentions")
         Change.new(id, user_ids, [])
       end
@@ -153,7 +152,7 @@ module Campfire
       end
 
       def revoke(room_id, user_ids)
-        Store[:memberships].where(room_id: room_id, user_id: user_ids).delete unless user_ids.empty?
+        Store[:memberships].where(room_id:, user_id: user_ids).delete unless user_ids.empty?
       end
     end
   end

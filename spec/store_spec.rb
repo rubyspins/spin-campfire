@@ -28,10 +28,10 @@ describe "Store" do
     old_path = ENV.fetch("DATABASE_PATH", nil)
     ENV["DATABASE_PATH"] = Server.db_path
     ada = sign_in("ada")
-    post("/rooms/1/messages", {"message[body]" => "<p>first</p>"}, as: ada)
+    post("/rooms/1/messages", { "message[body]" => "<p>first</p>" }, as: ada)
     Campfire::Store::Messages.last_page(1)
     cached = statements
-    post("/rooms/1/messages", {"message[body]" => "<p>second</p>"}, as: ada)
+    post("/rooms/1/messages", { "message[body]" => "<p>second</p>" }, as: ada)
     expect(Campfire::Store::Messages.last_page(1).last.body).to eq("<p>second</p>")
     expect(statements).to eq(cached)
   ensure
@@ -86,8 +86,8 @@ describe "Store" do
 
   it "reads sizes as Rails writes them" do
     require_relative "../campfire/sizes"
-    {1 => "1 Byte", 900 => "900 Bytes", 1536 => "1.5 KB", 321_536 => "314 KB", 25 * 1024 * 1024 => "25 MB",
-     11_010_048 => "10.5 MB", 1_610_612_736 => "1.5 GB"}.each do |bytes, label|
+    { 1 => "1 Byte", 900 => "900 Bytes", 1536 => "1.5 KB", 321_536 => "314 KB", 25 * 1024 * 1024 => "25 MB",
+     11_010_048 => "10.5 MB", 1_610_612_736 => "1.5 GB" }.each do |bytes, label|
       expect(Campfire::Sizes.human_size(bytes)).to eq(label)
     end
   end

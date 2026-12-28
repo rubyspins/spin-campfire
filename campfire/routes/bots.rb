@@ -31,15 +31,15 @@ module Campfire
 
     def bot_name
       name = person_name
-      halt 422, {error: "name"} unless name.valid_encoding? && !name.empty? && name.length <= 100
+      halt 422, { error: "name" } unless name.valid_encoding? && !name.empty? && name.length <= 100
 
       name
     end
 
     def webhook_url
       url = stripped(form["user[webhook_url]"].to_s)
-      url.valid_encoding? or halt 422, {error: "encoding"}
-      halt 422, {error: "webhook_url"} unless url.empty? || (url.bytesize <= MAX_WEBHOOK_URL && url.match?(%r{\Ahttps?://[^\s]+\z}i))
+      url.valid_encoding? or halt 422, { error: "encoding" }
+      halt 422, { error: "webhook_url" } unless url.empty? || (url.bytesize <= MAX_WEBHOOK_URL && url.match?(%r{\Ahttps?://[^\s]+\z}i))
 
       url
     end
@@ -53,7 +53,7 @@ module Campfire
       token = header("authorization").to_s
       bot_id = token.start_with?("Bearer ") ? Store::Bots.authenticate(token[7, token.length].to_s.strip) : 0
       bot_id = Store::Bots.authenticate(key) if bot_id.zero?
-      halt 401, {error: "unauthorized"} if bot_id.zero?
+      halt 401, { error: "unauthorized" } if bot_id.zero?
 
       not_found! unless Store::Rooms.member?(bot_id, room_id)
       bot_id
@@ -68,22 +68,22 @@ module Campfire
     def own_bot_message(room_id, key, id)
       bot_id = bot_in_room(room_id, key)
       message = bot_message(room_id, id)
-      message.creator.id == bot_id or halt 403, {error: "forbidden"}
+      message.creator.id == bot_id or halt 403, { error: "forbidden" }
 
       message
     end
 
     def bot_content
       sent = body.dup.force_encoding(Encoding::UTF_8)
-      halt 422, {error: "too_large"} if sent.bytesize > Content::MAX_BYTES
-      sent.valid_encoding? or halt 400, {error: "encoding"}
+      halt 422, { error: "too_large" } if sent.bytesize > Content::MAX_BYTES
+      sent.valid_encoding? or halt 400, { error: "encoding" }
 
       content = Content.new(sent) { |sgid| Store::Users.mentioned_name(sgid) }
-      halt 422, {error: "empty"} if content.empty?
+      halt 422, { error: "empty" } if content.empty?
 
       content
     rescue Error
-      halt 422, {error: "nested"}
+      halt 422, { error: "nested" }
     end
 
     def bot_messages(room_id, key)
@@ -124,10 +124,10 @@ module Campfire
       bot_id = bot_in_room(room_id, key)
       message = bot_message(room_id, id)
       sent = body.dup.force_encoding(Encoding::UTF_8)
-      sent.valid_encoding? or halt 400, {error: "encoding"}
+      sent.valid_encoding? or halt 400, { error: "encoding" }
 
       content = sent.strip
-      halt 422, {error: "content"} if content.empty? || content.length > App::MAX_BOOST
+      halt 422, { error: "content" } if content.empty? || content.length > App::MAX_BOOST
 
       boost_id = Store::Messages.boost(id, bot_id, content)
       announce(room_id, "boost", id, boost_id)
@@ -146,17 +146,17 @@ module Campfire
     end
 
     def person_json(person, url)
-      {"id" => person.id, "name" => person.name, "role" => ROLES[person.role].to_s, "avatar_url" => "#{url}#{person.avatar_url}"}
+      { "id" => person.id, "name" => person.name, "role" => ROLES[person.role].to_s, "avatar_url" => "#{url}#{person.avatar_url}" }
     end
 
     def message_json(message, url)
-      {"id" => message.id, "created_at" => json_time(message.created_at), "body" => {"plain_text" => message.plain_text, "html" => message.body},
-       "creator" => person_json(message.creator, url), "room" => {"id" => message.room.id}, "url" => "#{url}#{message.path}"}
+      { "id" => message.id, "created_at" => json_time(message.created_at), "body" => { "plain_text" => message.plain_text, "html" => message.body },
+       "creator" => person_json(message.creator, url), "room" => { "id" => message.room.id }, "url" => "#{url}#{message.path}" }
     end
 
     def boost_json(row, message, url)
-      {"id" => row["id"].to_i, "content" => row["content"].to_s, "created_at" => json_time(row["created_at"].to_s),
-       "booster" => person_json(Store::Users.find(row["booster_id"].to_i), url), "message" => {"id" => message.id, "url" => "#{url}#{message.path}"}}
+      { "id" => row["id"].to_i, "content" => row["content"].to_s, "created_at" => json_time(row["created_at"].to_s),
+       "booster" => person_json(Store::Users.find(row["booster_id"].to_i), url), "message" => { "id" => message.id, "url" => "#{url}#{message.path}" } }
     end
 
     def json_time(text) = text.length < 19 ? "" : "#{text[0, 10]}T#{text[11, 8]}.#{text[20, 3].to_s.ljust(3, "0")}Z"
@@ -202,7 +202,7 @@ module Campfire
 
     post "/rooms/:id(int)/:bot_key/messages", max_body: MAX_MESSAGE_BODY do |id, key|
       bot_id = bot_in_room(id, key)
-      halt 415, {error: "text_only"} if header("content-type").to_s.downcase.start_with?("multipart/")
+      halt 415, { error: "text_only" } if header("content-type").to_s.downcase.start_with?("multipart/")
 
       content = bot_content
       posted = Store::Messages.create(id, bot_id, SecureRandom.uuid, content.html, content.text)

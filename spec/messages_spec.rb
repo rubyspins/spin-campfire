@@ -22,7 +22,7 @@ describe "Messages" do
 
   context "posting" do
     it "returns a Turbo stream and shows the message in the room" do
-      res = post("/rooms/1/messages", {"message[body]" => "<p>Hello 猫</p>"}, as: ada)
+      res = post("/rooms/1/messages", { "message[body]" => "<p>Hello 猫</p>" }, as: ada)
       expect(res["content-type"]).to match(%r{\Atext/vnd\.turbo-stream\.html})
       expect(res.body).to include(%(action="append" target="messages_room_1"))
       expect(get("/rooms/1", as: ada).body).to include("Hello 猫")
@@ -37,13 +37,13 @@ describe "Messages" do
     end
 
     it "refuses empty, oversized and badly encoded messages" do
-      expect(post("/rooms/1/messages", {"message[body]" => "<p> </p>"}, as: ada).code).to eq("422")
-      expect(post("/rooms/1/messages", {"message[body]" => "a" * 100_001}, as: ada).code).to eq("422")
-      expect(post("/rooms/1/messages", {"message[body]" => "\xFF"}, as: ada).code).to eq("422")
+      expect(post("/rooms/1/messages", { "message[body]" => "<p> </p>" }, as: ada).code).to eq("422")
+      expect(post("/rooms/1/messages", { "message[body]" => "a" * 100_001 }, as: ada).code).to eq("422")
+      expect(post("/rooms/1/messages", { "message[body]" => "\xFF" }, as: ada).code).to eq("422")
     end
 
     it "refuses HTML nested too deeply to clean" do
-      expect(post("/rooms/1/messages", {"message[body]" => "#{"<div>" * 500}deep"}, as: ada).code).to eq("422")
+      expect(post("/rooms/1/messages", { "message[body]" => "#{"<div>" * 500}deep" }, as: ada).code).to eq("422")
     end
 
     it "still shows a room whose link preview is nested too deeply to read" do
@@ -60,7 +60,7 @@ describe "Messages" do
     end
 
     it "is only for members" do
-      res = post("/rooms/1/messages", {"message[body]" => "hi"}, as: eve)
+      res = post("/rooms/1/messages", { "message[body]" => "hi" }, as: eve)
       expect([res.code, res["content-type"]]).to eq(["404", "text/html; charset=utf-8"])
     end
 
@@ -71,7 +71,7 @@ describe "Messages" do
     end
 
     it "does not post a retry twice" do
-      form = {"message[body]" => "<p>once</p>", "message[client_message_id]" => "retry-1"}
+      form = { "message[body]" => "<p>once</p>", "message[client_message_id]" => "retry-1" }
       bodies = Array.new(6) { Thread.new { post("/rooms/2/messages", form, as: ada).body } }.map(&:value)
       expect(bodies.map { |body| body[/id="message_(\d+)"/, 1] }.uniq.length).to eq(1)
       expect(post("/rooms/2/messages", form, as: eve).body[/id="message_(\d+)"/, 1]).not_to eq(bodies[0][/id="message_(\d+)"/, 1])
@@ -79,7 +79,7 @@ describe "Messages" do
 
     it "renders a new post and its retry the same" do
       ["  Hello, world!  ", "https://example.org", "A &amp; B", "<p>Hello 猫</p>"].each_with_index do |body, n|
-        form = {"message[body]" => body, "message[client_message_id]" => "saved-#{n}"}
+        form = { "message[body]" => body, "message[client_message_id]" => "saved-#{n}" }
         first = post("/rooms/2/messages", form, as: ada)
         expect(first.code).to eq("200")
         retry_form = form.merge("message[body]" => "different")
@@ -89,7 +89,7 @@ describe "Messages" do
     end
 
     it "keeps to HTML's rules for plain text" do
-      expect(post("/rooms/2/messages", {"message[body]" => "   "}, as: ada).code).to eq("422")
+      expect(post("/rooms/2/messages", { "message[body]" => "   " }, as: ada).code).to eq("422")
       expect(stored(say(2, "  hi  ", as: ada))).to eq("  hi  ")
       expect(stored(say(2, "a & b < c > d", as: ada))).to eq("a &amp; b &lt; c &gt; d")
     end
@@ -147,7 +147,7 @@ describe "Messages" do
         tag = get(path, as: ada)["etag"]
         again = get(path, as: ada, if_none_match: tag)
         expect([again.code, again.body]).to eq(["304", nil])
-        patch("/messages/#{id}", {"message[body]" => "<p>etag #{path}</p>"}, as: ada)
+        patch("/messages/#{id}", { "message[body]" => "<p>etag #{path}</p>" }, as: ada)
         expect(get(path, as: ada, if_none_match: tag).code).to eq("200")
       end
     end
@@ -163,10 +163,10 @@ describe "Messages" do
     it "keeps recent searches" do
       id = person("finder")
       finder = sign_in("finder")
-      res = post("/searches", {"q" => %(salt, "pepper" & more)}, as: finder)
+      res = post("/searches", { "q" => %(salt, "pepper" & more) }, as: finder)
       expect([res.code, res["location"]]).to eq(["303", "/searches?q=salt%20pepper%20more"])
-      12.times { |n| post("/searches", {"q" => "query #{n}"}, as: finder) }
-      post("/searches", {"q" => "query 5"}, as: finder)
+      12.times { |n| post("/searches", { "q" => "query #{n}" }, as: finder) }
+      post("/searches", { "q" => "query 5" }, as: finder)
       recent = Server.db[:searches].where(user_id: id).reverse_order(:updated_at).select_map(:query)
       expect(recent.length).to eq(10)
       expect(recent.first).to eq("query 5")
@@ -194,7 +194,7 @@ describe "Messages" do
     it "updates the page and the search" do
       id = say(2, "<p>aardvark</p>", as: ada)
       expect(get("/rooms/2/messages/#{id}/edit", as: ada).body).to include("lexxy-editor")
-      res = patch("/rooms/2/messages/#{id}", {"message[body]" => "<p>buffalo<script>x</script></p>"}, as: ada)
+      res = patch("/rooms/2/messages/#{id}", { "message[body]" => "<p>buffalo<script>x</script></p>" }, as: ada)
       expect([res.code, res["location"]]).to eq(["303", "/rooms/2/messages/#{id}"])
       expect(stored(id)).to eq("<p>buffalo</p>")
       expect(found("aardvark")).not_to include(id)
@@ -202,12 +202,12 @@ describe "Messages" do
       frame = get("/messages/#{id}", as: eve, turbo_frame: "edit_message_#{id}").body
       expect(frame).to include("buffalo")
       expect(frame).not_to include("<html>")
-      expect(patch("/messages/#{id}", {"message[body]" => " "}, as: ada).code).to eq("422")
+      expect(patch("/messages/#{id}", { "message[body]" => " " }, as: ada).code).to eq("422")
     end
 
     it "removes a deleted message everywhere" do
       id = say(2, "<p>wombat</p>", as: ada)
-      post("/messages/#{id}/boosts", {"boost[content]" => "ok"}, as: eve)
+      post("/messages/#{id}/boosts", { "boost[content]" => "ok" }, as: eve)
       expect(delete("/messages/#{id}", as: ada).body).to include(%(action="remove" target="message_#{id}"))
       expect(get("/messages/#{id}", as: ada).code).to eq("404")
       expect(found("wombat")).not_to include(id)
@@ -217,23 +217,23 @@ describe "Messages" do
 
     it "works with plain forms" do
       id = say(2, "<p>walrus</p>", as: ada)
-      expect(post("/messages/#{id}", {"_method" => "patch", "message[body]" => "<p>narwhal</p>"}, as: ada).code).to eq("303")
+      expect(post("/messages/#{id}", { "_method" => "patch", "message[body]" => "<p>narwhal</p>" }, as: ada).code).to eq("303")
       expect(get("/rooms/2", as: ada).body).to include("narwhal")
-      expect(post("/messages/#{id}", {"_method" => "delete"}, as: eve).code).to eq("403")
-      post("/messages/#{id}", {"_method" => "delete"}, as: ada)
+      expect(post("/messages/#{id}", { "_method" => "delete" }, as: eve).code).to eq("403")
+      post("/messages/#{id}", { "_method" => "delete" }, as: ada)
       expect(get("/rooms/2", as: ada).body).not_to include("narwhal")
-      expect(post("/messages/#{id}", {"_method" => "\xFF"}, as: ada).code).to eq("405")
+      expect(post("/messages/#{id}", { "_method" => "\xFF" }, as: ada).code).to eq("405")
       expect(get("/up").code).to eq("200")
     end
 
     it "is for the author and administrators" do
       id = say(2, "<p>mine</p>", as: ada)
       expect(get("/messages/#{id}/edit", as: eve).code).to eq("403")
-      expect(patch("/messages/#{id}", {"message[body]" => "theirs"}, as: eve).code).to eq("403")
+      expect(patch("/messages/#{id}", { "message[body]" => "theirs" }, as: eve).code).to eq("403")
       expect(delete("/messages/#{id}", as: eve).code).to eq("403")
       boss = person("boss", role: 1)
       Server.insert(:memberships, room_id: 2, user_id: boss)
-      expect(patch("/messages/#{id}", {"message[body]" => "<p>moderated</p>"}, as: sign_in("boss")).code).to eq("303")
+      expect(patch("/messages/#{id}", { "message[body]" => "<p>moderated</p>" }, as: sign_in("boss")).code).to eq("303")
       hidden = say(1, "<p>hidden</p>", as: ada)
       ["/messages/#{hidden}", "/rooms/2/messages/#{hidden}", "/messages/#{hidden}/boosts", "/messages/#{hidden}/edit"].each do |path|
         expect(get(path, as: eve).code).to eq("404")
@@ -246,10 +246,10 @@ describe "Messages" do
   it "boosts a message" do
     id = say(2, "<p>boost me</p>", as: ada)
     expect(get("/messages/#{id}/boosts/new", as: eve).body).to include("boost[content]")
-    res = post("/messages/#{id}/boosts", {"boost[content]" => "猫" * 16}, as: eve)
+    res = post("/messages/#{id}/boosts", { "boost[content]" => "猫" * 16 }, as: eve)
     expect([res.code, res["location"]]).to eq(["303", "/messages/#{id}/boosts"])
-    expect(post("/messages/#{id}/boosts", {"boost[content]" => "猫" * 17}, as: eve).code).to eq("422")
-    expect(post("/messages/#{id}/boosts", {"boost[content]" => "  "}, as: eve).code).to eq("422")
+    expect(post("/messages/#{id}/boosts", { "boost[content]" => "猫" * 17 }, as: eve).code).to eq("422")
+    expect(post("/messages/#{id}/boosts", { "boost[content]" => "  " }, as: eve).code).to eq("422")
     body = get("/messages/#{id}/boosts", as: ada, turbo_frame: "boosts").body
     expect(body).to include("猫" * 16)
     boost = body[/id="boost_(\d+)"/, 1]
@@ -278,7 +278,7 @@ describe "Messages" do
       prompt = get("/autocompletable/users?room_id=2&filter=ev", as: ada).body
       expect(prompt[/search="Eve" sgid="([^"]+)"/, 1]).to eq(RAILS_MENTION)
       # Rails shows a person's mention whatever its signature, and reads the Marshal form Rails 7 wrote.
-      marshaled = [{"_rails" => {"message" => [Marshal.dump("gid://campfire/User/2")].pack("m0"), "exp" => nil, "pur" => "attachable"}}.to_json].pack("m0")
+      marshaled = [{ "_rails" => { "message" => [Marshal.dump("gid://campfire/User/2")].pack("m0"), "exp" => nil, "pur" => "attachable" } }.to_json].pack("m0")
       [RAILS_MENTION, RAILS_MENTION.sub("--0", "--1"), "#{marshaled}--#{"0" * 40}"].each do |sgid|
         id = say(2, %(<p>ask <action-text-attachment sgid="#{sgid}" content-type="application/vnd.campfire.mention"></action-text-attachment></p>), as: ada)
         expect(get("/messages/#{id}", as: ada).body).to(match(/class="mention".*Eve/m), sgid)

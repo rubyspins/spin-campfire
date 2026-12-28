@@ -10,7 +10,7 @@ module Campfire
               strong sub sup time tt ul var s u mark table thead tbody tfoot tr th td figure figcaption action-text-attachment].freeze
     ATTRIBUTES = %w[class title dir lang datetime cite start reversed value colspan rowspan abbr scope data-language].freeze
     ATTACHMENT_ATTRIBUTES = %w[sgid content-type content url href filename caption].freeze
-    POLICY = SpinSanitize::Policy.new(tags: TAGS, attributes: ATTRIBUTES + ["href"], only: {"action-text-attachment" => ATTACHMENT_ATTRIBUTES},
+    POLICY = SpinSanitize::Policy.new(tags: TAGS, attributes: ATTRIBUTES + ["href"], only: { "action-text-attachment" => ATTACHMENT_ATTRIBUTES },
       rel: "nofollow noopener noreferrer")
     MAX_BYTES = 100_000
     attr_reader :html, :text

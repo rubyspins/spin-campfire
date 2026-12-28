@@ -1,9 +1,7 @@
 require "spec_helper"
 
 module AccountsHelpers
-  def person(name)
-    {"user[name]" => name.capitalize, "user[email_address]" => "#{name}@example.test", "user[password]" => Server::PASSWORD}
-  end
+  def person(name) = { "user[name]" => name.capitalize, "user[email_address]" => "#{name}@example.test", "user[password]" => Server::PASSWORD }
 
   # Sends this test's requests to app.
   def on(app)
@@ -88,7 +86,7 @@ describe "Accounts" do
     end
 
     it "refuses missing fields" do
-      {"user[name]" => "", "user[email_address]" => "nobody", "user[password]" => ""}.each do |field, value|
+      { "user[name]" => "", "user[email_address]" => "nobody", "user[password]" => "" }.each do |field, value|
         expect(post("/join/#{Server::JOIN_CODE}", person("blank").merge(field => value)).code).to(eq("422"), field)
       end
     end
@@ -105,7 +103,7 @@ describe "Accounts" do
       open_rooms = Server.db[:rooms].where(type: "Rooms::Open").order(:id).select_map(:id)
       expect(Server.db[:memberships].where(user_id: id).order(:room_id).select_map(:room_id)).to eq(open_rooms)
       expect(get("/", as: res["set-cookie"].split(";").first)["location"]).to eq("/rooms/#{open_rooms.first}")
-      expect(post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD}).code).to eq("302")
+      expect(post("/session", { email_address: "#{name}@example.test", password: Server::PASSWORD }).code).to eq("302")
     end
   end
 end

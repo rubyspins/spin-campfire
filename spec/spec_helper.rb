@@ -13,11 +13,11 @@ module CampfireHelpers
   PRIVATE = 1
   LOBBY = 2
 
-  def get(path, as: nil, **headers) = request(:Get, path, as: as, headers: headers)
-  def post(path, form = {}, as: nil, **headers) = request(:Post, path, as: as, form: form, headers: headers)
-  def patch(path, form = {}, as: nil, **headers) = request(:Patch, path, as: as, form: form, headers: headers)
-  def put(path, form = {}, as: nil, **headers) = request(:Put, path, as: as, form: form, headers: headers)
-  def delete(path, as: nil, **headers) = request(:Delete, path, as: as, headers: headers)
+  def get(path, as: nil, **headers) = request(:Get, path, as:, headers:)
+  def post(path, form = {}, as: nil, **headers) = request(:Post, path, as:, form:, headers:)
+  def patch(path, form = {}, as: nil, **headers) = request(:Patch, path, as:, form:, headers:)
+  def put(path, form = {}, as: nil, **headers) = request(:Put, path, as:, form:, headers:)
+  def delete(path, as: nil, **headers) = request(:Delete, path, as:, headers:)
 
   def request(method, path, as: nil, form: nil, headers: {})
     req = Net::HTTP.const_get(method).new(path)
@@ -32,7 +32,7 @@ module CampfireHelpers
 
   # Signs in and returns the cookie to pass as `as:`.
   def sign_in(name)
-    res = post("/session", {email_address: "#{name}@example.test", password: Server::PASSWORD})
+    res = post("/session", { email_address: "#{name}@example.test", password: Server::PASSWORD })
     expect(res.code).to eq("302")
     res["set-cookie"].split(";").first
   end
@@ -46,7 +46,7 @@ module CampfireHelpers
   def members(room) = Server.db[:memberships].where(room_id: room).order(:user_id).select_map(:user_id)
 
   def say(room, body, as:)
-    res = post("/rooms/#{room}/messages", {"message[body]" => body}, as: as)
+    res = post("/rooms/#{room}/messages", { "message[body]" => body }, as:)
     expect(res.code).to(eq("200"), res.body)
     res.body[/id="message_(\d+)"/, 1].to_i
   end

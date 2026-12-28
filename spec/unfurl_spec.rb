@@ -66,9 +66,7 @@ module UnfurlHelpers
       socket.write("HTTP/1.1 #{status} X\r\nContent-Type: #{type}\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
     end
 
-    def redirect(socket, location)
-      socket.write("HTTP/1.1 302 Found\r\nLocation: #{location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-    end
+    def redirect(socket, location) = socket.write("HTTP/1.1 302 Found\r\nLocation: #{location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 
     def chunked(socket)
       socket.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
@@ -104,9 +102,9 @@ module UnfurlHelpers
   def port = app.port
 
   def unfurl(url, form: false)
-    return call(:Post, "/unfurl_link", form: {url: url}) if form
+    return call(:Post, "/unfurl_link", form: { url: }) if form
 
-    call(:Post, "/unfurl_link", body: JSON.generate(url: url), type: "application/json")
+    call(:Post, "/unfurl_link", body: JSON.generate(url:), type: "application/json")
   end
 
   def call(method, path, form: nil, body: nil, type: nil, cookie: ada)
@@ -129,7 +127,7 @@ include UnfurlHelpers
 describe "Link previews" do
   let(:app) { UnfurlHelpers.app }
   let(:ada) do
-    res = call(:Post, "/session", form: {email_address: "ada@example.test", password: Server::PASSWORD}, cookie: nil)
+    res = call(:Post, "/session", form: { email_address: "ada@example.test", password: Server::PASSWORD }, cookie: nil)
     expect(res.code).to eq("302")
     res["set-cookie"].split(";").first
   end
@@ -137,8 +135,8 @@ describe "Link previews" do
   it "shows a page with OpenGraph tags" do
     res = unfurl("http://page.test/page")
     expect(res.code).to(eq("200"), app.log)
-    expect(JSON.parse(res.body)).to eq({"title" => "A & B bold", "url" => "http://page.test/page", "image" => "http://img.test/logo.png",
-      "description" => "Line one line two"})
+    expect(JSON.parse(res.body)).to eq({ "title" => "A & B bold", "url" => "http://page.test/page", "image" => "http://img.test/logo.png",
+      "description" => "Line one line two" })
     expect(JSON.parse(unfurl("http://page.test/chunked").body)["title"]).to eq("A & B bold")
     expect(JSON.parse(unfurl("http://page.test/to-page").body)["title"]).to eq("A & B bold")
     expect(JSON.parse(unfurl("http://page.test/page", form: true).body)["title"]).to eq("A & B bold")

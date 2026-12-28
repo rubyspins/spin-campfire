@@ -17,8 +17,8 @@ module Campfire
       SHOWN_TAGS = %w[a abbr acronym address b big blockquote br cite code dd del dfn div dl dt em h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p
                       pre samp small span strong sub sup time tt ul var s u table thead tbody tfoot tr th td].freeze
       SHOWN_ATTRIBUTES = %w[abbr alt cite class datetime height href lang name src title width xml:lang data-language].freeze
-      BLOCK_TEXT = {"p" => ["", "\n\n"], "h1" => ["", "\n\n"], "ul" => ["", "\n\n"], "ol" => ["", "\n\n"],
-                    "blockquote" => ["“", "”\n\n"], "div" => ["", "\n"], "li" => ["• ", "\n"]}.freeze
+      BLOCK_TEXT = { "p" => ["", "\n\n"], "h1" => ["", "\n\n"], "ul" => ["", "\n\n"], "ol" => ["", "\n\n"],
+                    "blockquote" => ["“", "”\n\n"], "div" => ["", "\n"], "li" => ["• ", "\n"] }.freeze
       NO_TEXT = %w[action-text-attachment script style].freeze
 
       @finder = nil

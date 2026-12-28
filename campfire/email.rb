@@ -43,7 +43,7 @@ module Campfire
       port = value("SMTP_PORT").to_i
       domain = value("SMTP_DOMAIN")
       SpinMail::SMTP.new(host: value("SMTP_ADDRESS"), port: port.zero? ? 587 : port, user: value("SMTP_USERNAME"),
-        password: value("SMTP_PASSWORD"), security: security, helo: domain.empty? ? "localhost" : domain, open_timeout: 5, read_timeout: 5)
+        password: value("SMTP_PASSWORD"), security:, helo: domain.empty? ? "localhost" : domain, open_timeout: 5, read_timeout: 5)
     end
 
     def security
@@ -60,8 +60,6 @@ module Campfire
     def enabled? = PROBLEM.empty?
     def status = enabled? ? "Email is on, sending through #{value("SMTP_ADDRESS")}" : "Email is off because #{PROBLEM}"
 
-    def deliver(to, subject, text, html)
-      relay.deliver(SpinMail::Message.new(from: value("MAILER_FROM_ADDRESS"), to: to, subject: subject, text: text, html: html))
-    end
+    def deliver(to, subject, text, html) = relay.deliver(SpinMail::Message.new(from: value("MAILER_FROM_ADDRESS"), to:, subject:, text:, html:))
   end
 end

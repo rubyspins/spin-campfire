@@ -32,7 +32,7 @@ module Campfire
       SQL
 
       def connect(path, write_lock = :file)
-        Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock: write_lock)
+        Spinoff.sqlite(path, journal_mode: "wal", synchronous: "normal", foreign_keys: true, busy_timeout: 5000, write_lock:)
       end
 
       # Reading a local file takes microseconds, so the pages people open most need no thread.

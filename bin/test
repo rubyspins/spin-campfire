@@ -13,8 +13,9 @@ templates() {
   [ -z "$(find campfire spec/templates.rb -newer build/test/templates 2>&1)" ] && return
   : "${SPINEL_ROOT:?set SPINEL_ROOT to the checkout bin/build uses}"
   mkdir -p build/test
+  PATH="$SPINEL_ROOT/bin:$PATH"
   # shellcheck disable=SC2046
-  PATH="$SPINEL_ROOT/bin:$PATH"; spinel $(spin flags) -O 0 spec/templates.rb -o build/test/templates
+  spinel $(spin flags) -O 0 spec/templates.rb -o build/test/templates
 }
 
 for runtime in $runtimes; do

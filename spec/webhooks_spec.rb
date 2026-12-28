@@ -44,7 +44,7 @@ module WebhooksHelpers
       end
       body = client.read(headers["content-length"].to_i)
       path = line.split[1].to_s
-      @requests << {path: path, type: headers["content-type"], body: body}
+      @requests << { path:, type: headers["content-type"], body: }
       case path
       when "/text" then answer(client, 200, "text/plain; charset=utf-8", "Deployed <b>it</b>")
       when "/html" then answer(client, 200, "text/html", "<p>Build <strong>passed</strong></p><script>x</script>")
@@ -72,9 +72,9 @@ module WebhooksHelpers
   # A bot in the lobby with a webhook at path, and its name.
   def create_bot(path)
     name = "Bot#{SecureRandom.hex(3)}"
-    res = post("/account/bots", {"user[name]" => name, "user[webhook_url]" => bots.url(path)}, as: admin)
+    res = post("/account/bots", { "user[name]" => name, "user[webhook_url]" => bots.url(path) }, as: admin)
     expect(res.code).to eq("303")
-    [Server.db[:users].where(name: name, role: 2).get(:id), name]
+    [Server.db[:users].where(name:, role: 2).get(:id), name]
   end
 
   def key(bot) = "#{bot}-#{Server.db[:users].where(id: bot).get(:bot_token)}"
@@ -138,9 +138,9 @@ describe "Webhooks" do
     expect([sent[:path], sent[:type]]).to eq(["/text", "application/json"])
     room_name = Server.db[:rooms].where(id: LOBBY).get(:name)
     html = Server.db[:action_text_rich_texts].where(record_type: "Message", record_id: id).get(:body)
-    expected = {"user" => {"id" => 1, "name" => "Ada"},
-                "room" => {"id" => LOBBY, "name" => room_name, "path" => "/rooms/#{LOBBY}/#{key(bot)}/messages"},
-                "message" => {"id" => id, "body" => {"html" => html, "plain" => "ship & tell  <now>"}, "path" => "/rooms/#{LOBBY}/@#{id}"}}
+    expected = { "user" => { "id" => 1, "name" => "Ada" },
+                "room" => { "id" => LOBBY, "name" => room_name, "path" => "/rooms/#{LOBBY}/#{key(bot)}/messages" },
+                "message" => { "id" => id, "body" => { "html" => html, "plain" => "ship & tell  <now>" }, "path" => "/rooms/#{LOBBY}/@#{id}" } }
     expect(JSON.parse(sent[:body])).to eq(expected)
     expect(sent[:body]).to include(%(\\u003cp\\u003eship \\u0026amp; tell))
 
@@ -170,7 +170,7 @@ describe "Webhooks" do
     expect(bots.request).to be_truthy
     reply = wait_for_reply(bot, LOBBY)
     blob = Server.db[:active_storage_blobs].join(:active_storage_attachments, blob_id: :id)
-      .where(active_storage_attachments: {record_type: "Message", record_id: reply}).select_rows(active_storage_blobs: %i[filename content_type])
+      .where(active_storage_attachments: { record_type: "Message", record_id: reply }).select_rows(active_storage_blobs: %i[filename content_type])
     expect(blob).to eq([["attachment.png", "image/png"]])
     expect(get("/rooms/#{LOBBY}/messages/#{reply}", as: ada).code).to eq("200")
   end
@@ -191,7 +191,7 @@ describe "Webhooks" do
     expect(Array.new(3) { bots.request[:path] }.sort).to eq(%w[/ack /error /redirect])
     expect(bots.request(1)).to(be_nil, "a redirect was followed")
     wait_until { !job_states(chat).values.intersect?(%w[pending running]) }
-    expect(broken.transform_values { |bot| job_states(chat)[bot] }).to eq({"ack" => "done", "error" => "done", "redirect" => "done"})
+    expect(broken.transform_values { |bot| job_states(chat)[bot] }).to eq({ "ack" => "done", "error" => "done", "redirect" => "done" })
     broken.each_value { |bot| expect(Server.db[:messages].where(creator_id: bot).count).to eq(0) }
   end
 
@@ -216,7 +216,7 @@ describe "Webhooks" do
     db[:rooms].insert(id: 1, name: nil, type: "Rooms::Direct", creator_id: 1, created_at: at, updated_at: at)
     [1, 2].each { |user| db[:memberships].insert(room_id: 1, user_id: user, created_at: at, updated_at: at) }
     [[1, "first"], [2, "second"]].each do |id, text|
-      db[:messages].insert(id: id, room_id: 1, creator_id: 1, client_message_id: text, created_at: at, updated_at: at)
+      db[:messages].insert(id:, room_id: 1, creator_id: 1, client_message_id: text, created_at: at, updated_at: at)
       db[:action_text_rich_texts].insert(name: "body", body: "<p>#{text}</p>", record_type: "Message", record_id: id, created_at: at, updated_at: at)
       db[:message_search_index].insert(rowid: id, body: text)
     end

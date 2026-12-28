@@ -135,7 +135,7 @@ describe "Rooms" do
       expect(plain.body).to include("Eve")
 
       # Boost added and deleted
-      post("/messages/#{msg}/boosts", {"boost[content]" => "🔥"}, as: eve)
+      post("/messages/#{msg}/boosts", { "boost[content]" => "🔥" }, as: eve)
       boosted = Zlib.gunzip(get("/rooms/#{room}?n=3", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)
       expect(boosted).to include("🔥")
       boost_id = boosted[/id="boost_(\d+)"/, 1]
@@ -148,7 +148,7 @@ describe "Rooms" do
       expect(Zlib.gunzip(get("/rooms/#{room}?n=5", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)).to include("Renamed Room")
 
       # Message edited and deleted
-      patch("/messages/#{msg}", {"message[body]" => "<p>edited ping</p>"}, as: ada)
+      patch("/messages/#{msg}", { "message[body]" => "<p>edited ping</p>" }, as: ada)
       expect(Zlib.gunzip(get("/rooms/#{room}?n=5b", as: ada, accept_encoding: "gzip").body).force_encoding(Encoding::UTF_8)).to include("edited ping")
 
       # Mentioned user renamed (post fresh mention)
@@ -215,14 +215,14 @@ describe "Rooms" do
       expect(patch("/rooms/closeds/#{room}", fields("Smaller", 1), as: ada)["location"]).to eq("/rooms/#{room}")
       expect(get("/rooms/#{room}", as: eve).code).to eq("302")
       ["/rooms/#{room}/messages", "/rooms/#{room}/refresh"].each { |path| expect(get(path, as: eve).code).to eq("404") }
-      res = post("/rooms/#{room}/messages", {"message[body]" => "hi"}, as: eve)
+      res = post("/rooms/#{room}/messages", { "message[body]" => "hi" }, as: eve)
       expect(res.code).to eq("404")
       expect(res.body).to include("This room was deleted.")
     end
 
     it "keeps settings when a shared room changes type" do
       room = create("closeds", "Growing")
-      put("/rooms/#{room}/involvement", {"involvement" => "everything"}, as: ada)
+      put("/rooms/#{room}/involvement", { "involvement" => "everything" }, as: ada)
       expect(get("/rooms/opens/#{room}/edit", as: ada).body).to match(%r{action="/rooms/opens/#{room}"})
       patch("/rooms/opens/#{room}", fields("Grown"), as: ada)
       expect(members(room)).to include(2)

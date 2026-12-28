@@ -40,14 +40,14 @@ module Campfire
       page = new_page(room.name)
       page.title = room.display_name(page.user)
       page.body_class = "sidebar"
-      page.head = Views.rooms_show_head(room: room)
-      page.nav = Views.rooms_show_nav(page: page, room: room)
+      page.head = Views.rooms_show_head(room:)
+      page.nav = Views.rooms_show_nav(page:, room:)
       page.sidebar = Views.users_sidebars_placeholder
-      page.footer = Views.rooms_show_composer(room: room)
+      page.footer = Views.rooms_show_composer(room:)
       welcome = message_ids.length < Store::Messages::PAGE && room.id == Store::Rooms.original_id
       rendered = render_message_ids(message_ids, page.base_url, version)
       revalidated
-      show(page, Views.rooms_show(page: page, room: room, messages: [], welcome: welcome, rendered: rendered))
+      show(page, Views.rooms_show(page:, room:, messages: [], welcome:, rendered:))
     end
 
     def render_message_ids(ids, viewer_url, version)
@@ -61,12 +61,12 @@ module Campfire
     def show_new_room(type)
       page = back_page("New chat room", "/")
       allow_new_room!(page)
-      room = UI::Room.new(name: "New room", type: type, creator_id: page.user.id)
+      room = UI::Room.new(name: "New room", type:, creator_id: page.user.id)
       users = Store::Users.active
       view = if type == Store::Rooms::OPEN
-               Views.rooms_opens_new(page: page, room: room, users: users)
+               Views.rooms_opens_new(page:, room:, users:)
              else
-               Views.rooms_closeds_new(page: page, room: room, users: users)
+               Views.rooms_closeds_new(page:, room:, users:)
              end
       show page, view
     end
@@ -98,10 +98,10 @@ module Campfire
 
     def room_name
       name = form["room[name]"].to_s
-      name.valid_encoding? or halt 422, {error: "encoding"}
+      name.valid_encoding? or halt 422, { error: "encoding" }
 
       name = name.strip
-      halt 422, {error: "name"} if name.empty? || name.length > NAME_LENGTH
+      halt 422, { error: "name" } if name.empty? || name.length > NAME_LENGTH
 
       name
     end
@@ -141,7 +141,7 @@ module Campfire
     put "/rooms/:id(int)/involvement" do |id|
       member_room(id)
       value = (query["involvement"] || form["involvement"]).to_s
-      UI::Room::INVOLVEMENTS.include?(value) or halt 422, {error: "involvement"}
+      UI::Room::INVOLVEMENTS.include?(value) or halt 422, { error: "involvement" }
 
       Store::Rooms.set_involvement(current_user_id, id, value)
       Cable::Live.sidebar_changed(current_user_id, id)
@@ -167,7 +167,7 @@ module Campfire
     get "/rooms/opens/:id(int)/edit" do |id|
       room = shared_room(id).as(Store::Rooms::OPEN)
       page = back_page("Edit settings for #{room.name}", "/rooms/#{id}")
-      show page, Views.rooms_opens_edit(page: page, room: room, users: Store::Users.active)
+      show page, Views.rooms_opens_edit(page:, room:, users: Store::Users.active)
     end
 
     get "/rooms/closeds/:id(int)/edit" do |id|
@@ -175,7 +175,7 @@ module Campfire
       page = back_page("Edit settings for #{room.name}", "/rooms/#{id}")
       members = Store::Rooms.member_ids(id)
       selected, unselected = Store::Users.active.partition { |person| members.include?(person.id) }
-      show page, Views.rooms_closeds_edit(page: page, room: room, selected: selected, unselected: unselected)
+      show page, Views.rooms_closeds_edit(page:, room:, selected:, unselected:)
     end
 
     get "/rooms/directs/:id(int)/edit" do |id|
@@ -183,7 +183,7 @@ module Campfire
       not_found! unless room.direct?
       page = back_page("", "/rooms/#{id}")
       page.title = "Edit settings for #{room.display_name(page.user)}"
-      show page, Views.rooms_directs_edit(page: page, room: room)
+      show page, Views.rooms_directs_edit(page:, room:)
     end
 
     update("/rooms/opens/:id(int)", max_body: MAX_ROOM_BODY) { |id| update_room(id, Store::Rooms::OPEN) }
@@ -199,7 +199,7 @@ module Campfire
         Store::ReadCache.pinned do
           page = new_page("Campfire")
           id = page.user.id
-          sidebar = Views.users_sidebars_show(page: page, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
+          sidebar = Views.users_sidebars_show(page:, directs: Store::Rooms.directs(id), shared: Store::Rooms.shared(id), people: Store::Rooms.suggestions(id))
           header("turbo-frame").to_s.empty? ? show(page, sidebar) : html(sidebar)
         end
       end

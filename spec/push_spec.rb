@@ -42,7 +42,7 @@ module PushHelpers
       body = client.read(headers["content-length"].to_i)
       path = line.split[1].to_s
       times = @lock.synchronize { @seen[path] += 1 }
-      @requests << {path: path, headers: headers, body: body}
+      @requests << { path:, headers:, body: }
       status = case path.split("/")[1]
                when "gone" then 410
                when "missing" then 404
@@ -94,7 +94,7 @@ module PushHelpers
       JSON.parse(plain.chomp("\x02").force_encoding(Encoding::UTF_8))
     end
 
-    def hkdf(ikm, salt, info, length) = OpenSSL::KDF.hkdf(ikm, salt: salt, info: info, length: length, hash: "SHA256")
+    def hkdf(ikm, salt, info, length) = OpenSSL::KDF.hkdf(ikm, salt:, info:, length:, hash: "SHA256")
   end
 
   VAPID = OpenSSL::PKey::EC.generate("prime256v1")
@@ -108,7 +108,7 @@ module PushHelpers
       digest = BCrypt::Password.create(Server::PASSWORD, cost: 5).to_s
       at = Server::NOW
       %w[Ada Eve Bob Cy Dee].each.with_index(1) do |name, id|
-        app.db[:users].insert(id: id, name: name, role: id == 1 ? 1 : 0, status: 0, email_address: "#{name.downcase}@example.test", password_digest: digest, created_at: at, updated_at: at)
+        app.db[:users].insert(id:, name:, role: id == 1 ? 1 : 0, status: 0, email_address: "#{name.downcase}@example.test", password_digest: digest, created_at: at, updated_at: at)
       end
       app.db[:rooms].insert(id: 1, name: "Lobby", type: "Rooms::Open", creator_id: 1, created_at: at, updated_at: at)
       (1..5).each { |user| app.db[:memberships].insert(room_id: 1, user_id: user, created_at: at, updated_at: at) }
@@ -135,7 +135,7 @@ module PushHelpers
   end
 
   def subscribe(fields, user_agent: "Mozilla/5.0")
-    request(:Post, "/users/me/push_subscriptions", as: ada, json: {push_subscription: fields}, headers: {user_agent: user_agent})
+    request(:Post, "/users/me/push_subscriptions", as: ada, json: { push_subscription: fields }, headers: { user_agent: })
   end
 
   # A subscription for user to the push service at path, and its id.
@@ -146,12 +146,12 @@ module PushHelpers
     id
   end
 
-  def involve(user, involvement) = app.db[:memberships].where(user_id: user, room_id: 1).update(involvement: involvement)
+  def involve(user, involvement) = app.db[:memberships].where(user_id: user, room_id: 1).update(involvement:)
 
   def now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
 
   def sign_in_main(name)
-    res = request(:Post, "/session", form: {email_address: "#{name}@example.test", password: Server::PASSWORD}, port: Server.port)
+    res = request(:Post, "/session", form: { email_address: "#{name}@example.test", password: Server::PASSWORD }, port: Server.port)
     res["set-cookie"].split(";").first
   end
 
@@ -171,7 +171,7 @@ module PushHelpers
     token, key = headers["authorization"].match(/\Avapid t=([^,]+), k=(\S+)\z/).captures
     expect(key).to eq(VAPID_PUBLIC)
     head, claims, signature = token.split(".")
-    expect(JSON.parse(SpinWebPush::Codec.from_base64url(head))).to eq({"typ" => "JWT", "alg" => "ES256"})
+    expect(JSON.parse(SpinWebPush::Codec.from_base64url(head))).to eq({ "typ" => "JWT", "alg" => "ES256" })
     claims = JSON.parse(SpinWebPush::Codec.from_base64url(claims))
     expect(claims["aud"]).to eq("http://127.0.0.1:#{service.port}")
     expect(claims["sub"]).to eq("mailto:ada@example.test")
@@ -202,18 +202,18 @@ describe "Push notifications" do
   context "subscribing" do
     it "keeps one subscription per browser, and only on a push service" do
       browser = Browser.new
-      fields = {endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh_key: browser.p256dh, auth_key: browser.auth}
+      fields = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh_key: browser.p256dh, auth_key: browser.auth }
       2.times { expect(subscribe(fields, user_agent: "Mozilla/5.0 (Macintosh) Firefox/140.0").code).to eq("200") }
       expect(app.db[:push_subscriptions].where(user_id: 1).select_rows(:endpoint, :user_agent)).to eq([["https://fcm.googleapis.com/fcm/send/abc", "Mozilla/5.0 (Macintosh) Firefox/140.0"]])
       ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "https://attacker.example.com/fcm.googleapis.com",
        "https://fcm.googleapis.com.attacker.example/x", "https://user@fcm.googleapis.com/x", ""].each do |endpoint|
-        expect(subscribe(fields.merge(endpoint: endpoint)).code).to(eq("422"), endpoint)
+        expect(subscribe(fields.merge(endpoint:)).code).to(eq("422"), endpoint)
       end
       expect(subscribe(fields.merge(endpoint: "https://wns2-par02p.notify.windows.com/w/?token=x")).code).to eq("200")
       expect(subscribe(fields.merge(p256dh_key: "BAAA")).code).to eq("422")
       expect(subscribe(fields.merge(auth_key: "short")).code).to eq("422")
-      expect(request(:Post, "/users/me/push_subscriptions", as: ada, json: {endpoint: "x"}).code).to eq("422")
-      expect(request(:Post, "/users/me/push_subscriptions", json: {push_subscription: fields}).code).to eq("401")
+      expect(request(:Post, "/users/me/push_subscriptions", as: ada, json: { endpoint: "x" }).code).to eq("422")
+      expect(request(:Post, "/users/me/push_subscriptions", json: { push_subscription: fields }).code).to eq("401")
       expect(app.db[:push_subscriptions].count).to eq(2)
     end
 
@@ -240,7 +240,7 @@ describe "Push notifications" do
     it "removes the browser's subscription on signing out" do
       subscription(1, "ok/phone")
       laptop = subscription(1, "ok/laptop")
-      expect(request(:Delete, "/session", as: ada, form: {"push_subscription_endpoint" => service.url("ok/phone")}).code).to eq("303")
+      expect(request(:Delete, "/session", as: ada, form: { "push_subscription_endpoint" => service.url("ok/phone") }).code).to eq("303")
       expect(app.db[:push_subscriptions].select_map(:id)).to eq([laptop])
     end
   end

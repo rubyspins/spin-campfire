@@ -84,9 +84,7 @@ module Campfire
         !slot.nil? && slot.id == id && slot.base_url == batch.base_url && batch.version >= 0 && slot.version == batch.version
       end
 
-      def missing_ids(batch, ids)
-        ids.reject { |id| fresh_slot?(batch, batch.snap[id], id) }
-      end
+      def missing_ids(batch, ids) = ids.reject { |id| fresh_slot?(batch, batch.snap[id], id) }
 
       def fast_join(snap, ids)
         ids.map do |id|
@@ -139,9 +137,7 @@ module Campfire
          attachment_key(message.attachment), boosts_key(message.boosts), mentions_key(message.body)]
       end
 
-      def attachment_key(file)
-        file.nil? ? nil : [file.id, file.filename, file.content_type, file.width, file.height, file.preview]
-      end
+      def attachment_key(file) = file.nil? ? nil : [file.id, file.filename, file.content_type, file.width, file.height, file.preview]
 
       def boosts_key(boosts)
         return EMPTY_LIST if boosts.empty?
