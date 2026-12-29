@@ -18,11 +18,20 @@ module Campfire
     POSTGRES = Postgres.new
 
     def path = ENV.fetch("DATABASE_PATH", "storage/db/production.sqlite3")
-    def backend = path.start_with?("postgres://", "postgresql://") ? POSTGRES : SQLITE
-    def prepare = backend.prepare(path)
+    def postgres?(url = path) = url.start_with?("postgres://", "postgresql://")
+    def backend = postgres? ? POSTGRES : SQLITE
+
+    def prepare
+      url = path
+      postgres?(url) ? POSTGRES.prepare(url) : SQLITE.prepare(url)
+    end
 
     # What the caches check: it changes when anyone commits.
-    def data_version = backend.data_version(path)
+    def data_version
+      url = path
+      postgres?(url) ? POSTGRES.data_version(url) : SQLITE.data_version(url)
+    end
+
     def close = connections.close
     def make_directory(dir) = SpinStorage.make_dir(dir)
 
@@ -33,11 +42,20 @@ module Campfire
     def write(name = "campfire") = connections.write(name) { yield }
 
     def connections
-      @lock.synchronize do
+      @lock.lock
+      begin
         current = @connections
-        return current if current && current.path == path
-
-        @connections = Spinoff::Connections.new(path) { |url, write_lock| backend.connect(url, write_lock) }
+        url = path
+        if current && current.path == url
+          current
+        else
+          use_postgres = postgres?(url)
+          @connections = Spinoff::Connections.new(url) do |conn_url, write_lock|
+            use_postgres ? POSTGRES.connect(conn_url) : SQLITE.connect(conn_url, write_lock)
+          end
+        end
+      ensure
+        @lock.unlock
       end
     end
 

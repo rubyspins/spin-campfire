@@ -84,6 +84,43 @@ describe "Store" do
     Server.db.run("DROP TABLE IF EXISTS store_test_writes")
   end
 
+  it "reuses connections for the same path and replaces them when DATABASE_PATH changes" do
+    old_path = ENV.fetch("DATABASE_PATH", nil)
+    ENV["DATABASE_PATH"] = Server.db_path
+    first = Campfire::Store.connections
+    expect(first).to be_a(Spinoff::Connections)
+    expect(Campfire::Store.connections).to equal(first)
+    expect(Campfire::Store.data_version).to be_a(Spinoff::DataVersion)
+
+    ENV["DATABASE_PATH"] = "#{Server.db_path}.other"
+    second = Campfire::Store.connections
+    expect(second).to be_a(Spinoff::Connections)
+    expect(second).not_to equal(first)
+    expect(second.path).to eq("#{Server.db_path}.other")
+  ensure
+    Campfire::Store.close
+    ENV["DATABASE_PATH"] = old_path
+  end
+
+  it "caches reads in ReadCache until the database version advances" do
+    old_path = ENV.fetch("DATABASE_PATH", nil)
+    ENV["DATABASE_PATH"] = Server.db_path
+    first_version = Campfire::Store::ReadCache.version
+    expect(first_version).to be_a(Integer)
+
+    calls = 0
+    expect(Campfire::Store::ReadCache.fetch("store-spec:key") { calls += 1 }).to eq(1)
+    expect(Campfire::Store::ReadCache.fetch("store-spec:key") { calls += 1 }).to eq(1)
+
+    Server.db.create_table(:read_cache_test_bump) { |t| t.integer :n }
+    expect(Campfire::Store::ReadCache.version).not_to eq(first_version)
+    expect(Campfire::Store::ReadCache.fetch("store-spec:key") { calls += 1 }).to eq(2)
+  ensure
+    Campfire::Store.close
+    ENV["DATABASE_PATH"] = old_path
+    Server.db.run("DROP TABLE IF EXISTS read_cache_test_bump")
+  end
+
   it "reads sizes as Rails writes them" do
     require_relative "../campfire/sizes"
     { 1 => "1 Byte", 900 => "900 Bytes", 1536 => "1.5 KB", 321_536 => "314 KB", 25 * 1024 * 1024 => "25 MB",
