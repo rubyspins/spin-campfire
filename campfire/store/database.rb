@@ -45,11 +45,13 @@ module Campfire
       @lock.lock
       begin
         current = @connections
-        if current && current.path == path
+        url = path
+        if current && current.path == url
           current
         else
-          @connections = Spinoff::Connections.new(path) do |url, write_lock|
-            postgres?(url) ? POSTGRES.connect(url) : SQLITE.connect(url, write_lock)
+          use_postgres = postgres?(url)
+          @connections = Spinoff::Connections.new(url) do |conn_url, write_lock|
+            use_postgres ? POSTGRES.connect(conn_url) : SQLITE.connect(conn_url, write_lock)
           end
         end
       ensure
