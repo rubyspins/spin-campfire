@@ -18,10 +18,14 @@ module Campfire
 
       def version
         current = Store.path
-        source = @lock.synchronize do
-          reset(current) if @pid != Process.pid || @path != current
-          @source ||= Store.data_version
-        end
+        @lock.lock
+        source =
+          begin
+            reset(current) if @pid != Process.pid || @path != current
+            @source ||= Store.data_version
+          ensure
+            @lock.unlock
+          end
         source.version
       end
 
@@ -79,6 +83,7 @@ module Campfire
         @source = nil
         @seen = -1
         @entries = {}
+        nil
       end
     end
   end
