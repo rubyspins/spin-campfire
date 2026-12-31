@@ -147,7 +147,7 @@ describe "Password resets" do
     job = nil
     100.times do
       job = app.db[:spin_jobs].where(payload: "password_reset:#{id}").first
-      break if job && job["attempts"].to_i > 0 && job.to_s.include?("451")
+      break if job.to_s.include?("451 busy")
 
       sleep 0.05
     end
