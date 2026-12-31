@@ -3,13 +3,13 @@
 [lock.spin-road]
 version = "0.18.1"
 git = "https://github.com/rubyspins/spin-road.git"
-ref = "a254a9dfc02b400d62da05db6918a1cf908599af"
+ref = "1746b69afa2ee2b11fbaeccbed9d41e520c95616"
 requested = ""
 
 [lock.spin-off]
-version = "0.16.1"
+version = "0.17.0"
 git = "https://github.com/rubyspins/spinoff.git"
-ref = "747dd99b1654678428867edd176dcc8bfd057f15"
+ref = "ca312b913c6c8a10227e2a0a9b070c5e7892be9c"
 requested = ""
 
 [lock.spin-jobs]

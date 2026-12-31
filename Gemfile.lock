@@ -20,7 +20,7 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: a254a9dfc02b400d62da05db6918a1cf908599af
+  revision: 1746b69afa2ee2b11fbaeccbed9d41e520c95616
   specs:
     spin-road (0.18.1)
 
@@ -58,9 +58,9 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 747dd99b1654678428867edd176dcc8bfd057f15
+  revision: ca312b913c6c8a10227e2a0a9b070c5e7892be9c
   specs:
-    spin-off (0.16.1)
+    spin-off (0.17.0)
       sqlite3 (>= 2.0)
 
 GEM
@@ -340,7 +340,7 @@ CHECKSUMS
   spin-lint (0.1.0) sha256=bd9ff62124a641c48527234fc7724adc82e40beaaf3647ed614647de36d8010f
   spin-mail (0.1.1)
   spin-memo (0.1.3)
-  spin-off (0.16.1)
+  spin-off (0.17.0)
   spin-road (0.18.1)
   spin-sanitize (0.1.0)
   spin-spec (0.2.2)
