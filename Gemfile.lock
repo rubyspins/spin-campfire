@@ -1,28 +1,28 @@
 GIT
   remote: https://github.com/rubyspins/spin-jobs.git
-  revision: 06917896f12ca87959935d668b7805c3f1f9b013
+  revision: ebec9d3814a6c065923ecd3633ca72b10376db32
   specs:
-    spin-jobs (0.3.2)
+    spin-jobs (0.4.2)
       spin-off (>= 0.9.0, < 1)
 
 GIT
   remote: https://github.com/rubyspins/spin-mail.git
-  revision: 03b6b39876817196ce64218abf060aa8f7f2f76e
+  revision: 1c5e4cff3683b454a72312838e9cbe806d0b2335
   specs:
-    spin-mail (0.1.0)
+    spin-mail (0.1.1)
       net-smtp (>= 0.5, < 1)
 
 GIT
   remote: https://github.com/rubyspins/spin-memo.git
-  revision: 5f6b691600bfe7e215a9acf1f56e468f99a7a516
+  revision: 434dd5bb041edf97451ebc4b09ef7538217c744b
   specs:
-    spin-memo (0.1.0)
+    spin-memo (0.1.3)
 
 GIT
   remote: https://github.com/rubyspins/spin-road.git
-  revision: 60aea15de70e6651c1b555662f68145817c07a90
+  revision: a254a9dfc02b400d62da05db6918a1cf908599af
   specs:
-    spin-road (0.16.0)
+    spin-road (0.18.1)
 
 GIT
   remote: https://github.com/rubyspins/spin-sanitize.git
@@ -33,34 +33,34 @@ GIT
 
 GIT
   remote: https://github.com/rubyspins/spin-spec.git
-  revision: db98776afeae27729d9920d580209d2d1fc180fb
+  revision: 94f2d0274e70aebf96bf3abaceaa94867edc5c19
   specs:
-    spin-spec (0.1.0)
+    spin-spec (0.2.2)
 
 GIT
   remote: https://github.com/rubyspins/spin-storage.git
-  revision: b50c90efa056076ededa758967182d30c74d90aa
+  revision: e2c8f6ba43f266e34805eefe56ee6a404ba5c3e3
   specs:
-    spin-storage (0.4.0)
+    spin-storage (0.4.1)
 
 GIT
   remote: https://github.com/rubyspins/spin-unfurl.git
-  revision: e7db5f0663ba026071a0255f9dac1627ac7ad3a0
+  revision: 356b908c7cc53cd5505769732201e7d2c44598e2
   specs:
-    spin-unfurl (0.1.0)
+    spin-unfurl (0.1.2)
       nokogiri (~> 1.19)
 
 GIT
   remote: https://github.com/rubyspins/spin-webpush.git
-  revision: dbd92ae13ba4cfe4a3bae25a7be1528dba1d601b
+  revision: 9f118d2c40c2e76e137ecceb57692fefe2c74e89
   specs:
-    spin-webpush (0.1.0)
+    spin-webpush (0.1.2)
 
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 7b4afc68d4deb7c13a6269cabdcf470b28379904
+  revision: 747dd99b1654678428867edd176dcc8bfd057f15
   specs:
-    spin-off (0.16.0)
+    spin-off (0.16.1)
       sqlite3 (>= 2.0)
 
 GEM
@@ -336,17 +336,17 @@ CHECKSUMS
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   ruby-vips (2.3.0) sha256=e685ec02c13969912debbd98019e50492e12989282da5f37d05f5471442f5374
   sexp_processor (4.17.6) sha256=3c5d0e9db06377abde06db51dbacb14ce239ed0bd038ae515bc42c81602c6c1f
-  spin-jobs (0.3.2)
+  spin-jobs (0.4.2)
   spin-lint (0.1.0) sha256=bd9ff62124a641c48527234fc7724adc82e40beaaf3647ed614647de36d8010f
-  spin-mail (0.1.0)
-  spin-memo (0.1.0)
-  spin-off (0.16.0)
-  spin-road (0.16.0)
+  spin-mail (0.1.1)
+  spin-memo (0.1.3)
+  spin-off (0.16.1)
+  spin-road (0.18.1)
   spin-sanitize (0.1.0)
-  spin-spec (0.1.0)
-  spin-storage (0.4.0)
-  spin-unfurl (0.1.0)
-  spin-webpush (0.1.0)
+  spin-spec (0.2.2)
+  spin-storage (0.4.1)
+  spin-unfurl (0.1.2)
+  spin-webpush (0.1.2)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
   sqlite3 (2.10.2-aarch64-linux-gnu) sha256=e9aea2c2b3476fc875dd8a89313a9a2862818519c0186bfb5b56d6f57bb08d98
   sqlite3 (2.10.2-aarch64-linux-musl) sha256=4986fc40cdf21342362b72a941df28e95cfe0e644f3ad2532d948b157c39dbee
